@@ -1,8 +1,10 @@
+export const SEED_CATALOG_PACK_VERSION = 'skyrim_base_pack_v1';
+
 export const DEFAULT_CATEGORIES = ['Weapons', 'Armor', 'Ingots & Materials', 'Unsorted'];
 
 export const DEFAULT_SUBCATEGORIES = {
   Weapons: ['Iron', 'Steel', 'Dwarven', 'Orichalcum', 'Elven', 'Glass', 'Ebony', 'Daedric', 'Dragonbone'],
-  Armor: ['Iron', 'Steel', 'Dwarven', 'Orichalcum', 'Elven', 'Glass', 'Ebony', 'Daedric', 'Dragonscale'],
+  Armor: ['Hide', 'Iron', 'Steel', 'Scaled', 'Dwarven', 'Orichalcum', 'Elven', 'Glass', 'Ebony', 'Daedric', 'Dragonscale'],
   'Ingots & Materials': ['Smelted Ingots', 'Leather & Pelts', 'Specialty'],
   Unsorted: ['General']
 };
@@ -47,6 +49,7 @@ export const INITIAL_MATERIALS = [
 
   { id: 'mat_leather', name: 'Leather', category: 'Leather & Pelts', buyPrice: 0, stock: 0, lowThreshold: 10 },
   { id: 'mat_leather_strips', name: 'Leather Strips', category: 'Leather & Pelts', buyPrice: 0, stock: 0, lowThreshold: 20 },
+  { id: 'mat_dragon_scales', name: 'Dragon Scales', category: 'Leather & Pelts', buyPrice: 0, stock: 0, lowThreshold: 5 },
 
   { id: 'mat_dwemer_plate', name: 'Small Dwemer Plate Metal', category: 'Dwemer Scrap & Gems', buyPrice: 0, stock: 0, lowThreshold: 5 },
   { id: 'mat_firewood', name: 'Firewood', category: 'Dwemer Scrap & Gems', buyPrice: 0, stock: 0, lowThreshold: 10 }
@@ -318,6 +321,1533 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     recipe: [
       { materialId: 'mat_ebony_ingot', qty: 4 },
       { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+
+  // --- HIDE (LIGHT ARMOR) ---
+  {
+    id: 'cat_hide_armor',
+    name: 'Hide Armor',
+    category: 'Armor',
+    subCategory: 'Hide',
+    description: 'Rough cured animal-hide cuirass stitched for light wilderness travel.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_leather', qty: 3 },
+      { materialId: 'mat_leather_strips', qty: 4 }
+    ]
+  },
+  {
+    id: 'cat_hide_boots',
+    name: 'Hide Boots',
+    category: 'Armor',
+    subCategory: 'Hide',
+    description: 'Supple stitched hide boots built for quiet footing.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_hide_bracers',
+    name: 'Hide Bracers',
+    category: 'Armor',
+    subCategory: 'Hide',
+    description: 'Laced hide forearm guards offering basic light protection.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_hide_helmet',
+    name: 'Hide Helmet',
+    category: 'Armor',
+    subCategory: 'Hide',
+    description: 'Layered hide cap reinforced with leather lacing.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+
+  // --- IRON (REMAINING ARMOR & WEAPONS) ---
+  {
+    id: 'cat_iron_boots',
+    name: 'Iron Boots',
+    category: 'Armor',
+    subCategory: 'Iron',
+    description: 'Heavy iron-plated boots strapped with cured leather.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_iron_ingot', qty: 2 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_iron_gauntlets',
+    name: 'Iron Gauntlets',
+    category: 'Armor',
+    subCategory: 'Iron',
+    description: 'Sturdy iron-knuckled gauntlets forged for close combat.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_iron_ingot', qty: 2 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_iron_helmet',
+    name: 'Iron Helmet',
+    category: 'Armor',
+    subCategory: 'Iron',
+    description: 'Classic horned Nord iron helm hammered over an iron crown.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_iron_ingot', qty: 2 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_iron_shield',
+    name: 'Iron Shield',
+    category: 'Armor',
+    subCategory: 'Iron',
+    description: 'Round iron-bound shield with leather arm straps.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_iron_ingot', qty: 3 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_iron_war_axe',
+    name: 'Iron War Axe',
+    category: 'Weapons',
+    subCategory: 'Iron',
+    description: 'Single-handed Nord iron axe balanced for swift cleaving.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_iron_ingot', qty: 2 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_iron_mace',
+    name: 'Iron Mace',
+    category: 'Weapons',
+    subCategory: 'Iron',
+    description: 'Flanged iron bludgeon designed to dent heavy armor.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_iron_ingot', qty: 3 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_iron_battleaxe',
+    name: 'Iron Battleaxe',
+    category: 'Weapons',
+    subCategory: 'Iron',
+    description: 'Heavy two-handed iron battleaxe with a wide chopping head.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_iron_ingot', qty: 4 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_iron_greatsword',
+    name: 'Iron Greatsword',
+    category: 'Weapons',
+    subCategory: 'Iron',
+    description: 'Long two-handed iron claymore with a leather-wrapped grip.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_iron_ingot', qty: 4 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_iron_warhammer',
+    name: 'Iron Warhammer',
+    category: 'Weapons',
+    subCategory: 'Iron',
+    description: 'Massive two-handed iron hammer built for crushing blows.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_iron_ingot', qty: 4 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+
+  // --- STEEL (REMAINING ARMOR & WEAPONS) ---
+  {
+    id: 'cat_steel_armor',
+    name: 'Steel Armor',
+    category: 'Armor',
+    subCategory: 'Steel',
+    description: 'Tempered steel cuirass reinforced with iron fittings.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 5 },
+      { materialId: 'mat_iron_ingot', qty: 2 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+  {
+    id: 'cat_steel_boots',
+    name: 'Steel Boots',
+    category: 'Armor',
+    subCategory: 'Steel',
+    description: 'Polished steel greaves and boots riveted over iron plates.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_steel_gauntlets',
+    name: 'Steel Gauntlets',
+    category: 'Armor',
+    subCategory: 'Steel',
+    description: 'Articulated steel gauntlets lined with leather straps.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_steel_helmet',
+    name: 'Steel Helmet',
+    category: 'Armor',
+    subCategory: 'Steel',
+    description: 'Nordic steel helm tempered for battlefield durability.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_steel_shield',
+    name: 'Steel Shield',
+    category: 'Armor',
+    subCategory: 'Steel',
+    description: 'Reinforced steel shield built to deflect heavy strikes.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 3 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_steel_dagger',
+    name: 'Steel Dagger',
+    category: 'Weapons',
+    subCategory: 'Steel',
+    description: 'Keen steel sidearm forged with an iron tang and leather wrap.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_steel_sword',
+    name: 'Steel Sword',
+    category: 'Weapons',
+    subCategory: 'Steel',
+    description: 'Finely balanced steel longsword favored by seasoned sellswords.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 2 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_steel_war_axe',
+    name: 'Steel War Axe',
+    category: 'Weapons',
+    subCategory: 'Steel',
+    description: 'Sharp bearded steel axe honed for fast one-handed strikes.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 2 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_steel_mace',
+    name: 'Steel Mace',
+    category: 'Weapons',
+    subCategory: 'Steel',
+    description: 'Heavy flanged steel mace engineered to shatter armor.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 3 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_steel_battleaxe',
+    name: 'Steel Battleaxe',
+    category: 'Weapons',
+    subCategory: 'Steel',
+    description: 'Twin-edged two-handed steel battleaxe.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 4 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_steel_warhammer',
+    name: 'Steel Warhammer',
+    category: 'Weapons',
+    subCategory: 'Steel',
+    description: 'Colossal steel warhammer with leather-bound haft.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 4 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+
+  // --- ADVANCED ARMORS (SCALED & REMAINING STEEL PLATE) ---
+  {
+    id: 'cat_scaled_armor',
+    name: 'Scaled Armor',
+    category: 'Armor',
+    subCategory: 'Scaled',
+    description: 'Overlapping steel and corundum scales layered over supple leather.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 3 },
+      { materialId: 'mat_corundum_ingot', qty: 2 },
+      { materialId: 'mat_leather', qty: 2 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+  {
+    id: 'cat_scaled_boots',
+    name: 'Scaled Boots',
+    category: 'Armor',
+    subCategory: 'Scaled',
+    description: 'Flexible light boots armored with overlapping metal scales.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 1 },
+      { materialId: 'mat_corundum_ingot', qty: 1 },
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_scaled_bracers',
+    name: 'Scaled Bracers',
+    category: 'Armor',
+    subCategory: 'Scaled',
+    description: 'Corundum-trimmed scaled bracers offering agile wrist defense.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 1 },
+      { materialId: 'mat_corundum_ingot', qty: 1 },
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_scaled_helmet',
+    name: 'Scaled Helmet',
+    category: 'Armor',
+    subCategory: 'Scaled',
+    description: 'Horned Nord light helm plated in steel and corundum scales.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 2 },
+      { materialId: 'mat_corundum_ingot', qty: 1 },
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_steel_plate_boots',
+    name: 'Steel Plate Boots',
+    category: 'Armor',
+    subCategory: 'Steel',
+    description: 'Heavy articulated steel-and-corundum plate boots.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 2 },
+      { materialId: 'mat_corundum_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_steel_plate_gauntlets',
+    name: 'Steel Plate Gauntlets',
+    category: 'Armor',
+    subCategory: 'Steel',
+    description: 'Reinforced steel plate gauntlets plated with corundum alloy.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 2 },
+      { materialId: 'mat_corundum_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_steel_plate_helmet',
+    name: 'Steel Plate Helmet',
+    category: 'Armor',
+    subCategory: 'Steel',
+    description: 'Winged heavy steel plate helmet prized by Nordic champions.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 2 },
+      { materialId: 'mat_corundum_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+
+  // --- DWARVEN (HEAVY ARMOR & WEAPONS) ---
+  {
+    id: 'cat_dwarven_armor',
+    name: 'Dwarven Armor',
+    category: 'Armor',
+    subCategory: 'Dwarven',
+    description: 'Golden Dwemer alloy breastplate backed by steel and iron.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dwarven_ingot', qty: 3 },
+      { materialId: 'mat_steel_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+  {
+    id: 'cat_dwarven_boots',
+    name: 'Dwarven Boots',
+    category: 'Armor',
+    subCategory: 'Dwarven',
+    description: 'Heavy angular Dwemer metal sabatons.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dwarven_ingot', qty: 2 },
+      { materialId: 'mat_steel_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_dwarven_gauntlets',
+    name: 'Dwarven Gauntlets',
+    category: 'Armor',
+    subCategory: 'Dwarven',
+    description: 'Rigid Dwarven metal gauntlets with steel-lined joints.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dwarven_ingot', qty: 1 },
+      { materialId: 'mat_steel_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_dwarven_helmet',
+    name: 'Dwarven Helmet',
+    category: 'Armor',
+    subCategory: 'Dwarven',
+    description: 'Full-faced Dwemer metal visor sculpted in ancient style.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dwarven_ingot', qty: 2 },
+      { materialId: 'mat_steel_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_dwarven_shield',
+    name: 'Dwarven Shield',
+    category: 'Armor',
+    subCategory: 'Dwarven',
+    description: 'Thick hexagonal Dwemer tower shield.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dwarven_ingot', qty: 2 },
+      { materialId: 'mat_steel_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_dwarven_dagger',
+    name: 'Dwarven Dagger',
+    category: 'Weapons',
+    subCategory: 'Dwarven',
+    description: 'Broad-bladed Dwemer bronze-gold dagger.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dwarven_ingot', qty: 1 },
+      { materialId: 'mat_steel_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_dwarven_sword',
+    name: 'Dwarven Sword',
+    category: 'Weapons',
+    subCategory: 'Dwarven',
+    description: 'Geometric Dwemer alloy sword honed to a lasting edge.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dwarven_ingot', qty: 1 },
+      { materialId: 'mat_steel_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_dwarven_war_axe',
+    name: 'Dwarven War Axe',
+    category: 'Weapons',
+    subCategory: 'Dwarven',
+    description: 'Angular Dwarven metal war axe with steel core.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dwarven_ingot', qty: 1 },
+      { materialId: 'mat_steel_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_dwarven_mace',
+    name: 'Dwarven Mace',
+    category: 'Weapons',
+    subCategory: 'Dwarven',
+    description: 'Dense Dwemer flanged mace built for heavy impact.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dwarven_ingot', qty: 2 },
+      { materialId: 'mat_steel_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_dwarven_battleaxe',
+    name: 'Dwarven Battleaxe',
+    category: 'Weapons',
+    subCategory: 'Dwarven',
+    description: 'Two-handed Dwemer battleaxe reinforced with steel.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dwarven_ingot', qty: 2 },
+      { materialId: 'mat_steel_ingot', qty: 2 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_dwarven_greatsword',
+    name: 'Dwarven Greatsword',
+    category: 'Weapons',
+    subCategory: 'Dwarven',
+    description: 'Massive golden Dwemer greatsword balanced on an iron spine.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dwarven_ingot', qty: 2 },
+      { materialId: 'mat_steel_ingot', qty: 2 },
+      { materialId: 'mat_iron_ingot', qty: 2 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+  {
+    id: 'cat_dwarven_warhammer',
+    name: 'Dwarven Warhammer',
+    category: 'Weapons',
+    subCategory: 'Dwarven',
+    description: 'Monumental Dwemer warhammer capable of pulverizing plate.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dwarven_ingot', qty: 2 },
+      { materialId: 'mat_steel_ingot', qty: 2 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+  {
+    id: 'cat_dwarven_bow',
+    name: 'Dwarven Bow',
+    category: 'Weapons',
+    subCategory: 'Dwarven',
+    description: 'Precision-forged Dwemer metal recurve bow.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dwarven_ingot', qty: 2 },
+      { materialId: 'mat_iron_ingot', qty: 1 }
+    ]
+  },
+
+  // --- ORCISH (HEAVY ARMOR & WEAPONS) ---
+  {
+    id: 'cat_orcish_armor',
+    name: 'Orcish Armor',
+    category: 'Armor',
+    subCategory: 'Orichalcum',
+    description: 'Layered green-black orichalcum lamellar forged in stronghold tradition.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_orichalcum_ingot', qty: 4 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+  {
+    id: 'cat_orcish_boots',
+    name: 'Orcish Boots',
+    category: 'Armor',
+    subCategory: 'Orichalcum',
+    description: 'Spiked orichalcum battle boots built for rugged mountain marches.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_orichalcum_ingot', qty: 3 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_orcish_gauntlets',
+    name: 'Orcish Gauntlets',
+    category: 'Armor',
+    subCategory: 'Orichalcum',
+    description: 'Heavy jagged orichalcum gauntlets.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_orichalcum_ingot', qty: 2 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_orcish_helmet',
+    name: 'Orcish Helmet',
+    category: 'Armor',
+    subCategory: 'Orichalcum',
+    description: 'Intimidating crested orichalcum war helm.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_orichalcum_ingot', qty: 2 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_orcish_shield',
+    name: 'Orcish Shield',
+    category: 'Armor',
+    subCategory: 'Orichalcum',
+    description: 'Thick spiked orichalcum bulwark shield.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_orichalcum_ingot', qty: 3 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_orcish_dagger',
+    name: 'Orcish Dagger',
+    category: 'Weapons',
+    subCategory: 'Orichalcum',
+    description: 'Wicked curved orichalcum fighting knife.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_orichalcum_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_orcish_sword',
+    name: 'Orcish Sword',
+    category: 'Weapons',
+    subCategory: 'Orichalcum',
+    description: 'Serrated orichalcum saber forged for brutal cuts.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_orichalcum_ingot', qty: 2 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_orcish_war_axe',
+    name: 'Orcish War Axe',
+    category: 'Weapons',
+    subCategory: 'Orichalcum',
+    description: 'Hooked orichalcum war axe with iron haft bands.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_orichalcum_ingot', qty: 2 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_orcish_mace',
+    name: 'Orcish Mace',
+    category: 'Weapons',
+    subCategory: 'Orichalcum',
+    description: 'Spiked orichalcum morningstar mace.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_orichalcum_ingot', qty: 3 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_orcish_battleaxe',
+    name: 'Orcish Battleaxe',
+    category: 'Weapons',
+    subCategory: 'Orichalcum',
+    description: 'Jagged two-handed orichalcum battleaxe.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_orichalcum_ingot', qty: 4 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_orcish_greatsword',
+    name: 'Orcish Greatsword',
+    category: 'Weapons',
+    subCategory: 'Orichalcum',
+    description: 'Broad notched orichalcum greatsword forged by stronghold smiths.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_orichalcum_ingot', qty: 4 },
+      { materialId: 'mat_iron_ingot', qty: 2 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+  {
+    id: 'cat_orcish_warhammer',
+    name: 'Orcish Warhammer',
+    category: 'Weapons',
+    subCategory: 'Orichalcum',
+    description: 'Brutal spiked orichalcum warhammer.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_orichalcum_ingot', qty: 4 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+  {
+    id: 'cat_orcish_bow',
+    name: 'Orcish Bow',
+    category: 'Weapons',
+    subCategory: 'Orichalcum',
+    description: 'Heavy-draw angular orichalcum war bow.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_orichalcum_ingot', qty: 2 },
+      { materialId: 'mat_iron_ingot', qty: 1 }
+    ]
+  },
+
+  // --- ELVEN (LIGHT ARMOR & WEAPONS) ---
+  {
+    id: 'cat_elven_armor',
+    name: 'Elven Armor',
+    category: 'Armor',
+    subCategory: 'Elven',
+    description: 'Feather-light refined moonstone cuirass fitted over supple leather.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_moonstone_ingot', qty: 4 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+  {
+    id: 'cat_elven_gilded_armor',
+    name: 'Elven Gilded Armor',
+    category: 'Armor',
+    subCategory: 'Elven',
+    description: 'Reinforced moonstone-and-quicksilver ceremonial cuirass with superior protection.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_moonstone_ingot', qty: 4 },
+      { materialId: 'mat_quicksilver_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+  {
+    id: 'cat_elven_boots',
+    name: 'Elven Boots',
+    category: 'Armor',
+    subCategory: 'Elven',
+    description: 'Graceful gilded moonstone light boots.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_moonstone_ingot', qty: 2 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_elven_gauntlets',
+    name: 'Elven Gauntlets',
+    category: 'Armor',
+    subCategory: 'Elven',
+    description: 'Slender moonstone-plated light gauntlets.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_elven_helmet',
+    name: 'Elven Helmet',
+    category: 'Armor',
+    subCategory: 'Elven',
+    description: 'Swept eagle-crest moonstone helmet.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_moonstone_ingot', qty: 4 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_elven_shield',
+    name: 'Elven Shield',
+    category: 'Armor',
+    subCategory: 'Elven',
+    description: 'Ornate feather-winged moonstone light shield.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_moonstone_ingot', qty: 3 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_elven_dagger',
+    name: 'Elven Dagger',
+    category: 'Weapons',
+    subCategory: 'Elven',
+    description: 'Razor-thin gilded moonstone stiletto dagger.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_elven_sword',
+    name: 'Elven Sword',
+    category: 'Weapons',
+    subCategory: 'Elven',
+    description: 'Swift moonstone-and-quicksilver blade balanced for dueling.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_quicksilver_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_elven_war_axe',
+    name: 'Elven War Axe',
+    category: 'Weapons',
+    subCategory: 'Elven',
+    description: 'Ornamental gilded Elven crescent war axe.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_quicksilver_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_elven_mace',
+    name: 'Elven Mace',
+    category: 'Weapons',
+    subCategory: 'Elven',
+    description: 'Gilded moonstone mace with sharpened wing flanges.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_moonstone_ingot', qty: 2 },
+      { materialId: 'mat_quicksilver_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_elven_battleaxe',
+    name: 'Elven Battleaxe',
+    category: 'Weapons',
+    subCategory: 'Elven',
+    description: 'Light yet deadly two-handed moonstone battleaxe.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_moonstone_ingot', qty: 2 },
+      { materialId: 'mat_quicksilver_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_elven_greatsword',
+    name: 'Elven Greatsword',
+    category: 'Weapons',
+    subCategory: 'Elven',
+    description: 'Long gilded moonstone two-handed sword.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_moonstone_ingot', qty: 2 },
+      { materialId: 'mat_quicksilver_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 2 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_elven_warhammer',
+    name: 'Elven Warhammer',
+    category: 'Weapons',
+    subCategory: 'Elven',
+    description: 'Sculpted moonstone-and-quicksilver two-handed hammer.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_moonstone_ingot', qty: 2 },
+      { materialId: 'mat_quicksilver_ingot', qty: 1 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+  {
+    id: 'cat_elven_bow',
+    name: 'Elven Bow',
+    category: 'Weapons',
+    subCategory: 'Elven',
+    description: 'Sleek gilded moonstone bow prized by Elven marksmen.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_moonstone_ingot', qty: 2 },
+      { materialId: 'mat_quicksilver_ingot', qty: 1 }
+    ]
+  },
+
+  // --- GLASS (LIGHT ARMOR & WEAPONS) ---
+  {
+    id: 'cat_glass_armor',
+    name: 'Glass Armor',
+    category: 'Armor',
+    subCategory: 'Glass',
+    description: 'Crystalline green malachite plates set in gilded moonstone trim.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_malachite_ingot', qty: 4 },
+      { materialId: 'mat_moonstone_ingot', qty: 2 },
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+  {
+    id: 'cat_glass_boots',
+    name: 'Glass Boots',
+    category: 'Armor',
+    subCategory: 'Glass',
+    description: 'Lightweight malachite-armored boots for agile combatants.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_malachite_ingot', qty: 2 },
+      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_glass_gauntlets',
+    name: 'Glass Gauntlets',
+    category: 'Armor',
+    subCategory: 'Glass',
+    description: 'Faceted refined malachite light gauntlets.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_malachite_ingot', qty: 1 },
+      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_glass_helmet',
+    name: 'Glass Helmet',
+    category: 'Armor',
+    subCategory: 'Glass',
+    description: 'Crested emerald-malachite helm inlaid with moonstone.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_malachite_ingot', qty: 2 },
+      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_glass_shield',
+    name: 'Glass Shield',
+    category: 'Armor',
+    subCategory: 'Glass',
+    description: 'Resilient volcanic-malachite light shield.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_malachite_ingot', qty: 4 },
+      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_glass_dagger',
+    name: 'Glass Dagger',
+    category: 'Weapons',
+    subCategory: 'Glass',
+    description: 'Wickedly sharp refined malachite dagger.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_malachite_ingot', qty: 1 },
+      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_glass_sword',
+    name: 'Glass Sword',
+    category: 'Weapons',
+    subCategory: 'Glass',
+    description: 'Gleaming emerald malachite blade with moonstone hilt.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_malachite_ingot', qty: 1 },
+      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_glass_war_axe',
+    name: 'Glass War Axe',
+    category: 'Weapons',
+    subCategory: 'Glass',
+    description: 'Crystalline malachite war axe honed to a surgical edge.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_malachite_ingot', qty: 1 },
+      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_glass_mace',
+    name: 'Glass Mace',
+    category: 'Weapons',
+    subCategory: 'Glass',
+    description: 'Jagged malachite-headed mace mounted in moonstone.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_malachite_ingot', qty: 2 },
+      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_glass_battleaxe',
+    name: 'Glass Battleaxe',
+    category: 'Weapons',
+    subCategory: 'Glass',
+    description: 'Two-handed emerald malachite battleaxe.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_malachite_ingot', qty: 2 },
+      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_glass_greatsword',
+    name: 'Glass Greatsword',
+    category: 'Weapons',
+    subCategory: 'Glass',
+    description: 'Masterwork two-handed refined malachite greatsword.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_malachite_ingot', qty: 2 },
+      { materialId: 'mat_moonstone_ingot', qty: 2 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+  {
+    id: 'cat_glass_warhammer',
+    name: 'Glass Warhammer',
+    category: 'Weapons',
+    subCategory: 'Glass',
+    description: 'Heavy faceted malachite warhammer with gilded fittings.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_malachite_ingot', qty: 2 },
+      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+  {
+    id: 'cat_glass_bow',
+    name: 'Glass Bow',
+    category: 'Weapons',
+    subCategory: 'Glass',
+    description: 'High-tension crystalline malachite recurve bow.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_malachite_ingot', qty: 1 },
+      { materialId: 'mat_moonstone_ingot', qty: 1 }
+    ]
+  },
+
+  // --- EBONY (REMAINING HEAVY ARMOR & WEAPONS) ---
+  {
+    id: 'cat_ebony_armor',
+    name: 'Ebony Armor',
+    category: 'Armor',
+    subCategory: 'Ebony',
+    description: 'Jet-black engraved ebony plate crafted for elite warriors.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_ebony_ingot', qty: 5 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+  {
+    id: 'cat_ebony_boots',
+    name: 'Ebony Boots',
+    category: 'Armor',
+    subCategory: 'Ebony',
+    description: 'Heavy silver-filigreed ebony boots.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_ebony_ingot', qty: 3 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_ebony_gauntlets',
+    name: 'Ebony Gauntlets',
+    category: 'Armor',
+    subCategory: 'Ebony',
+    description: 'Articulated volcanic-glass ebony gauntlets.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_ebony_ingot', qty: 2 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_ebony_helmet',
+    name: 'Ebony Helmet',
+    category: 'Armor',
+    subCategory: 'Ebony',
+    description: 'Enclosed dark ebony visor helm etched with filigree.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_ebony_ingot', qty: 3 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_ebony_dagger',
+    name: 'Ebony Dagger',
+    category: 'Weapons',
+    subCategory: 'Ebony',
+    description: 'Sleek obsidian-dark ebony dagger.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_ebony_ingot', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_ebony_sword',
+    name: 'Ebony Sword',
+    category: 'Weapons',
+    subCategory: 'Ebony',
+    description: 'Deadly curved ebony blade of Skyforge mastery.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_ebony_ingot', qty: 2 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_ebony_mace',
+    name: 'Ebony Mace',
+    category: 'Weapons',
+    subCategory: 'Ebony',
+    description: 'Crushing flanged ebony mace.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_ebony_ingot', qty: 3 },
+      { materialId: 'mat_leather_strips', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_ebony_battleaxe',
+    name: 'Ebony Battleaxe',
+    category: 'Weapons',
+    subCategory: 'Ebony',
+    description: 'Heavy double-bladed ebony battleaxe.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_ebony_ingot', qty: 5 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_ebony_greatsword',
+    name: 'Ebony Greatsword',
+    category: 'Weapons',
+    subCategory: 'Ebony',
+    description: 'Masterwork two-handed ebony greatsword.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_ebony_ingot', qty: 5 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_ebony_warhammer',
+    name: 'Ebony Warhammer',
+    category: 'Weapons',
+    subCategory: 'Ebony',
+    description: 'Monolithic black ebony warhammer.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_ebony_ingot', qty: 5 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+  {
+    id: 'cat_ebony_bow',
+    name: 'Ebony Bow',
+    category: 'Weapons',
+    subCategory: 'Ebony',
+    description: 'Silent matte-black ebony bow of immense draw weight.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [{ materialId: 'mat_ebony_ingot', qty: 3 }]
+  },
+
+  // --- DRAGONSCALE (LIGHT ARMOR) ---
+  {
+    id: 'cat_dragonscale_armor',
+    name: 'Dragonscale Armor',
+    category: 'Armor',
+    subCategory: 'Dragonscale',
+    description: 'Pinnacle light armor crafted from interlocking dragon scales and iron.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dragon_scales', qty: 4 },
+      { materialId: 'mat_iron_ingot', qty: 2 },
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+  {
+    id: 'cat_dragonscale_boots',
+    name: 'Dragonscale Boots',
+    category: 'Armor',
+    subCategory: 'Dragonscale',
+    description: 'Light dragon-scaled boots riveted with iron reinforcement.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dragon_scales', qty: 2 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_dragonscale_gauntlets',
+    name: 'Dragonscale Gauntlets',
+    category: 'Armor',
+    subCategory: 'Dragonscale',
+    description: 'Supple leather gauntlets shielded in overlapping dragon scales.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dragon_scales', qty: 2 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_dragonscale_helmet',
+    name: 'Dragonscale Helmet',
+    category: 'Armor',
+    subCategory: 'Dragonscale',
+    description: 'Fierce horned dragonscale helm forged for legendary heroes.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dragon_scales', qty: 2 },
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_dragonscale_shield',
+    name: 'Dragonscale Shield',
+    category: 'Armor',
+    subCategory: 'Dragonscale',
+    description: 'Impenetrable light shield plated in cured dragon scales.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dragon_scales', qty: 4 },
+      { materialId: 'mat_iron_ingot', qty: 2 },
+      { materialId: 'mat_leather_strips', qty: 2 }
     ]
   }
 ];

@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
+  SEED_CATALOG_PACK_VERSION,
   DEFAULT_CATEGORIES,
   DEFAULT_SUBCATEGORIES,
   INITIAL_MATERIAL_CATEGORIES,
@@ -7,7 +8,11 @@ import {
   INITIAL_CATALOG_ITEMS_RAW
 } from '../data/seedData';
 import { getLocalDateString } from '../utils/formatters';
-import { sanitizeCatalogArray, sanitizeMaterialsArray } from '../utils/sanitizers';
+import {
+  sanitizeCatalogArray,
+  sanitizeMaterialsArray,
+  mergeMissingSeedPack
+} from '../utils/sanitizers';
 import { readLocalLedger, writeLocalLedgerSnapshot } from '../utils/storage';
 import {
   findSmeltRecipeForMaterial,
@@ -23,21 +28,49 @@ import { useOrderActions } from './ledger/useOrderActions';
 import { useAccountActions } from './ledger/useAccountActions';
 
 export function useForgeLedger({ showToast }) {
-  const [materials, setMaterials] = useState(() =>
-    sanitizeMaterialsArray(readLocalLedger('materials', INITIAL_MATERIALS))
-  );
+  const initialLocalSeedState = useMemo(() => {
+    const storedPackVersion = readLocalLedger('seedCatalogPackVersion', '');
+    const storedMaterials = sanitizeMaterialsArray(readLocalLedger('materials', INITIAL_MATERIALS));
+    const storedCatalog = sanitizeCatalogArray(
+      readLocalLedger('catalogItems', INITIAL_CATALOG_ITEMS_RAW)
+    );
+    const storedSubCategories = readLocalLedger('subCategories', DEFAULT_SUBCATEGORIES);
+
+    if (storedPackVersion === SEED_CATALOG_PACK_VERSION) {
+      return {
+        materials: storedMaterials,
+        catalogItems: storedCatalog,
+        subCategories: storedSubCategories,
+        seedCatalogPackVersion: storedPackVersion
+      };
+    }
+
+    const merged = mergeMissingSeedPack({
+      materials: storedMaterials,
+      catalogItems: storedCatalog,
+      subCategories: storedSubCategories
+    });
+    return {
+      materials: merged.materials,
+      catalogItems: merged.catalogItems,
+      subCategories: merged.subCategories,
+      seedCatalogPackVersion: SEED_CATALOG_PACK_VERSION
+    };
+  }, []);
+
+  const [materials, setMaterials] = useState(initialLocalSeedState.materials);
   const [materialCategories, setMaterialCategories] = useState(() =>
     readLocalLedger('materialCategories', INITIAL_MATERIAL_CATEGORIES)
   );
-  const [catalogItems, setCatalogItems] = useState(() =>
-    sanitizeCatalogArray(readLocalLedger('catalogItems', INITIAL_CATALOG_ITEMS_RAW))
-  );
+  const [catalogItems, setCatalogItems] = useState(initialLocalSeedState.catalogItems);
   const [categories, setCategories] = useState(() =>
     readLocalLedger('categories', DEFAULT_CATEGORIES)
   );
-  const [subCategories, setSubCategories] = useState(() =>
-    readLocalLedger('subCategories', DEFAULT_SUBCATEGORIES)
+  const [subCategories, setSubCategories] = useState(initialLocalSeedState.subCategories);
+  const [seedCatalogPackVersion, setSeedCatalogPackVersion] = useState(
+    initialLocalSeedState.seedCatalogPackVersion
   );
+  const seedPersistTimerRef = useRef(null);
   const [profitMarginPct, setProfitMarginPct] = useState(() =>
     readLocalLedger('profitMarginPct', 0)
   );
@@ -69,7 +102,8 @@ export function useForgeLedger({ showToast }) {
       supplyRecords,
       smithProfiles,
       managedUsers,
-      materialTrendHistory
+      materialTrendHistory,
+      seedCatalogPackVersion
     }),
     [
       materials,
@@ -85,9 +119,16 @@ export function useForgeLedger({ showToast }) {
       supplyRecords,
       smithProfiles,
       managedUsers,
-      materialTrendHistory
+      materialTrendHistory,
+      seedCatalogPackVersion
     ]
   );
+
+  useEffect(() => {
+    return () => {
+      if (seedPersistTimerRef.current) clearTimeout(seedPersistTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     writeLocalLedgerSnapshot(ledgerSnapshot);
@@ -184,13 +225,43 @@ export function useForgeLedger({ showToast }) {
 
   const applyLedgerData = useCallback((data) => {
     if (!data || typeof data !== 'object') return;
-    if (Array.isArray(data.materials)) setMaterials(sanitizeMaterialsArray(data.materials));
-    if (Array.isArray(data.materialCategories)) setMaterialCategories(data.materialCategories);
-    if (Array.isArray(data.catalogItems)) setCatalogItems(sanitizeCatalogArray(data.catalogItems));
-    if (Array.isArray(data.categories)) setCategories(data.categories);
-    if (data.subCategories && typeof data.subCategories === 'object') {
-      setSubCategories(data.subCategories);
+    const needsSeedMerge = data.seedCatalogPackVersion !== SEED_CATALOG_PACK_VERSION;
+
+    if (needsSeedMerge && (Array.isArray(data.catalogItems) || Array.isArray(data.materials))) {
+      const merged = mergeMissingSeedPack({
+        materials: Array.isArray(data.materials) ? data.materials : INITIAL_MATERIALS,
+        catalogItems: Array.isArray(data.catalogItems)
+          ? data.catalogItems
+          : INITIAL_CATALOG_ITEMS_RAW,
+        subCategories:
+          data.subCategories && typeof data.subCategories === 'object'
+            ? data.subCategories
+            : DEFAULT_SUBCATEGORIES
+      });
+      setMaterials(merged.materials);
+      setCatalogItems(merged.catalogItems);
+      setSubCategories(merged.subCategories);
+      setSeedCatalogPackVersion(
+        typeof data.seedCatalogPackVersion === 'string' ? data.seedCatalogPackVersion : ''
+      );
+      // Persist merged pack version after cloud hydration lock clears so it saves once
+      if (seedPersistTimerRef.current) clearTimeout(seedPersistTimerRef.current);
+      seedPersistTimerRef.current = setTimeout(() => {
+        setSeedCatalogPackVersion(SEED_CATALOG_PACK_VERSION);
+      }, 150);
+    } else {
+      if (Array.isArray(data.materials)) setMaterials(sanitizeMaterialsArray(data.materials));
+      if (Array.isArray(data.catalogItems)) setCatalogItems(sanitizeCatalogArray(data.catalogItems));
+      if (data.subCategories && typeof data.subCategories === 'object') {
+        setSubCategories(data.subCategories);
+      }
+      if (typeof data.seedCatalogPackVersion === 'string') {
+        setSeedCatalogPackVersion(data.seedCatalogPackVersion);
+      }
     }
+
+    if (Array.isArray(data.materialCategories)) setMaterialCategories(data.materialCategories);
+    if (Array.isArray(data.categories)) setCategories(data.categories);
     if (typeof data.profitMarginPct === 'number') setProfitMarginPct(data.profitMarginPct);
     if (typeof data.buyBackRatePct === 'number') setBuyBackRatePct(data.buyBackRatePct);
     if (Array.isArray(data.sales)) setSales(data.sales);
@@ -210,6 +281,7 @@ export function useForgeLedger({ showToast }) {
     setCatalogItems(INITIAL_CATALOG_ITEMS_RAW);
     setCategories(DEFAULT_CATEGORIES);
     setSubCategories(DEFAULT_SUBCATEGORIES);
+    setSeedCatalogPackVersion(SEED_CATALOG_PACK_VERSION);
     setProfitMarginPct(0);
     setBuyBackRatePct(70);
     setSales([]);

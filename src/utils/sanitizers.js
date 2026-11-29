@@ -1,3 +1,9 @@
+import {
+  DEFAULT_SUBCATEGORIES,
+  INITIAL_MATERIALS,
+  INITIAL_CATALOG_ITEMS_RAW
+} from '../data/seedData.js';
+
 export function sanitizeCatalogArray(list) {
   if (!Array.isArray(list)) return [];
   return list
@@ -30,4 +36,45 @@ export function sanitizeMaterialsArray(list) {
       stock: Math.max(0, Number(m.stock) || 0),
       lowThreshold: Math.max(0, Number(m.lowThreshold ?? 5))
     }));
+}
+
+export function mergeMissingSeedPack({ materials, catalogItems, subCategories }) {
+  const safeMaterials = sanitizeMaterialsArray(materials);
+  const existingMatIds = new Set(safeMaterials.map((m) => m.id));
+  const existingMatNames = new Set(safeMaterials.map((m) => m.name.trim().toLowerCase()));
+  const missingMaterials = INITIAL_MATERIALS.filter(
+    (seed) => !existingMatIds.has(seed.id) && !existingMatNames.has(seed.name.trim().toLowerCase())
+  );
+  const mergedMaterials =
+    missingMaterials.length > 0 ? [...safeMaterials, ...missingMaterials] : safeMaterials;
+
+  const safeCatalog = sanitizeCatalogArray(catalogItems);
+  const existingCatIds = new Set(safeCatalog.map((c) => c.id));
+  const existingCatNames = new Set(safeCatalog.map((c) => c.name.trim().toLowerCase()));
+  const missingCatalog = INITIAL_CATALOG_ITEMS_RAW.filter(
+    (seed) => !existingCatIds.has(seed.id) && !existingCatNames.has(seed.name.trim().toLowerCase())
+  );
+  const mergedCatalog =
+    missingCatalog.length > 0 ? [...safeCatalog, ...missingCatalog] : safeCatalog;
+
+  const baseSub = subCategories && typeof subCategories === 'object' ? { ...subCategories } : {};
+  let subChanged = false;
+  Object.entries(DEFAULT_SUBCATEGORIES).forEach(([cat, defaultTiers]) => {
+    const current = Array.isArray(baseSub[cat]) ? baseSub[cat] : [];
+    const currentSet = new Set(current.map((t) => String(t).toLowerCase()));
+    const toAdd = defaultTiers.filter((t) => !currentSet.has(t.toLowerCase()));
+    if (toAdd.length > 0) {
+      baseSub[cat] = [...current, ...toAdd];
+      subChanged = true;
+    }
+  });
+
+  return {
+    materials: mergedMaterials,
+    catalogItems: mergedCatalog,
+    subCategories: baseSub,
+    addedCatalogCount: missingCatalog.length,
+    addedMaterialsCount: missingMaterials.length,
+    changed: missingMaterials.length > 0 || missingCatalog.length > 0 || subChanged
+  };
 }
