@@ -5,8 +5,10 @@ import {
   Minus,
   Plus,
   RefreshCw,
+  ShoppingBag,
   Sparkles,
-  TrendingUp
+  TrendingUp,
+  Truck
 } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
 import { buildSalesResourceForecast } from '../../../utils/forecasting';
@@ -16,7 +18,11 @@ import StockTrendChart from './StockTrendChart';
 import ResourceForecastPanel from './ResourceForecastPanel';
 import VaultQuickAdd from './VaultQuickAdd';
 
-export default function StockTab({ onOpenSmeltRecipes, onOpenSmeltBatch }) {
+export default function StockTab({
+  onOpenSmeltRecipes,
+  onOpenSmeltBatch,
+  onOpenRestockPurchase
+}) {
   const {
     materialCategories,
     categories,
@@ -26,15 +32,17 @@ export default function StockTab({ onOpenSmeltRecipes, onOpenSmeltBatch }) {
     catalogItems,
     sales,
     orders,
+    supplyRecords,
     recalculateIngotCosts,
     updateMaterialBuyPrice,
+    updateMaterialLowThreshold,
     adjustMaterialStock,
     setMaterialStockDirect,
     deleteMaterial,
     adjustCatalogStock,
     setCatalogStockDirect
   } = useForgeLedgerContext();
-  const { canEditStock } = useForgeAuth();
+  const { canEditStock, canLogSalesPurchases } = useForgeAuth();
 
   const [stockSubTab, setStockSubTab] = useState('materials');
   const [materialCatFilter, setMaterialCatFilter] = useState('All');
@@ -47,6 +55,15 @@ export default function StockTab({ onOpenSmeltRecipes, onOpenSmeltBatch }) {
   const [showTrendPanel, setShowTrendPanel] = useState(false);
   const [showForecastPanel, setShowForecastPanel] = useState(false);
 
+  const incomingByMatId = useMemo(() => {
+    const map = {};
+    (supplyRecords || []).forEach((rec) => {
+      if (rec?.status !== 'pending' || !rec.materialId) return;
+      map[rec.materialId] = (map[rec.materialId] || 0) + Math.max(0, Number(rec.qty) || 0);
+    });
+    return map;
+  }, [supplyRecords]);
+
   const forecastShortfallCount = useMemo(() => {
     if (sales.length === 0 && orders.every((o) => o.status !== 'pending')) return 0;
     return buildSalesResourceForecast({
@@ -55,11 +72,32 @@ export default function StockTab({ onOpenSmeltRecipes, onOpenSmeltBatch }) {
       catalogItems,
       resolvedMaterials,
       orders,
+      supplyRecords,
       lookbackDays: 14,
       horizonDays: 7,
-      includePendingOrders: true
+      includePendingOrders: true,
+      subtractIncomingDeliveries: true
     }).summary.totalShortfallMaterials;
-  }, [sales, enrichedCatalog, catalogItems, resolvedMaterials, orders]);
+  }, [sales, enrichedCatalog, catalogItems, resolvedMaterials, orders, supplyRecords]);
+
+  const handleRestockLowStock = () => {
+    if (!onOpenRestockPurchase) return;
+    const lowItems = resolvedMaterials
+      .filter((m) => (Number(m.stock) || 0) <= (m.lowThreshold ?? 5))
+      .map((m) => {
+        const current = Number(m.stock) || 0;
+        const incoming = incomingByMatId[m.id] || 0;
+        const minLevel = Math.max(5, Number(m.lowThreshold ?? 5));
+        const targetLevel = minLevel * 2;
+        const suggestedQty = Math.max(1, targetLevel - current - incoming);
+        return { matId: m.id, qty: suggestedQty };
+      });
+    if (lowItems.length === 0) return;
+    onOpenRestockPurchase(lowItems, {
+      title: `Restock ${lowItems.length} Low-Stock Materials`,
+      subtitle: 'Pre-filled to top up every low material above its Min threshold (adjust any qty).'
+    });
+  };
 
   const tableContainerRef = useRef(null);
 
@@ -185,6 +223,17 @@ export default function StockTab({ onOpenSmeltRecipes, onOpenSmeltBatch }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {canLogSalesPurchases && vaultSummary.lowCount > 0 && onOpenRestockPurchase && (
+            <button
+              type="button"
+              onClick={handleRestockLowStock}
+              title="Open Quick Purchase pre-filled with all low-stock materials"
+              className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span>Restock Low ({vaultSummary.lowCount})</span>
+            </button>
+          )}
           {canEditStock && (
             <>
               <button
@@ -264,7 +313,11 @@ export default function StockTab({ onOpenSmeltRecipes, onOpenSmeltBatch }) {
         <VaultQuickAdd onClose={() => setShowAddPanel(false)} />
       )}
       {showForecastPanel && (
-        <ResourceForecastPanel onClose={() => setShowForecastPanel(false)} />
+        <ResourceForecastPanel
+          onClose={() => setShowForecastPanel(false)}
+          onOpenRestockPurchase={onOpenRestockPurchase}
+          onOpenSmeltBatch={onOpenSmeltBatch}
+        />
       )}
       {showTrendPanel && <StockTrendChart onClose={() => setShowTrendPanel(false)} />}
 
@@ -423,16 +476,22 @@ export default function StockTab({ onOpenSmeltRecipes, onOpenSmeltBatch }) {
                   >
                     {/* Group Header + Column Labels */}
                     <div className="px-3.5 py-2 bg-zinc-900/70 border-b border-zinc-800/90 grid grid-cols-12 gap-2 items-center text-[10px] uppercase tracking-wider font-bold text-zinc-400">
-                      <div className="col-span-5 sm:col-span-5 flex items-center gap-2">
+                      <div className="col-span-4 flex items-center gap-2">
                         <span className="text-amber-200">{cat}</span>
                         <span className="text-zinc-500 font-normal normal-case tabular-nums">
                           ({groupUnits} units)
                         </span>
                       </div>
-                      <div className="col-span-3 sm:col-span-3 text-right pr-1">
+                      <div className="col-span-2 text-right pr-1">
                         {cat === 'Smelted Ingots' ? 'Smelt Cost' : 'Buy Price'}
                       </div>
-                      <div className="col-span-4 sm:col-span-4 text-right pr-7">Vault Stock</div>
+                      <div
+                        className="col-span-2 text-center"
+                        title="Low-stock alert threshold (highlights amber when stock ≤ Min)"
+                      >
+                        Min
+                      </div>
+                      <div className="col-span-4 text-right pr-7">Vault Stock</div>
                     </div>
 
                     {/* Crisp Aligned Rows */}
@@ -440,14 +499,15 @@ export default function StockTab({ onOpenSmeltRecipes, onOpenSmeltBatch }) {
                       {items.map((mat) => {
                         const isLow = (Number(mat.stock) || 0) <= (mat.lowThreshold ?? 5);
                         const isSmeltable = smeltableIdSet.has(mat.id);
+                        const incomingQty = incomingByMatId[mat.id] || 0;
 
                         return (
                           <div
                             key={mat.id}
                             className="px-3.5 py-2 grid grid-cols-12 gap-2 items-center hover:bg-zinc-900/60 transition-colors"
                           >
-                            {/* Name + Status + Smelt Shortcut */}
-                            <div className="col-span-5 sm:col-span-5 flex items-center gap-2 min-w-0">
+                            {/* Name + Status + Incoming + Smelt Shortcut */}
+                            <div className="col-span-4 flex items-center gap-2 min-w-0">
                               <span
                                 title={
                                   isLow
@@ -461,6 +521,14 @@ export default function StockTab({ onOpenSmeltRecipes, onOpenSmeltBatch }) {
                               <span className="text-xs font-semibold text-zinc-100 truncate">
                                 {mat.name}
                               </span>
+                              {incomingQty > 0 && (
+                                <span
+                                  title={`${incomingQty} units pending in Material Deliveries`}
+                                  className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/35 text-[10px] font-semibold text-sky-300 hidden md:inline-flex items-center gap-0.5 shrink-0 tabular-nums"
+                                >
+                                  <Truck className="w-2.5 h-2.5" />+{incomingQty}
+                                </span>
+                              )}
                               {isSmeltable && canEditStock && (
                                 <button
                                   type="button"
@@ -476,14 +544,14 @@ export default function StockTab({ onOpenSmeltRecipes, onOpenSmeltBatch }) {
                             </div>
 
                             {/* Buy Price Column */}
-                            <div className="col-span-3 sm:col-span-3 flex justify-end">
+                            <div className="col-span-2 flex justify-end">
                               {mat.isAutoSmeltedCost ? (
                                 <span
                                   title="Auto-calculated from ore & fuel prices"
-                                  className="px-2.5 py-1 rounded-md bg-zinc-900/90 border border-amber-500/30 text-amber-300 font-bold text-xs tabular-nums"
+                                  className="px-2 py-1 rounded-md bg-zinc-900/90 border border-amber-500/30 text-amber-300 font-bold text-xs tabular-nums"
                                 >
                                   {mat.buyPrice}g{' '}
-                                  <span className="text-[9px] font-semibold uppercase text-zinc-500">
+                                  <span className="text-[9px] font-semibold uppercase text-zinc-500 hidden xl:inline">
                                     Auto
                                   </span>
                                 </span>
@@ -512,8 +580,31 @@ export default function StockTab({ onOpenSmeltRecipes, onOpenSmeltBatch }) {
                               )}
                             </div>
 
+                            {/* Min Low-Stock Threshold Column */}
+                            <div className="col-span-2 flex justify-center">
+                              {canEditStock ? (
+                                <input
+                                  type="number"
+                                  min="0"
+                                  data-vault-col="low-threshold"
+                                  value={mat.lowThreshold ?? 5}
+                                  onFocus={handleSelectOnFocus}
+                                  onKeyDown={(e) => handleCellKeyDown(e, 'low-threshold')}
+                                  onChange={(e) =>
+                                    updateMaterialLowThreshold(mat.id, e.target.value)
+                                  }
+                                  title="Low-stock alert threshold"
+                                  className="w-14 py-1 px-1.5 rounded-md bg-zinc-900/80 border border-zinc-800 focus:border-amber-500 focus:bg-zinc-950 text-center text-xs font-medium text-zinc-300 tabular-nums focus:outline-none transition-colors"
+                                />
+                              ) : (
+                                <span className="text-xs text-zinc-400 tabular-nums">
+                                  {mat.lowThreshold ?? 5}
+                                </span>
+                              )}
+                            </div>
+
                             {/* Vault Stock Column + Quick Stepper + Delete */}
-                            <div className="col-span-4 sm:col-span-4 flex items-center justify-end gap-1">
+                            <div className="col-span-4 flex items-center justify-end gap-1">
                               {canEditStock && (
                                 <button
                                   type="button"

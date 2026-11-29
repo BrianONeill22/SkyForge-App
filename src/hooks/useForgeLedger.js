@@ -30,25 +30,28 @@ import { useAccountActions } from './ledger/useAccountActions';
 export function useForgeLedger({ showToast }) {
   const initialLocalSeedState = useMemo(() => {
     const storedPackVersion = readLocalLedger('seedCatalogPackVersion', '');
-    const storedMaterials = sanitizeMaterialsArray(readLocalLedger('materials', INITIAL_MATERIALS));
-    const storedCatalog = sanitizeCatalogArray(
-      readLocalLedger('catalogItems', INITIAL_CATALOG_ITEMS_RAW)
-    );
+    const storedMaterialsRaw = readLocalLedger('materials', null);
+    const storedCatalogRaw = readLocalLedger('catalogItems', null);
+    const isFreshDefault = storedCatalogRaw === null;
+    const storedMaterials = sanitizeMaterialsArray(storedMaterialsRaw || INITIAL_MATERIALS);
+    const storedCatalog = sanitizeCatalogArray(storedCatalogRaw || INITIAL_CATALOG_ITEMS_RAW);
     const storedSubCategories = readLocalLedger('subCategories', DEFAULT_SUBCATEGORIES);
 
-    if (storedPackVersion === SEED_CATALOG_PACK_VERSION) {
+    if (storedPackVersion === SEED_CATALOG_PACK_VERSION || isFreshDefault) {
       return {
         materials: storedMaterials,
         catalogItems: storedCatalog,
         subCategories: storedSubCategories,
-        seedCatalogPackVersion: storedPackVersion
+        seedCatalogPackVersion: SEED_CATALOG_PACK_VERSION
       };
     }
 
     const merged = mergeMissingSeedPack({
       materials: storedMaterials,
       catalogItems: storedCatalog,
-      subCategories: storedSubCategories
+      subCategories: storedSubCategories,
+      currentVersion: storedPackVersion,
+      isFreshDefault: false
     });
     return {
       materials: merged.materials,
@@ -236,7 +239,10 @@ export function useForgeLedger({ showToast }) {
         subCategories:
           data.subCategories && typeof data.subCategories === 'object'
             ? data.subCategories
-            : DEFAULT_SUBCATEGORIES
+            : DEFAULT_SUBCATEGORIES,
+        currentVersion:
+          typeof data.seedCatalogPackVersion === 'string' ? data.seedCatalogPackVersion : '',
+        isFreshDefault: !Array.isArray(data.catalogItems)
       });
       setMaterials(merged.materials);
       setCatalogItems(merged.catalogItems);
@@ -335,6 +341,7 @@ export function useForgeLedger({ showToast }) {
     setSupplyRecords,
     setMaterials,
     setSales,
+    setPurchases,
     applySaleInventoryDeductions,
     recordStockSnapshot,
     showToast

@@ -90,6 +90,16 @@ export function useMaterialActions({
     [setMaterials]
   );
 
+  const updateMaterialLowThreshold = useCallback(
+    (matId, rawVal) => {
+      const val = Math.max(0, Math.floor(Number(rawVal) || 0));
+      setMaterials((prev) =>
+        prev.map((m) => (m.id === matId ? { ...m, lowThreshold: val } : m))
+      );
+    },
+    [setMaterials]
+  );
+
   const adjustMaterialStock = useCallback(
     (matId, delta) => {
       setMaterials((prev) => {
@@ -173,6 +183,7 @@ export function useMaterialActions({
     recalculateIngotCosts,
     smeltBatch,
     updateMaterialBuyPrice,
+    updateMaterialLowThreshold,
     adjustMaterialStock,
     setMaterialStockDirect,
     addMaterial,

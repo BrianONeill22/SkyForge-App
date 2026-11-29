@@ -249,10 +249,7 @@ export function useTransactionActions({
               c.id === line.targetId
                 ? {
                     ...c,
-                    stock: (Number(c.stock) || 0) + line.qty,
-                    ...(updateUnitCost && line.unitCost > 0
-                      ? { customPrice: line.unitCost, useCustomPrice: true }
-                      : {})
+                    stock: (Number(c.stock) || 0) + line.qty
                   }
                 : c
             );

@@ -12,7 +12,7 @@ import EditPurchaseModal from './EditPurchaseModal';
 
 const PAGE_STEP = 10;
 
-export default function DashboardTab() {
+export default function DashboardTab({ onOpenRestockPurchase, onOpenSmeltBatch }) {
   const {
     sales,
     purchases,
@@ -135,7 +135,11 @@ export default function DashboardTab() {
       </div>
 
       {/* Collapsible Resource Demand Forecast (collapsed by default to keep Dashboard scannable) */}
-      <ResourceForecastPanel defaultExpanded={false} />
+      <ResourceForecastPanel
+        defaultExpanded={false}
+        onOpenRestockPurchase={onOpenRestockPurchase}
+        onOpenSmeltBatch={onOpenSmeltBatch}
+      />
 
       {/* Ledger History */}
       <div className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 sm:p-5 space-y-4">

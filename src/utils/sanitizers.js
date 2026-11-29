@@ -1,4 +1,5 @@
 import {
+  SEED_CATALOG_PACK_VERSION,
   DEFAULT_SUBCATEGORIES,
   INITIAL_MATERIALS,
   INITIAL_CATALOG_ITEMS_RAW
@@ -38,7 +39,13 @@ export function sanitizeMaterialsArray(list) {
     }));
 }
 
-export function mergeMissingSeedPack({ materials, catalogItems, subCategories }) {
+export function mergeMissingSeedPack({
+  materials,
+  catalogItems,
+  subCategories,
+  currentVersion = '',
+  isFreshDefault = false
+}) {
   const safeMaterials = sanitizeMaterialsArray(materials);
   const existingMatIds = new Set(safeMaterials.map((m) => m.id));
   const existingMatNames = new Set(safeMaterials.map((m) => m.name.trim().toLowerCase()));
@@ -48,7 +55,35 @@ export function mergeMissingSeedPack({ materials, catalogItems, subCategories })
   const mergedMaterials =
     missingMaterials.length > 0 ? [...safeMaterials, ...missingMaterials] : safeMaterials;
 
-  const safeCatalog = sanitizeCatalogArray(catalogItems);
+  const ingotMatIds = new Set(
+    mergedMaterials
+      .filter((m) => m.category === 'Smelted Ingots' || String(m.id).endsWith('_ingot'))
+      .map((m) => m.id)
+  );
+
+  let safeCatalog = sanitizeCatalogArray(catalogItems);
+  let upgradedGlassEbonyCount = 0;
+
+  // One-time v2 upgrade: double ingot quantities on already-saved Glass & Ebony gear
+  if (!isFreshDefault && currentVersion !== SEED_CATALOG_PACK_VERSION) {
+    safeCatalog = safeCatalog.map((item) => {
+      const sub = (item.subCategory || '').trim().toLowerCase();
+      if (sub !== 'glass' && sub !== 'ebony') return item;
+      if (item.category === 'Ingots & Materials') return item;
+      let touched = false;
+      const nextRecipe = (item.recipe || []).map((req) => {
+        if (ingotMatIds.has(req.materialId)) {
+          touched = true;
+          return { ...req, qty: (Number(req.qty) || 0) * 2 };
+        }
+        return req;
+      });
+      if (!touched) return item;
+      upgradedGlassEbonyCount += 1;
+      return { ...item, recipe: nextRecipe };
+    });
+  }
+
   const existingCatIds = new Set(safeCatalog.map((c) => c.id));
   const existingCatNames = new Set(safeCatalog.map((c) => c.name.trim().toLowerCase()));
   const missingCatalog = INITIAL_CATALOG_ITEMS_RAW.filter(
@@ -75,6 +110,11 @@ export function mergeMissingSeedPack({ materials, catalogItems, subCategories })
     subCategories: baseSub,
     addedCatalogCount: missingCatalog.length,
     addedMaterialsCount: missingMaterials.length,
-    changed: missingMaterials.length > 0 || missingCatalog.length > 0 || subChanged
+    upgradedGlassEbonyCount,
+    changed:
+      missingMaterials.length > 0 ||
+      missingCatalog.length > 0 ||
+      upgradedGlassEbonyCount > 0 ||
+      subChanged
   };
 }

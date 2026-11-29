@@ -1,8 +1,23 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Flame, Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../context/ForgeContext';
 import SearchInput from '../common/SearchInput';
 import PriceListCartDrawer from './PriceListCartDrawer';
+
+const SHOW_INGOTS_STORAGE_KEY = 'skyforge_pricelist_show_ingots';
+
+function isIngotCatalogItem(item) {
+  if (!item) return false;
+  if (item.subCategory === 'Smelted Ingots') return true;
+  if (String(item.id || '').endsWith('_ingot')) return true;
+  if (
+    item.category === 'Ingots & Materials' &&
+    /\b(ingot|malachite|moonstone)\b/i.test(item.name || '')
+  ) {
+    return true;
+  }
+  return false;
+}
 
 export default function PublicPriceList() {
   const { enrichedCatalog, categories, subCategories } = useForgeLedgerContext();
@@ -11,22 +26,60 @@ export default function PublicPriceList() {
   const [publicCategory, setPublicCategory] = useState('All');
   const [publicSubCategory, setPublicSubCategory] = useState('All');
   const [publicSearch, setPublicSearch] = useState('');
+  const [showIngots, setShowIngots] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem(SHOW_INGOTS_STORAGE_KEY);
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
   const [cartQuantities, setCartQuantities] = useState({});
   const [showCartDrawer, setShowCartDrawer] = useState(false);
 
   const canCheckout = Boolean(workerProfile && (canLogSalesPurchases || canManageOrders));
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SHOW_INGOTS_STORAGE_KEY, String(showIngots));
+    } catch {
+      // ignore storage errors
+    }
+  }, [showIngots]);
+
+  const baseVisibleCatalog = useMemo(() => {
+    if (showIngots) return enrichedCatalog;
+    return enrichedCatalog.filter((item) => !isIngotCatalogItem(item));
+  }, [enrichedCatalog, showIngots]);
+
+  const visibleCategories = useMemo(() => {
+    if (showIngots) return categories;
+    return categories.filter((cat) => {
+      if (cat !== 'Ingots & Materials') return true;
+      return baseVisibleCatalog.some((item) => item.category === cat);
+    });
+  }, [categories, showIngots, baseVisibleCatalog]);
+
+  useEffect(() => {
+    if (publicCategory !== 'All' && !visibleCategories.includes(publicCategory)) {
+      setPublicCategory('All');
+      setPublicSubCategory('All');
+    }
+  }, [publicCategory, visibleCategories]);
+
   const availablePublicSubTiers = useMemo(() => {
     if (publicCategory === 'All') return [];
-    const configured = subCategories[publicCategory] || [];
-    const fromItems = enrichedCatalog
+    const configured = (subCategories[publicCategory] || []).filter(
+      (tier) => showIngots || tier !== 'Smelted Ingots'
+    );
+    const fromItems = baseVisibleCatalog
       .filter((i) => i.category === publicCategory && i.subCategory)
       .map((i) => i.subCategory);
     return Array.from(new Set([...configured, ...fromItems]));
-  }, [publicCategory, subCategories, enrichedCatalog]);
+  }, [publicCategory, subCategories, baseVisibleCatalog, showIngots]);
 
   const filteredPublicItems = useMemo(() => {
-    return enrichedCatalog.filter((item) => {
+    return baseVisibleCatalog.filter((item) => {
       if (publicCategory !== 'All' && item.category !== publicCategory) return false;
       if (publicSubCategory !== 'All' && (item.subCategory || '') !== publicSubCategory) {
         return false;
@@ -41,7 +94,7 @@ export default function PublicPriceList() {
       }
       return true;
     });
-  }, [enrichedCatalog, publicCategory, publicSubCategory, publicSearch]);
+  }, [baseVisibleCatalog, publicCategory, publicSubCategory, publicSearch]);
 
   const cartItems = useMemo(() => {
     return Object.entries(cartQuantities)
@@ -145,7 +198,7 @@ export default function PublicPriceList() {
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-zinc-800/80">
             <div className="flex flex-wrap items-center gap-1.5">
-              {['All', ...categories].map((cat) => (
+              {['All', ...visibleCategories].map((cat) => (
                 <button
                   key={cat}
                   type="button"
@@ -164,10 +217,22 @@ export default function PublicPriceList() {
               ))}
             </div>
 
-            <span className="text-xs text-zinc-400 tabular-nums">
-              Showing <strong className="text-zinc-200">{filteredPublicItems.length}</strong>{' '}
-              {filteredPublicItems.length === 1 ? 'ware' : 'wares'}
-            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-zinc-950/90 border border-zinc-800 hover:border-amber-500/40 text-xs font-medium text-zinc-200 cursor-pointer select-none transition-colors">
+                <input
+                  type="checkbox"
+                  checked={showIngots}
+                  onChange={(e) => setShowIngots(e.target.checked)}
+                  className="accent-amber-500 cursor-pointer"
+                />
+                <span>Show Ingots</span>
+              </label>
+
+              <span className="text-xs text-zinc-400 tabular-nums">
+                Showing <strong className="text-zinc-200">{filteredPublicItems.length}</strong>{' '}
+                {filteredPublicItems.length === 1 ? 'ware' : 'wares'}
+              </span>
+            </div>
           </div>
 
           {publicCategory !== 'All' && availablePublicSubTiers.length > 0 && (

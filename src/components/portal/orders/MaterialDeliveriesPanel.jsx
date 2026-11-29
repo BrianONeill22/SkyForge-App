@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Minus, Plus, Search, X } from 'lucide-react';
+import { CheckCheck, Minus, Plus, Search, X } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
 import SearchInput from '../../common/SearchInput';
 import ConfirmDeleteButton from '../../common/ConfirmDeleteButton';
@@ -11,12 +11,14 @@ export default function MaterialDeliveriesPanel() {
     resolvedMaterials,
     addSupplyRecord,
     markSupplyDelivered,
+    markAllPendingSuppliesDelivered,
     deleteSupplyRecord
   } = useForgeLedgerContext();
   const { canManageOrders } = useForgeAuth();
 
   const [showNewForm, setShowNewForm] = useState(false);
   const [visibleCount, setVisibleCount] = useState(10);
+  const [logExpenseOnReceive, setLogExpenseOnReceive] = useState(true);
   const [ledgerSearch, setLedgerSearch] = useState('');
   const [supplierName, setSupplierName] = useState('');
   const [matQuery, setMatQuery] = useState('');
@@ -94,7 +96,8 @@ export default function MaterialDeliveriesPanel() {
       materialId: targetId,
       qty: Math.max(1, Number(qty) || 1),
       totalCost: Math.max(0, Number(totalCost) || 0),
-      status
+      status,
+      logExpense: logExpenseOnReceive
     });
     if (ok) {
       setSelectedMatId('');
@@ -103,6 +106,11 @@ export default function MaterialDeliveriesPanel() {
       setTotalCost('');
     }
   };
+
+  const pendingDeliveries = useMemo(
+    () => supplyRecords.filter((r) => r.status === 'pending'),
+    [supplyRecords]
+  );
 
   return (
     <div className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 space-y-3.5">
@@ -116,18 +124,35 @@ export default function MaterialDeliveriesPanel() {
           </p>
         </div>
         {canManageOrders && (
-          <button
-            type="button"
-            onClick={() => setShowNewForm((prev) => !prev)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors shrink-0 ${
-              showNewForm
-                ? 'bg-zinc-900 border border-zinc-700 text-zinc-200 hover:bg-zinc-800'
-                : 'bg-amber-500 hover:bg-amber-400 text-zinc-950'
-            }`}
-          >
-            {showNewForm ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-            <span>{showNewForm ? 'Close' : 'Log Delivery'}</span>
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {pendingDeliveries.length >= 2 && (
+              <button
+                type="button"
+                onClick={() =>
+                  markAllPendingSuppliesDelivered(pendingDeliveries, {
+                    logExpense: logExpenseOnReceive
+                  })
+                }
+                title="Receive all pending deliveries into vault at once"
+                className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <CheckCheck className="w-3.5 h-3.5" />
+                <span>Deliver All ({pendingDeliveries.length})</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowNewForm((prev) => !prev)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors ${
+                showNewForm
+                  ? 'bg-zinc-900 border border-zinc-700 text-zinc-200 hover:bg-zinc-800'
+                  : 'bg-amber-500 hover:bg-amber-400 text-zinc-950'
+              }`}
+            >
+              {showNewForm ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+              <span>{showNewForm ? 'Close' : 'Log Delivery'}</span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -136,25 +161,41 @@ export default function MaterialDeliveriesPanel() {
           value={ledgerSearch}
           onChange={setLedgerSearch}
           placeholder="Search deliveries..."
-          className="flex-1 sm:max-w-[220px]"
+          className="flex-1 sm:max-w-[200px]"
           iconClassName="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2"
           inputClassName="w-full pl-8 pr-6 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-amber-500/60"
         />
-        <div className="flex items-center gap-1">
-          {['all', 'pending', 'delivered'].map((f) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setFilter(f)}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium capitalize cursor-pointer transition-colors ${
-                filter === f
-                  ? 'bg-amber-500/20 text-amber-200 border border-amber-500/40'
-                  : 'bg-zinc-950 text-zinc-400 border border-zinc-800 hover:text-zinc-200'
-              }`}
+        <div className="flex flex-wrap items-center gap-2">
+          {canManageOrders && (
+            <label
+              title="Automatically record gold paid in Dashboard Supply Spent when marking a delivery received"
+              className="flex items-center gap-1.5 text-[11px] text-zinc-400 cursor-pointer select-none"
             >
-              {f}
-            </button>
-          ))}
+              <input
+                type="checkbox"
+                checked={logExpenseOnReceive}
+                onChange={(e) => setLogExpenseOnReceive(e.target.checked)}
+                className="accent-emerald-500 cursor-pointer"
+              />
+              <span>Log to Supply Spent</span>
+            </label>
+          )}
+          <div className="flex items-center gap-1">
+            {['all', 'pending', 'delivered'].map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setFilter(f)}
+                className={`px-2.5 py-1 rounded-md text-xs font-medium capitalize cursor-pointer transition-colors ${
+                  filter === f
+                    ? 'bg-amber-500/20 text-amber-200 border border-amber-500/40'
+                    : 'bg-zinc-950 text-zinc-400 border border-zinc-800 hover:text-zinc-200'
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -342,7 +383,9 @@ export default function MaterialDeliveriesPanel() {
                   {rec.status === 'pending' && (
                     <button
                       type="button"
-                      onClick={() => markSupplyDelivered(rec)}
+                      onClick={() =>
+                        markSupplyDelivered(rec, { logExpense: logExpenseOnReceive })
+                      }
                       className="px-2.5 py-1.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 text-xs font-semibold cursor-pointer"
                     >
                       Mark Delivered

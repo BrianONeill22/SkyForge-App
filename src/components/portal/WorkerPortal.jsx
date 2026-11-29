@@ -57,8 +57,16 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
   const [activeTab, setActiveTabState] = useState(getInitialPortalTab);
   const [showSmeltRecipesModal, setShowSmeltRecipesModal] = useState(false);
   const [showRecordSaleModal, setShowRecordSaleModal] = useState(false);
-  const [showRecordPurchaseModal, setShowRecordPurchaseModal] = useState(false);
+  const [purchaseDraft, setPurchaseDraft] = useState(null); // null | { items?: [], title?, subtitle? }
   const [smeltModalIngotId, setSmeltModalIngotId] = useState(null);
+
+  const handleOpenRestockPurchase = useCallback((items = [], opts = {}) => {
+    setPurchaseDraft({
+      items: Array.isArray(items) ? items : [],
+      title: opts.title,
+      subtitle: opts.subtitle
+    });
+  }, []);
 
   const setActiveTab = useCallback((tabId) => {
     if (!VALID_TAB_IDS.has(tabId)) return;
@@ -176,7 +184,7 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShowRecordPurchaseModal(true)}
+                    onClick={() => setPurchaseDraft({ items: [] })}
                     className="w-full py-2 px-3 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
                     <ShoppingBag className="w-3.5 h-3.5 text-emerald-400" />
@@ -224,7 +232,7 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setShowRecordPurchaseModal(true)}
+                        onClick={() => setPurchaseDraft({ items: [] })}
                         className="flex-1 sm:flex-none py-2 px-3 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <ShoppingBag className="w-3.5 h-3.5 text-emerald-400" />
@@ -256,7 +264,8 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
           {activeTab === 'dashboard' && (
             <DashboardTab
               onOpenQuickSale={() => setShowRecordSaleModal(true)}
-              onOpenLogPurchase={() => setShowRecordPurchaseModal(true)}
+              onOpenRestockPurchase={handleOpenRestockPurchase}
+              onOpenSmeltBatch={handleOpenSmeltBatch}
               onNavigateTab={setActiveTab}
             />
           )}
@@ -265,6 +274,7 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
             <StockTab
               onOpenSmeltRecipes={() => setShowSmeltRecipesModal(true)}
               onOpenSmeltBatch={handleOpenSmeltBatch}
+              onOpenRestockPurchase={handleOpenRestockPurchase}
             />
           )}
           {activeTab === 'pricing' && (
@@ -319,8 +329,13 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
       {showRecordSaleModal && canLogSalesPurchases && (
         <RecordSaleModal onClose={() => setShowRecordSaleModal(false)} />
       )}
-      {showRecordPurchaseModal && canLogSalesPurchases && (
-        <RecordPurchaseModal onClose={() => setShowRecordPurchaseModal(false)} />
+      {purchaseDraft && canLogSalesPurchases && (
+        <RecordPurchaseModal
+          initialItems={purchaseDraft.items}
+          modalTitle={purchaseDraft.title}
+          modalSubtitle={purchaseDraft.subtitle}
+          onClose={() => setPurchaseDraft(null)}
+        />
       )}
       {smeltModalIngotId && canEditStock && (
         <SmeltBatchModal

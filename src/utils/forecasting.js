@@ -62,12 +62,14 @@ export function buildSalesResourceForecast({
   catalogItems = [],
   resolvedMaterials = [],
   orders = [],
+  supplyRecords = [],
   lookbackDays = 14, // 7 | 14 | 30 | 0 (All)
   horizonDays = 7, // 1 | 3 | 7 | 14 | 30
   averageBasis = 'span', // 'span' | 'active'
   safetyBufferPct = 0, // 0 | 15 | 25
   expandSmeltedToRaw = false,
   includePendingOrders = false,
+  subtractIncomingDeliveries = true,
   todayStr = getLocalDateString(0)
 }) {
   const safeHorizon = Math.max(1, Number(horizonDays) || 7);
@@ -315,6 +317,15 @@ export function buildSalesResourceForecast({
     })
     .sort((a, b) => b.totalQty - a.totalQty || b.totalRevenue - a.totalRevenue);
 
+  // Pending incoming material deliveries
+  const pendingDeliveries = supplyRecords.filter((s) => s && s.status === 'pending');
+  const incomingDeliveryMap = {};
+  pendingDeliveries.forEach((rec) => {
+    if (!rec.materialId) return;
+    incomingDeliveryMap[rec.materialId] =
+      (incomingDeliveryMap[rec.materialId] || 0) + Math.max(0, Number(rec.qty) || 0);
+  });
+
   // Resource forecast rows
   const allRelevantMatIds = new Set([
     ...Object.keys(materialUsageMap),
@@ -340,8 +351,11 @@ export function buildSalesResourceForecast({
       const pendingOrderNeed = Math.ceil(pendingMaterialNeedMap[matId] || 0);
       const totalRequired = projectedNeed + pendingOrderNeed;
       const currentStock = Math.max(0, Number(mat.stock) || 0);
-      const shortfall = Math.max(0, totalRequired - currentStock);
-      const surplus = Math.max(0, currentStock - totalRequired);
+      const incomingDeliveryQty = Math.max(0, incomingDeliveryMap[matId] || 0);
+      const effectiveAvailable =
+        currentStock + (subtractIncomingDeliveries ? incomingDeliveryQty : 0);
+      const shortfall = Math.max(0, totalRequired - effectiveAvailable);
+      const surplus = Math.max(0, effectiveAvailable - totalRequired);
       const daysOfCover = avgPerDay > 0 ? currentStock / avgPerDay : Infinity;
       const unitCost = Number(mat.buyPrice) || 0;
       const estimatedRestockCost = Math.round(shortfall * unitCost);
@@ -374,6 +388,7 @@ export function buildSalesResourceForecast({
         pendingOrderNeed,
         totalRequired,
         currentStock,
+        incomingDeliveryQty,
         shortfall,
         surplus,
         daysOfCover,
@@ -422,6 +437,7 @@ export function buildSalesResourceForecast({
       todayRevenue,
       unmatchedSalesCount,
       pendingOrdersCount: pendingOrders.length,
+      pendingDeliveriesCount: pendingDeliveries.length,
       totalShortfallMaterials,
       totalShortfallUnits,
       totalEstimatedRestockCost,

@@ -1,4 +1,4 @@
-export const SEED_CATALOG_PACK_VERSION = 'skyrim_base_pack_v1';
+export const SEED_CATALOG_PACK_VERSION = 'skyrim_base_pack_v2';
 
 export const DEFAULT_CATEGORIES = ['Weapons', 'Armor', 'Ingots & Materials', 'Unsorted'];
 
@@ -275,7 +275,7 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_ebony_ingot', qty: 3 },
+      { materialId: 'mat_ebony_ingot', qty: 6 },
       { materialId: 'mat_leather_strips', qty: 2 }
     ]
   },
@@ -319,7 +319,7 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_ebony_ingot', qty: 4 },
+      { materialId: 'mat_ebony_ingot', qty: 8 },
       { materialId: 'mat_leather_strips', qty: 1 }
     ]
   },
@@ -1428,8 +1428,8 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_malachite_ingot', qty: 4 },
-      { materialId: 'mat_moonstone_ingot', qty: 2 },
+      { materialId: 'mat_malachite_ingot', qty: 8 },
+      { materialId: 'mat_moonstone_ingot', qty: 4 },
       { materialId: 'mat_leather', qty: 1 },
       { materialId: 'mat_leather_strips', qty: 3 }
     ]
@@ -1444,8 +1444,8 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_malachite_ingot', qty: 2 },
-      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_malachite_ingot', qty: 4 },
+      { materialId: 'mat_moonstone_ingot', qty: 2 },
       { materialId: 'mat_leather', qty: 1 },
       { materialId: 'mat_leather_strips', qty: 2 }
     ]
@@ -1460,8 +1460,8 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_malachite_ingot', qty: 1 },
-      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_malachite_ingot', qty: 2 },
+      { materialId: 'mat_moonstone_ingot', qty: 2 },
       { materialId: 'mat_leather', qty: 1 },
       { materialId: 'mat_leather_strips', qty: 1 }
     ]
@@ -1476,8 +1476,8 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_malachite_ingot', qty: 2 },
-      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_malachite_ingot', qty: 4 },
+      { materialId: 'mat_moonstone_ingot', qty: 2 },
       { materialId: 'mat_leather', qty: 1 },
       { materialId: 'mat_leather_strips', qty: 2 }
     ]
@@ -1492,8 +1492,8 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_malachite_ingot', qty: 4 },
-      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_malachite_ingot', qty: 8 },
+      { materialId: 'mat_moonstone_ingot', qty: 2 },
       { materialId: 'mat_leather_strips', qty: 2 }
     ]
   },
@@ -1507,8 +1507,8 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_malachite_ingot', qty: 1 },
-      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_malachite_ingot', qty: 2 },
+      { materialId: 'mat_moonstone_ingot', qty: 2 },
       { materialId: 'mat_leather_strips', qty: 1 }
     ]
   },
@@ -1522,8 +1522,8 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_malachite_ingot', qty: 1 },
-      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_malachite_ingot', qty: 2 },
+      { materialId: 'mat_moonstone_ingot', qty: 2 },
       { materialId: 'mat_leather_strips', qty: 1 }
     ]
   },
@@ -1537,8 +1537,8 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_malachite_ingot', qty: 1 },
-      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_malachite_ingot', qty: 2 },
+      { materialId: 'mat_moonstone_ingot', qty: 2 },
       { materialId: 'mat_leather_strips', qty: 2 }
     ]
   },
@@ -1552,8 +1552,8 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_malachite_ingot', qty: 2 },
-      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_malachite_ingot', qty: 4 },
+      { materialId: 'mat_moonstone_ingot', qty: 2 },
       { materialId: 'mat_leather_strips', qty: 1 }
     ]
   },
@@ -1567,8 +1567,8 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_malachite_ingot', qty: 2 },
-      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_malachite_ingot', qty: 4 },
+      { materialId: 'mat_moonstone_ingot', qty: 2 },
       { materialId: 'mat_leather_strips', qty: 2 }
     ]
   },
@@ -1582,8 +1582,8 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_malachite_ingot', qty: 2 },
-      { materialId: 'mat_moonstone_ingot', qty: 2 },
+      { materialId: 'mat_malachite_ingot', qty: 4 },
+      { materialId: 'mat_moonstone_ingot', qty: 4 },
       { materialId: 'mat_leather_strips', qty: 3 }
     ]
   },
@@ -1597,8 +1597,8 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_malachite_ingot', qty: 2 },
-      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_malachite_ingot', qty: 4 },
+      { materialId: 'mat_moonstone_ingot', qty: 2 },
       { materialId: 'mat_leather_strips', qty: 3 }
     ]
   },
@@ -1612,8 +1612,8 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_malachite_ingot', qty: 1 },
-      { materialId: 'mat_moonstone_ingot', qty: 1 }
+      { materialId: 'mat_malachite_ingot', qty: 2 },
+      { materialId: 'mat_moonstone_ingot', qty: 2 }
     ]
   },
 
@@ -1628,7 +1628,7 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_ebony_ingot', qty: 5 },
+      { materialId: 'mat_ebony_ingot', qty: 10 },
       { materialId: 'mat_leather_strips', qty: 3 }
     ]
   },
@@ -1642,7 +1642,7 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_ebony_ingot', qty: 3 },
+      { materialId: 'mat_ebony_ingot', qty: 6 },
       { materialId: 'mat_leather_strips', qty: 2 }
     ]
   },
@@ -1656,7 +1656,7 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_ebony_ingot', qty: 2 },
+      { materialId: 'mat_ebony_ingot', qty: 4 },
       { materialId: 'mat_leather_strips', qty: 2 }
     ]
   },
@@ -1670,7 +1670,7 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_ebony_ingot', qty: 3 },
+      { materialId: 'mat_ebony_ingot', qty: 6 },
       { materialId: 'mat_leather_strips', qty: 2 }
     ]
   },
@@ -1684,7 +1684,7 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_ebony_ingot', qty: 1 },
+      { materialId: 'mat_ebony_ingot', qty: 2 },
       { materialId: 'mat_leather_strips', qty: 1 }
     ]
   },
@@ -1698,7 +1698,7 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_ebony_ingot', qty: 2 },
+      { materialId: 'mat_ebony_ingot', qty: 4 },
       { materialId: 'mat_leather_strips', qty: 1 }
     ]
   },
@@ -1712,7 +1712,7 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_ebony_ingot', qty: 3 },
+      { materialId: 'mat_ebony_ingot', qty: 6 },
       { materialId: 'mat_leather_strips', qty: 1 }
     ]
   },
@@ -1726,7 +1726,7 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_ebony_ingot', qty: 5 },
+      { materialId: 'mat_ebony_ingot', qty: 10 },
       { materialId: 'mat_leather_strips', qty: 2 }
     ]
   },
@@ -1740,7 +1740,7 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_ebony_ingot', qty: 5 },
+      { materialId: 'mat_ebony_ingot', qty: 10 },
       { materialId: 'mat_leather_strips', qty: 2 }
     ]
   },
@@ -1754,7 +1754,7 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_ebony_ingot', qty: 5 },
+      { materialId: 'mat_ebony_ingot', qty: 10 },
       { materialId: 'mat_leather_strips', qty: 3 }
     ]
   },
@@ -1767,7 +1767,7 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     stock: 0,
     customPrice: 0,
     useCustomPrice: false,
-    recipe: [{ materialId: 'mat_ebony_ingot', qty: 3 }]
+    recipe: [{ materialId: 'mat_ebony_ingot', qty: 6 }]
   },
 
   // --- DRAGONSCALE (LIGHT ARMOR) ---

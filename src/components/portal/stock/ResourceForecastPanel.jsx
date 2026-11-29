@@ -6,11 +6,17 @@ import {
   Copy,
   Flame,
   Package,
+  ShoppingBag,
   Sparkles,
   TrendingUp,
+  Truck,
   X
 } from 'lucide-react';
-import { useForgeLedgerContext, useForgeToast } from '../../../context/ForgeContext';
+import {
+  useForgeAuth,
+  useForgeLedgerContext,
+  useForgeToast
+} from '../../../context/ForgeContext';
 import { buildSalesResourceForecast } from '../../../utils/forecasting';
 
 function fmtRate(val) {
@@ -40,14 +46,24 @@ function formatShortDate(dateStr) {
   return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-export default function ResourceForecastPanel({ onClose, defaultExpanded = true }) {
+export default function ResourceForecastPanel({
+  onClose,
+  defaultExpanded = true,
+  onOpenRestockPurchase,
+  onOpenSmeltBatch
+}) {
   const {
     sales,
     enrichedCatalog,
     catalogItems,
     resolvedMaterials,
-    orders
+    smeltableVaultIngots,
+    materialMap,
+    orders,
+    supplyRecords,
+    addBulkSupplyRecords
   } = useForgeLedgerContext();
+  const { canLogSalesPurchases, canManageOrders, canEditStock } = useForgeAuth();
   const { showToast } = useForgeToast();
 
   const [lookbackDays, setLookbackDays] = useState(14); // 7 | 14 | 30 | 0 (All)
@@ -56,10 +72,28 @@ export default function ResourceForecastPanel({ onClose, defaultExpanded = true 
   const [safetyBufferPct, setSafetyBufferPct] = useState(0); // 0 | 15 | 25
   const [expandSmeltedToRaw, setExpandSmeltedToRaw] = useState(false);
   const [includePendingOrders, setIncludePendingOrders] = useState(true);
+  const [subtractIncomingDeliveries, setSubtractIncomingDeliveries] = useState(true);
 
   const [salesSubTab, setSalesSubTab] = useState('wares'); // 'wares' | 'daily'
   const [resourceFilter, setResourceFilter] = useState('all'); // 'all' | 'shortfall'
   const [collapsed, setCollapsed] = useState(!defaultExpanded);
+
+  const maxSmeltableByMatId = useMemo(() => {
+    const map = {};
+    (smeltableVaultIngots || []).forEach((ing) => {
+      const reqs = ing.smeltRecipe || [];
+      if (reqs.length === 0) {
+        map[ing.id] = 0;
+        return;
+      }
+      const possible = reqs.reduce((minBars, req) => {
+        const avail = Number(materialMap[req.materialId]?.stock) || 0;
+        return Math.min(minBars, req.qty > 0 ? Math.floor(avail / req.qty) : 0);
+      }, Infinity);
+      map[ing.id] = Number.isFinite(possible) ? possible : 0;
+    });
+    return map;
+  }, [smeltableVaultIngots, materialMap]);
 
   const forecast = useMemo(
     () =>
@@ -69,12 +103,14 @@ export default function ResourceForecastPanel({ onClose, defaultExpanded = true 
         catalogItems,
         resolvedMaterials,
         orders,
+        supplyRecords,
         lookbackDays,
         horizonDays,
         averageBasis,
         safetyBufferPct,
         expandSmeltedToRaw,
-        includePendingOrders
+        includePendingOrders,
+        subtractIncomingDeliveries
       }),
     [
       sales,
@@ -82,16 +118,48 @@ export default function ResourceForecastPanel({ onClose, defaultExpanded = true 
       catalogItems,
       resolvedMaterials,
       orders,
+      supplyRecords,
       lookbackDays,
       horizonDays,
       averageBasis,
       safetyBufferPct,
       expandSmeltedToRaw,
-      includePendingOrders
+      includePendingOrders,
+      subtractIncomingDeliveries
     ]
   );
 
   const { summary, dailyBreakdown, itemVelocity, resourceForecast } = forecast;
+
+  const shortfallItems = useMemo(
+    () => resourceForecast.filter((r) => r.shortfall > 0),
+    [resourceForecast]
+  );
+
+  const handleBuyAllShortfalls = () => {
+    if (!onOpenRestockPurchase || shortfallItems.length === 0) return;
+    onOpenRestockPurchase(
+      shortfallItems.map((r) => ({ matId: r.matId, qty: r.shortfall })),
+      {
+        title: `Restock ${horizonDays}-Day Shortfalls`,
+        subtitle: `Pre-filled with ${shortfallItems.length} resource${
+          shortfallItems.length === 1 ? '' : 's'
+        } needed for the next ${horizonDays} days.`
+      }
+    );
+  };
+
+  const handleOrderAllDeliveries = () => {
+    if (shortfallItems.length === 0) return;
+    addBulkSupplyRecords(
+      shortfallItems.map((r) => ({
+        materialId: r.matId,
+        qty: r.shortfall,
+        totalCost: r.estimatedRestockCost
+      })),
+      { supplierName: 'Restock Caravan', status: 'pending' }
+    );
+  };
 
   const visibleResources = useMemo(() => {
     if (resourceFilter === 'shortfall') {
@@ -425,6 +493,25 @@ export default function ResourceForecastPanel({ onClose, defaultExpanded = true 
                     </button>
                   )}
 
+                  {summary.pendingDeliveriesCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSubtractIncomingDeliveries((prev) => !prev)}
+                      title="Subtract pending material deliveries already on the way from To Get"
+                      className={`px-2 py-0.5 rounded border font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                        subtractIncomingDeliveries
+                          ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
+                          : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      <Truck className="w-3 h-3" />
+                      <span>
+                        {subtractIncomingDeliveries ? 'Counting' : 'Ignoring'}{' '}
+                        {summary.pendingDeliveriesCount} Incoming
+                      </span>
+                    </button>
+                  )}
+
                   <div className="inline-flex items-center gap-1 text-zinc-400">
                     <span className="text-[10px]">Safety Buffer:</span>
                     {[0, 15, 25].map((pct) => (
@@ -614,29 +701,53 @@ export default function ResourceForecastPanel({ onClose, defaultExpanded = true 
                       </span>
                     </div>
 
-                    <div className="inline-flex p-0.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px]">
-                      <button
-                        type="button"
-                        onClick={() => setResourceFilter('all')}
-                        className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${
-                          resourceFilter === 'all'
-                            ? 'bg-zinc-800 text-amber-200'
-                            : 'text-zinc-500 hover:text-zinc-200'
-                        }`}
-                      >
-                        All ({resourceForecast.length})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setResourceFilter('shortfall')}
-                        className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${
-                          resourceFilter === 'shortfall'
-                            ? 'bg-amber-500/20 text-amber-200 border border-amber-500/40'
-                            : 'text-zinc-500 hover:text-zinc-200'
-                        }`}
-                      >
-                        Shortfalls ({summary.totalShortfallMaterials})
-                      </button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {shortfallItems.length > 0 && canLogSalesPurchases && onOpenRestockPurchase && (
+                        <button
+                          type="button"
+                          onClick={handleBuyAllShortfalls}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <ShoppingBag className="w-3 h-3" />
+                          <span>Buy All ({shortfallItems.length})</span>
+                        </button>
+                      )}
+                      {shortfallItems.length > 0 && canManageOrders && (
+                        <button
+                          type="button"
+                          onClick={handleOrderAllDeliveries}
+                          title="Create pending caravan/miner delivery entries for all shortfalls"
+                          className="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-200 font-semibold text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Truck className="w-3 h-3" />
+                          <span>Order Deliveries</span>
+                        </button>
+                      )}
+
+                      <div className="inline-flex p-0.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setResourceFilter('all')}
+                          className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${
+                            resourceFilter === 'all'
+                              ? 'bg-zinc-800 text-amber-200'
+                              : 'text-zinc-500 hover:text-zinc-200'
+                          }`}
+                        >
+                          All ({resourceForecast.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setResourceFilter('shortfall')}
+                          className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${
+                            resourceFilter === 'shortfall'
+                              ? 'bg-amber-500/20 text-amber-200 border border-amber-500/40'
+                              : 'text-zinc-500 hover:text-zinc-200'
+                          }`}
+                        >
+                          Shortfalls ({summary.totalShortfallMaterials})
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -716,7 +827,12 @@ export default function ResourceForecastPanel({ onClose, defaultExpanded = true 
                                 </td>
 
                                 <td className="py-2 px-2 text-right text-zinc-300">
-                                  {row.currentStock}
+                                  <div>{row.currentStock}</div>
+                                  {row.incomingDeliveryQty > 0 && (
+                                    <div className="text-[9px] text-sky-400 font-semibold">
+                                      +{row.incomingDeliveryQty} incoming
+                                    </div>
+                                  )}
                                 </td>
 
                                 <td className="py-2 px-2 text-right font-semibold">
@@ -735,18 +851,50 @@ export default function ResourceForecastPanel({ onClose, defaultExpanded = true 
 
                                 <td className="py-2 pl-2 text-right">
                                   {row.shortfall > 0 ? (
-                                    <div>
-                                      <span
-                                        className={`inline-block px-1.5 py-0.5 rounded font-bold ${
-                                          isCritical
-                                            ? 'bg-red-500/20 text-red-300 border border-red-500/40'
-                                            : 'bg-amber-500/20 text-amber-200 border border-amber-500/40'
-                                        }`}
-                                      >
-                                        +{row.shortfall}
-                                      </span>
+                                    <div className="flex flex-col items-end gap-1">
+                                      <div className="flex items-center justify-end gap-1">
+                                        <span
+                                          className={`inline-block px-1.5 py-0.5 rounded font-bold ${
+                                            isCritical
+                                              ? 'bg-red-500/20 text-red-300 border border-red-500/40'
+                                              : 'bg-amber-500/20 text-amber-200 border border-amber-500/40'
+                                          }`}
+                                        >
+                                          +{row.shortfall}
+                                        </span>
+                                        {canEditStock &&
+                                          onOpenSmeltBatch &&
+                                          (maxSmeltableByMatId[row.matId] || 0) > 0 && (
+                                            <button
+                                              type="button"
+                                              onClick={() => onOpenSmeltBatch(row.matId)}
+                                              title={`Smelt from vault ore/fuel (up to ${maxSmeltableByMatId[row.matId]} ready)`}
+                                              className="px-1.5 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/40 text-[10px] font-semibold text-amber-300 cursor-pointer"
+                                            >
+                                              Smelt
+                                            </button>
+                                          )}
+                                        {canLogSalesPurchases && onOpenRestockPurchase && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              onOpenRestockPurchase(
+                                                [{ matId: row.matId, qty: row.shortfall }],
+                                                {
+                                                  title: `Restock ${row.material.name}`,
+                                                  subtitle: `Pre-filled with ${row.shortfall} units needed for the next ${horizonDays} days.`
+                                                }
+                                              )
+                                            }
+                                            title={`Buy ${row.shortfall}× ${row.material.name}`}
+                                            className="px-1.5 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/40 text-[10px] font-semibold text-emerald-300 cursor-pointer"
+                                          >
+                                            + Buy
+                                          </button>
+                                        )}
+                                      </div>
                                       {row.estimatedRestockCost > 0 && (
-                                        <div className="text-[10px] text-zinc-500 mt-0.5">
+                                        <div className="text-[10px] text-zinc-400">
                                           ~{fmtGold(row.estimatedRestockCost)}
                                         </div>
                                       )}
