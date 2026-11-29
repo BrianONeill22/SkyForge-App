@@ -13,6 +13,7 @@ import {
   sanitizeMaterialsArray,
   mergeMissingSeedPack
 } from '../utils/sanitizers';
+import { extractArmorPieceInfo, syncAutoArmorSets } from '../utils/armorSets';
 import { readLocalLedger, writeLocalLedgerSnapshot } from '../utils/storage';
 import {
   findSmeltRecipeForMaterial,
@@ -205,7 +206,12 @@ export function useForgeLedger({ showToast }) {
               ? { ...c, stock: Math.max(0, (Number(c.stock) || 0) - stockDeductions[c.id]) }
               : c
           );
-          return [...updated, ...newCatalogEntries];
+          const combined = [...updated, ...newCatalogEntries];
+          const newArmorKeys = newCatalogEntries
+            .map((entry) => extractArmorPieceInfo(entry)?.key)
+            .filter(Boolean);
+          if (newArmorKeys.length === 0) return combined;
+          return syncAutoArmorSets(combined, { onlyKeys: newArmorKeys }).items;
         });
       }
 

@@ -1,4 +1,6 @@
-export const SEED_CATALOG_PACK_VERSION = 'skyrim_base_pack_v2';
+import { syncAutoArmorSets } from '../utils/armorSets.js';
+
+export const SEED_CATALOG_PACK_VERSION = 'skyrim_base_pack_v3';
 
 export const DEFAULT_CATEGORIES = ['Weapons', 'Armor', 'Ingots & Materials', 'Unsorted'];
 
@@ -55,7 +57,7 @@ export const INITIAL_MATERIALS = [
   { id: 'mat_firewood', name: 'Firewood', category: 'Dwemer Scrap & Gems', buyPrice: 0, stock: 0, lowThreshold: 10 }
 ];
 
-export const INITIAL_CATALOG_ITEMS_RAW = [
+const INITIAL_CATALOG_BASE_ITEMS = [
   {
     id: 'cat_iron_ingot',
     name: 'Iron Ingot',
@@ -1851,6 +1853,8 @@ export const INITIAL_CATALOG_ITEMS_RAW = [
     ]
   }
 ];
+
+export const INITIAL_CATALOG_ITEMS_RAW = syncAutoArmorSets(INITIAL_CATALOG_BASE_ITEMS).items;
 
 export const SMELTED_MAT_TO_CATALOG_ID = {
   mat_iron_ingot: 'cat_iron_ingot',

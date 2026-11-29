@@ -1,4 +1,9 @@
 import { useCallback } from 'react';
+import {
+  extractArmorPieceInfo,
+  syncAutoArmorSets,
+  removeCatalogItemAndCleanSets
+} from '../../utils/armorSets';
 
 export function useCatalogActions({ setCatalogItems, setSubCategories, showToast }) {
   const quickChangeItemSubCategory = useCallback(
@@ -90,8 +95,20 @@ export function useCatalogActions({ setCatalogItems, setSubCategories, showToast
         recipe: [...recipe],
         bundleItems: [...bundleItems]
       };
-      setCatalogItems((prev) => [...prev, created]);
-      showToast(`Added "${created.name}" to catalog!`);
+      const pieceInfo = extractArmorPieceInfo(created);
+      let setFeedback = '';
+      setCatalogItems((prev) => {
+        const next = [...prev, created];
+        if (!pieceInfo) return next;
+        const synced = syncAutoArmorSets(next, { onlyKeys: [pieceInfo.key] });
+        if (synced.createdSets.length > 0) {
+          setFeedback = ` + auto-created ${synced.createdSets[0].name}!`;
+        } else if (synced.updatedSets.length > 0) {
+          setFeedback = ` + updated ${synced.updatedSets[0].name} (${synced.updatedSets[0].bundleItems.length} pcs)!`;
+        }
+        return synced.items;
+      });
+      showToast(`Added "${created.name}" to catalog${setFeedback || '!'}`);
       return true;
     },
     [setCatalogItems, showToast]
@@ -122,6 +139,7 @@ export function useCatalogActions({ setCatalogItems, setSubCategories, showToast
   const updateCatalogItem = useCallback(
     (editedItem) => {
       const cleaned = {
+        ...editedItem,
         id: editedItem.id,
         name: String(editedItem.name || 'Unnamed Item'),
         category: String(editedItem.category || 'Unsorted'),
@@ -133,7 +151,17 @@ export function useCatalogActions({ setCatalogItems, setSubCategories, showToast
         recipe: Array.isArray(editedItem.recipe) ? editedItem.recipe : [],
         bundleItems: Array.isArray(editedItem.bundleItems) ? editedItem.bundleItems : []
       };
-      setCatalogItems((prev) => prev.map((c) => (c.id === cleaned.id ? cleaned : c)));
+      setCatalogItems((prev) => {
+        const oldItem = prev.find((c) => c.id === cleaned.id);
+        const next = prev.map((c) => (c.id === cleaned.id ? cleaned : c));
+        const keysToSync = [];
+        const oldInfo = extractArmorPieceInfo(oldItem);
+        const newInfo = extractArmorPieceInfo(cleaned);
+        if (oldInfo) keysToSync.push(oldInfo.key);
+        if (newInfo) keysToSync.push(newInfo.key);
+        if (keysToSync.length === 0) return next;
+        return syncAutoArmorSets(next, { onlyKeys: keysToSync }).items;
+      });
       showToast('Saved item changes.');
     },
     [setCatalogItems, showToast]
@@ -141,7 +169,7 @@ export function useCatalogActions({ setCatalogItems, setSubCategories, showToast
 
   const deleteCatalogItem = useCallback(
     (itemId) => {
-      setCatalogItems((prev) => prev.filter((c) => c.id !== itemId));
+      setCatalogItems((prev) => removeCatalogItemAndCleanSets(prev, itemId));
     },
     [setCatalogItems]
   );
