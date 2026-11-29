@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { Minus, Plus, Search, Trash2, X } from 'lucide-react';
+import { Layers, Minus, Plus, Search, Trash2, X } from 'lucide-react';
 import { useForgeLedgerContext, useForgeToast } from '../../../context/ForgeContext';
 import { createId } from '../../../utils/formatters';
 import Modal from '../../common/Modal';
@@ -32,10 +32,19 @@ export default function RecordSaleModal({ onClose }) {
     return list;
   }, [sales]);
 
+  const setsCount = useMemo(
+    () => enrichedCatalog.filter((item) => (item.bundleItems || []).length > 0).length,
+    [enrichedCatalog]
+  );
+
   const filteredCatalog = useMemo(() => {
     const q = search.trim().toLowerCase();
     return enrichedCatalog.filter((item) => {
-      if (categoryFilter !== 'All' && item.category !== categoryFilter) return false;
+      if (categoryFilter === 'Sets') {
+        if ((item.bundleItems || []).length === 0) return false;
+      } else if (categoryFilter !== 'All' && item.category !== categoryFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
@@ -202,7 +211,32 @@ export default function RecordSaleModal({ onClose }) {
               </div>
 
               <div className="flex flex-wrap gap-1.5">
-                {['All', ...categories].map((cat) => (
+                <button
+                  type="button"
+                  onClick={() => setCategoryFilter('All')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
+                    categoryFilter === 'All'
+                      ? 'bg-amber-500/20 text-amber-200 border border-amber-500/50'
+                      : 'bg-zinc-950 text-zinc-400 border border-zinc-800 hover:text-zinc-200'
+                  }`}
+                >
+                  All
+                </button>
+                {setsCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCategoryFilter('Sets')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                      categoryFilter === 'Sets'
+                        ? 'bg-amber-500/20 text-amber-200 border border-amber-500/50'
+                        : 'bg-zinc-950 text-amber-300/90 border border-amber-500/30 hover:border-amber-500/50'
+                    }`}
+                  >
+                    <Layers className="w-3 h-3" />
+                    <span>Sets ({setsCount})</span>
+                  </button>
+                )}
+                {categories.map((cat) => (
                   <button
                     key={cat}
                     type="button"

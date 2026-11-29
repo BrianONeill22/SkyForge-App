@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Flame, Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react';
+import { Flame, Layers, Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../context/ForgeContext';
 import SearchInput from '../common/SearchInput';
 import PriceListCartDrawer from './PriceListCartDrawer';
@@ -52,6 +52,11 @@ export default function PublicPriceList() {
     return enrichedCatalog.filter((item) => !isIngotCatalogItem(item));
   }, [enrichedCatalog, showIngots]);
 
+  const setsCount = useMemo(
+    () => baseVisibleCatalog.filter((item) => (item.bundleItems || []).length > 0).length,
+    [baseVisibleCatalog]
+  );
+
   const visibleCategories = useMemo(() => {
     if (showIngots) return categories;
     return categories.filter((cat) => {
@@ -61,14 +66,36 @@ export default function PublicPriceList() {
   }, [categories, showIngots, baseVisibleCatalog]);
 
   useEffect(() => {
-    if (publicCategory !== 'All' && !visibleCategories.includes(publicCategory)) {
+    if (
+      publicCategory !== 'All' &&
+      publicCategory !== 'Sets' &&
+      !visibleCategories.includes(publicCategory)
+    ) {
+      setPublicCategory('All');
+      setPublicSubCategory('All');
+    } else if (publicCategory === 'Sets' && setsCount === 0) {
       setPublicCategory('All');
       setPublicSubCategory('All');
     }
-  }, [publicCategory, visibleCategories]);
+  }, [publicCategory, visibleCategories, setsCount]);
 
   const availablePublicSubTiers = useMemo(() => {
     if (publicCategory === 'All') return [];
+    if (publicCategory === 'Sets') {
+      const fromSets = baseVisibleCatalog
+        .filter((i) => (i.bundleItems || []).length > 0 && i.subCategory)
+        .map((i) => i.subCategory);
+      const armorOrder = subCategories.Armor || [];
+      const unique = Array.from(new Set(fromSets));
+      return unique.sort((a, b) => {
+        const ia = armorOrder.indexOf(a);
+        const ib = armorOrder.indexOf(b);
+        if (ia === -1 && ib === -1) return a.localeCompare(b);
+        if (ia === -1) return 1;
+        if (ib === -1) return -1;
+        return ia - ib;
+      });
+    }
     const configured = (subCategories[publicCategory] || []).filter(
       (tier) => showIngots || tier !== 'Smelted Ingots'
     );
@@ -80,7 +107,11 @@ export default function PublicPriceList() {
 
   const filteredPublicItems = useMemo(() => {
     return baseVisibleCatalog.filter((item) => {
-      if (publicCategory !== 'All' && item.category !== publicCategory) return false;
+      if (publicCategory === 'Sets') {
+        if ((item.bundleItems || []).length === 0) return false;
+      } else if (publicCategory !== 'All' && item.category !== publicCategory) {
+        return false;
+      }
       if (publicSubCategory !== 'All' && (item.subCategory || '') !== publicSubCategory) {
         return false;
       }
@@ -198,7 +229,45 @@ export default function PublicPriceList() {
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-zinc-800/80">
             <div className="flex flex-wrap items-center gap-1.5">
-              {['All', ...visibleCategories].map((cat) => (
+              <button
+                type="button"
+                onClick={() => {
+                  setPublicCategory('All');
+                  setPublicSubCategory('All');
+                }}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  publicCategory === 'All'
+                    ? 'bg-amber-500 text-zinc-950'
+                    : 'bg-zinc-950/90 text-zinc-300 border border-zinc-800 hover:border-zinc-700'
+                }`}
+              >
+                All
+              </button>
+              {setsCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPublicCategory('Sets');
+                    setPublicSubCategory('All');
+                  }}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    publicCategory === 'Sets'
+                      ? 'bg-amber-500 text-zinc-950'
+                      : 'bg-zinc-950/90 text-amber-200 border border-amber-500/35 hover:border-amber-500/60'
+                  }`}
+                >
+                  <Layers className="w-3 h-3" />
+                  <span>Sets</span>
+                  <span
+                    className={`text-[10px] tabular-nums ${
+                      publicCategory === 'Sets' ? 'text-zinc-950/75' : 'text-amber-300/80'
+                    }`}
+                  >
+                    ({setsCount})
+                  </span>
+                </button>
+              )}
+              {visibleCategories.map((cat) => (
                 <button
                   key={cat}
                   type="button"
@@ -284,6 +353,12 @@ export default function PublicPriceList() {
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1 mb-1">
+                          {(item.bundleItems || []).length > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/45 text-[10px] font-bold uppercase tracking-wider text-amber-200 inline-flex items-center gap-0.5">
+                              <Layers className="w-2.5 h-2.5" />
+                              Set
+                            </span>
+                          )}
                           <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
                             {item.category}
                           </span>
