@@ -12,7 +12,7 @@ export default function Toast() {
     <div
       role="status"
       aria-live="polite"
-      className={`fixed top-16 right-4 z-[60] max-w-sm px-4 py-3 rounded-xl border shadow-2xl text-xs font-semibold flex items-center gap-2.5 backdrop-blur-md transition-all ${
+      className={`fixed bottom-20 lg:bottom-5 right-4 z-[60] max-w-sm px-4 py-3 rounded-xl border shadow-2xl text-xs font-semibold flex items-center gap-2.5 backdrop-blur-md transition-all pointer-events-none ${
         isError
           ? 'bg-red-950/95 border-red-500/60 text-red-100'
           : 'bg-zinc-900/95 border-amber-500/60 text-amber-100'

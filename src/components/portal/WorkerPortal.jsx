@@ -75,6 +75,7 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
   const { showToast } = useForgeToast();
 
   const [activeTab, setActiveTabState] = useState(getInitialPortalTab);
+  const [stockViewRequest, setStockViewRequest] = useState(null); // { view: 'inventory' | 'health', nonce: number }
   const [showSmeltRecipesModal, setShowSmeltRecipesModal] = useState(false);
   const [showRecordSaleModal, setShowRecordSaleModal] = useState(false);
   const [purchaseDraft, setPurchaseDraft] = useState(null); // null | { items?: [], title?, subtitle? }
@@ -134,9 +135,12 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
     [sales, enrichedCatalog, catalogItems, resolvedMaterials, orders, supplyRecords, showToast]
   );
 
-  const setActiveTab = useCallback((tabId) => {
+  const setActiveTab = useCallback((tabId, subView) => {
     if (!VALID_TAB_IDS.has(tabId)) return;
     setActiveTabState(tabId);
+    if (tabId === 'stock' && subView) {
+      setStockViewRequest({ view: subView, nonce: Date.now() });
+    }
     try {
       window.sessionStorage.setItem(TAB_STORAGE_KEY, tabId);
       if (window.location.hash !== `#${tabId}`) {
@@ -232,50 +236,60 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
             })}
           </nav>
 
-          {/* Persistent Quick Actions */}
+          {/* Persistent Quick Actions — clear visual hierarchy */}
           {hasQuickActions && (
             <div className="bg-[#141418] border border-zinc-800/90 rounded-xl p-2.5 space-y-2 shadow-lg shadow-black/20">
-              <div className="px-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+              <div className="px-1 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
                 Quick Actions
               </div>
               {canLogSalesPurchases && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setShowRecordSaleModal(true)}
-                    className="w-full py-2.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm shadow-amber-500/20"
-                  >
-                    <Coins className="w-4 h-4" />
-                    <span>Quick Sale</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPurchaseDraft({ items: [] })}
-                    className="w-full py-2 px-3 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                  >
-                    <ShoppingBag className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Log Purchase</span>
-                  </button>
-                </>
-              )}
-              {canEditStock && (
                 <button
                   type="button"
-                  onClick={() => handleOpenSmeltBatch()}
-                  className="w-full py-2 px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-amber-200 font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  onClick={() => setShowRecordSaleModal(true)}
+                  className="w-full py-2.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm shadow-amber-500/20"
                 >
-                  <Flame className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Smelt Ingots</span>
+                  <Coins className="w-4 h-4" />
+                  <span>Quick Sale</span>
                 </button>
               )}
+
+              {(canLogSalesPurchases || canEditStock) && (
+                <div className="grid grid-cols-2 gap-1.5">
+                  {canLogSalesPurchases && (
+                    <button
+                      type="button"
+                      onClick={() => setPurchaseDraft({ items: [] })}
+                      className={`${
+                        canEditStock ? '' : 'col-span-2'
+                      } py-2 px-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-200 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors`}
+                    >
+                      <ShoppingBag className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span>Buy</span>
+                    </button>
+                  )}
+                  {canEditStock && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenSmeltBatch()}
+                      className={`${
+                        canLogSalesPurchases ? '' : 'col-span-2'
+                      } py-2 px-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-amber-200 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors`}
+                    >
+                      <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <span>Smelt</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={() => handleGenerateParchment()}
-                title="Generate & copy a Skyrim parchment picture of what you need most"
-                className="w-full py-2 px-3 rounded-lg bg-amber-950/60 hover:bg-amber-900/60 border border-amber-500/35 text-amber-200 font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                title="Generate & copy a Skyrim parchment notice of what you need most"
+                className="w-full py-1.5 px-2.5 rounded-lg bg-zinc-950/70 hover:bg-zinc-900 border border-zinc-800 hover:border-amber-500/35 text-zinc-300 hover:text-amber-200 font-medium text-[11px] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
-                <ScrollText className="w-3.5 h-3.5 text-amber-400" />
-                <span>Copy Parchment</span>
+                <ScrollText className="w-3.5 h-3.5 text-amber-400/80" />
+                <span>Restock Parchment</span>
               </button>
             </div>
           )}
@@ -356,6 +370,7 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
           {activeTab === 'orders' && <OrdersTab />}
           {activeTab === 'stock' && (
             <StockTab
+              requestedView={stockViewRequest}
               onOpenSmeltRecipes={() => setShowSmeltRecipesModal(true)}
               onOpenSmeltBatch={handleOpenSmeltBatch}
               onOpenRestockPurchase={handleOpenRestockPurchase}

@@ -245,7 +245,7 @@ export function buildBreakdownChartsData(sales, catalogItems, pieMetricMode) {
     buyerAgg[buyerKey].orders += 1;
   });
 
-  const buildSlices = (totalsMap) => {
+  const buildSlices = (totalsMap, palette = CHART_PALETTE) => {
     const entries = Object.entries(totalsMap)
       .filter(([, val]) => val > 0)
       .sort((a, b) => b[1] - a[1]);
@@ -263,7 +263,7 @@ export function buildBreakdownChartsData(sales, catalogItems, pieMetricMode) {
           value,
           pct,
           startPct,
-          color: CHART_PALETTE[idx % CHART_PALETTE.length]
+          color: palette[idx % palette.length]
         };
       })
     };
@@ -283,5 +283,93 @@ export function buildBreakdownChartsData(sales, catalogItems, pieMetricMode) {
     bySubType: buildSlices(subTotals),
     topItems,
     topBuyers
+  };
+}
+
+const SPEND_CHART_PALETTE = [
+  '#f43f5e',
+  '#f97316',
+  '#f59e0b',
+  '#ec4899',
+  '#a855f7',
+  '#38bdf8',
+  '#14b8a6',
+  '#84cc16'
+];
+
+export function buildSpendingBreakdownData(purchases = [], resolvedMaterials = []) {
+  const matCategoryByName = {};
+  resolvedMaterials.forEach((m) => {
+    const key = (m.name || '').trim().toLowerCase();
+    if (key && m.category) matCategoryByName[key] = m.category;
+  });
+
+  const catTotals = {};
+  const itemTotals = {};
+  const supplierAgg = {};
+  let totalSpent = 0;
+
+  purchases.forEach((p) => {
+    const cost = Math.max(0, Number(p.totalCost) || 0);
+    if (cost <= 0) return;
+    const units = Math.max(0, Number(p.qty) || 0);
+    const itemName = (p.itemName || 'Unnamed Supply').trim();
+    const cat = matCategoryByName[itemName.toLowerCase()] || p.kind || 'Other Supplies';
+    const supplier = (p.supplier || '').trim() || 'Traveling Merchant';
+
+    totalSpent += cost;
+    catTotals[cat] = (catTotals[cat] || 0) + cost;
+    itemTotals[itemName] = (itemTotals[itemName] || 0) + cost;
+
+    if (!supplierAgg[supplier]) {
+      supplierAgg[supplier] = { name: supplier, spent: 0, units: 0, orders: 0 };
+    }
+    supplierAgg[supplier].spent += cost;
+    supplierAgg[supplier].units += units;
+    supplierAgg[supplier].orders += 1;
+  });
+
+  const buildSlices = (totalsMap, maxSlices = 8) => {
+    const sorted = Object.entries(totalsMap)
+      .filter(([, val]) => val > 0)
+      .sort((a, b) => b[1] - a[1]);
+
+    let entries = sorted;
+    if (sorted.length > maxSlices) {
+      const top = sorted.slice(0, maxSlices - 1);
+      const otherVal = sorted.slice(maxSlices - 1).reduce((s, [, v]) => s + v, 0);
+      entries = [...top, ['Other', otherVal]];
+    }
+
+    const grandTotal = entries.reduce((sum, [, val]) => sum + val, 0);
+    let cumulativePct = 0;
+
+    return {
+      grandTotal,
+      slices: entries.map(([label, value], idx) => {
+        const pct = grandTotal > 0 ? (value / grandTotal) * 100 : 0;
+        const startPct = cumulativePct;
+        cumulativePct += pct;
+        return {
+          label,
+          value,
+          pct,
+          startPct,
+          color: SPEND_CHART_PALETTE[idx % SPEND_CHART_PALETTE.length]
+        };
+      })
+    };
+  };
+
+  const topSuppliers = Object.values(supplierAgg)
+    .sort((a, b) => b.spent - a.spent)
+    .slice(0, 6);
+
+  return {
+    totalSpent,
+    purchaseCount: purchases.length,
+    byCategory: buildSlices(catTotals, 7),
+    byItem: buildSlices(itemTotals, 7),
+    topSuppliers
   };
 }

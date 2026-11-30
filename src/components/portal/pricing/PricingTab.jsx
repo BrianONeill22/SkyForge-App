@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Flame, Layers, Plus } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
 import { ROUND_TO_FIVE_THRESHOLD } from '../../../utils/formatters';
+import ActionMenu from '../../common/ActionMenu';
 import CatalogRecipeBoard from './CatalogRecipeBoard';
 import NewCatalogItemForm from './NewCatalogItemForm';
 import EditCatalogItemModal from './EditCatalogItemModal';
@@ -83,51 +84,51 @@ export default function PricingTab({ onOpenSmeltRecipes }) {
         </div>
 
         <div className="lg:col-span-4 flex flex-wrap items-center justify-end gap-2">
-          {canEditRecipes && (
-            <>
-              <button
-                type="button"
-                onClick={() => toggleBuilder('item')}
-                className={`px-3 py-2 rounded-lg font-bold text-xs flex items-center gap-1 transition-colors cursor-pointer ${
-                  builderMode === 'item'
-                    ? 'bg-amber-500/20 border border-amber-500/50 text-amber-200'
-                    : 'bg-amber-500 hover:bg-amber-400 text-zinc-950'
-                }`}
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>New Item</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => toggleBuilder('set')}
-                className={`px-3 py-2 rounded-lg font-bold text-xs flex items-center gap-1 border transition-colors cursor-pointer ${
-                  builderMode === 'set'
-                    ? 'bg-amber-500 text-zinc-950 border-amber-400'
-                    : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/40 text-amber-200'
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>New Set</span>
-              </button>
-            </>
+          {canEditRecipes ? (
+            <ActionMenu
+              label={builderMode ? 'Close Builder' : 'Add / Recipes'}
+              icon={Plus}
+              buttonClassName="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+              items={[
+                {
+                  id: 'new-item',
+                  label: builderMode === 'item' ? 'Close Item Builder' : 'New Catalog Item',
+                  description: 'Add a weapon, armor piece, or ware with recipe costing',
+                  icon: Plus,
+                  active: builderMode === 'item',
+                  onClick: () => toggleBuilder('item')
+                },
+                {
+                  id: 'new-set',
+                  label: builderMode === 'set' ? 'Close Set Builder' : 'New Armor Set / Kit',
+                  description: 'Bundle multiple wares into one combined set',
+                  icon: Layers,
+                  active: builderMode === 'set',
+                  onClick: () => toggleBuilder('set')
+                },
+                {
+                  id: 'smelt-recipes',
+                  label: 'Smelting Recipes',
+                  description: 'View or edit ore & fuel smelting formulas',
+                  icon: Flame,
+                  onClick: onOpenSmeltRecipes
+                }
+              ]}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenSmeltRecipes}
+              className="px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 flex items-center gap-1 cursor-pointer"
+            >
+              <Flame className="w-3.5 h-3.5 text-amber-400" />
+              <span>Smelt Recipes</span>
+            </button>
           )}
-          <button
-            type="button"
-            onClick={onOpenSmeltRecipes}
-            className="px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 flex items-center gap-1 cursor-pointer"
-          >
-            <Flame className="w-3.5 h-3.5 text-amber-400" />
-            <span>Smelt</span>
-          </button>
         </div>
 
-        <div className="lg:col-span-12 pt-2 border-t border-zinc-800/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
-          <span>
-            Auto prices snap to the nearest <strong className="text-amber-300">5g</strong> once{' '}
-            <strong className="text-zinc-200">{ROUND_TO_FIVE_THRESHOLD}g+</strong>, and round to
-            the nearest <strong className="text-zinc-200">1g</strong> below{' '}
-            {ROUND_TO_FIVE_THRESHOLD}g so low-cost wares stay accurate.
-          </span>
+        <div className="lg:col-span-12 text-[11px] text-zinc-500">
+          Auto prices round to the nearest 5g at {ROUND_TO_FIVE_THRESHOLD}g+ (1g below).
         </div>
       </div>
 

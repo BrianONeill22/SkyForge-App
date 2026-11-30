@@ -11,7 +11,7 @@ export default function SevenDayChart({ sales, purchases }) {
   const [rangeDays, setRangeDays] = useState(7);
   const [showRevenue, setShowRevenue] = useState(true);
   const [showProfit, setShowProfit] = useState(true);
-  const [showSpent, setShowSpent] = useState(false);
+  const [showSpent, setShowSpent] = useState(true);
   const [hoveredDate, setHoveredDate] = useState(null);
 
   const data = useMemo(
@@ -24,12 +24,13 @@ export default function SevenDayChart({ sales, purchases }) {
     const totalProfit = data.reduce((s, d) => s + d.profit, 0);
     const totalSpent = data.reduce((s, d) => s + d.spent, 0);
     const totalUnits = data.reduce((s, d) => s + d.units, 0);
+    const netCashFlow = totalRev - totalSpent;
     const bestDay = data.reduce(
       (best, d) => (d.revenue > (best?.revenue || 0) ? d : best),
       null
     );
     const avgRev = Math.round(totalRev / Math.max(1, data.length));
-    return { totalRev, totalProfit, totalSpent, totalUnits, bestDay, avgRev };
+    return { totalRev, totalProfit, totalSpent, netCashFlow, totalUnits, bestDay, avgRev };
   }, [data]);
 
   const maxVal = useMemo(() => {
@@ -108,19 +109,32 @@ export default function SevenDayChart({ sales, purchases }) {
           </>
         ) : (
           <>
-            <span className="text-zinc-400">
-              {rangeDays}d Total:{' '}
-              <strong className="text-amber-300">{summary.totalRev.toLocaleString()}g</strong> rev
-              {' • '}
-              <strong className="text-emerald-400">
-                +{summary.totalProfit.toLocaleString()}g
-              </strong>{' '}
-              profit
-            </span>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-zinc-400">
+              <span>
+                {rangeDays}d In:{' '}
+                <strong className="text-amber-300">{summary.totalRev.toLocaleString()}g</strong>
+              </span>
+              <span>
+                Out:{' '}
+                <strong className="text-red-300">-{summary.totalSpent.toLocaleString()}g</strong>
+              </span>
+              <span>
+                Net:{' '}
+                <strong
+                  className={
+                    summary.netCashFlow >= 0 ? 'text-emerald-400' : 'text-red-400'
+                  }
+                >
+                  {summary.netCashFlow >= 0 ? '+' : ''}
+                  {summary.netCashFlow.toLocaleString()}g
+                </strong>
+              </span>
+            </div>
             <span className="text-zinc-500">
-              Avg <strong className="text-zinc-300">{summary.avgRev.toLocaleString()}g</strong>/day
+              Profit{' '}
+              <strong className="text-emerald-400">+{summary.totalProfit.toLocaleString()}g</strong>
               {summary.bestDay && summary.bestDay.revenue > 0
-                ? ` • Best: ${summary.bestDay.label} (${summary.bestDay.revenue.toLocaleString()}g)`
+                ? ` • Peak ${summary.bestDay.label}`
                 : ''}
             </span>
           </>
@@ -246,11 +260,11 @@ export default function SevenDayChart({ sales, purchases }) {
             className={`px-2 py-0.5 rounded border flex items-center gap-1.5 cursor-pointer transition-colors ${
               showSpent
                 ? 'bg-red-500/15 border-red-500/40 text-red-200'
-                : 'bg-zinc-950 border-zinc-800 text-zinc-500'
+                : 'bg-zinc-950 border-zinc-800 text-zinc-500 line-through'
             }`}
           >
             <span className="w-2 h-2 rounded-xs bg-red-400" />
-            <span>Purchases</span>
+            <span>Spent</span>
           </button>
         </div>
 
