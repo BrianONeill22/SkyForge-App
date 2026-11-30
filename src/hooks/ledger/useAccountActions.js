@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { ROLE_PRESETS } from '../../data/roles';
+import { normalizeMemberProfessions } from '../../data/professions';
 import { getLocalDateString } from '../../utils/formatters';
 
 export function useAccountActions({
@@ -147,6 +148,23 @@ export function useAccountActions({
     [setManagedUsers, showToast]
   );
 
+  const updateMemberProfessions = useCallback(
+    (memberType, memberId, nextProfessions) => {
+      if (!memberId) return;
+      const clean = normalizeMemberProfessions(nextProfessions);
+      if (memberType === 'user') {
+        setManagedUsers((prev) =>
+          prev.map((u) => (u.id === memberId ? { ...u, professions: clean } : u))
+        );
+      } else {
+        setSmithProfiles((prev) =>
+          prev.map((p) => (p.id === memberId ? { ...p, professions: clean } : p))
+        );
+      }
+    },
+    [setManagedUsers, setSmithProfiles]
+  );
+
   return {
     addSmithProfile,
     toggleSmithOnline,
@@ -156,6 +174,7 @@ export function useAccountActions({
     toggleUserPermission,
     toggleManagedUserOnline,
     setManagedUserOnline,
-    deleteManagedUser
+    deleteManagedUser,
+    updateMemberProfessions
   };
 }

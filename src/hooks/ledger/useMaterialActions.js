@@ -166,6 +166,46 @@ export function useMaterialActions({
     [setMaterials, setCatalogItems, recordStockSnapshot, showToast]
   );
 
+  const depositCollectionBatch = useCallback(
+    ({ entries = [], collectorName = '', professionLabel = '' }) => {
+      const valid = (entries || [])
+        .map((e) => ({
+          matId: e.matId,
+          qty: Math.max(0, Math.floor(Number(e.qty) || 0))
+        }))
+        .filter((e) => e.matId && e.qty > 0);
+
+      if (valid.length === 0) {
+        showToast('Enter at least one resource quantity to deposit.', 'error');
+        return false;
+      }
+
+      const addMap = {};
+      valid.forEach((e) => {
+        addMap[e.matId] = (addMap[e.matId] || 0) + e.qty;
+      });
+
+      setMaterials((prev) => {
+        const nextMats = prev.map((m) =>
+          addMap[m.id] ? { ...m, stock: (Number(m.stock) || 0) + addMap[m.id] } : m
+        );
+        recordStockSnapshot(nextMats);
+        return nextMats;
+      });
+
+      const totalUnits = valid.reduce((s, e) => s + e.qty, 0);
+      const whoPart = collectorName ? ` (${collectorName})` : '';
+      const profPart = professionLabel ? ` ${professionLabel}` : '';
+      showToast(
+        `Deposited +${totalUnits.toLocaleString()} units across ${valid.length} ${
+          valid.length === 1 ? 'resource' : 'resources'
+        } from${profPart} haul${whoPart}!`
+      );
+      return true;
+    },
+    [setMaterials, recordStockSnapshot, showToast]
+  );
+
   const addResourceCategory = useCallback(
     (rawName) => {
       const trimmed = rawName.trim();
@@ -188,6 +228,7 @@ export function useMaterialActions({
     setMaterialStockDirect,
     addMaterial,
     deleteMaterial,
+    depositCollectionBatch,
     addResourceCategory
   };
 }
