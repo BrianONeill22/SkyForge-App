@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Flame, Layers, Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react';
+import { Backpack, Flame, Layers, Minus, Plus, Trash2 } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../context/ForgeContext';
 import SearchInput from '../common/SearchInput';
 import PriceListCartDrawer from './PriceListCartDrawer';
@@ -216,8 +216,8 @@ export default function PublicPriceList() {
                     : 'bg-zinc-950 hover:bg-zinc-900 border-zinc-800 text-zinc-300'
                 }`}
               >
-                <ShoppingCart className="w-3.5 h-3.5" />
-                <span>Cart</span>
+                <Backpack className="w-3.5 h-3.5" />
+                <span>Satchel</span>
                 {cartSummary.units > 0 && (
                   <span className="px-1.5 py-0.2 rounded-full bg-zinc-950/20 text-[10px] font-bold tabular-nums">
                     {cartSummary.units}
@@ -464,11 +464,11 @@ export default function PublicPriceList() {
           <div className="bg-[#18181b]/95 backdrop-blur-md border border-amber-500/50 rounded-2xl px-4 py-3 shadow-2xl shadow-black/60 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="p-2 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 shrink-0">
-                <ShoppingCart className="w-4 h-4" />
+                <Backpack className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-bold text-zinc-100 tabular-nums">
-                  {cartSummary.units} {cartSummary.units === 1 ? 'item' : 'items'} in cart •{' '}
+                  {cartSummary.units} {cartSummary.units === 1 ? 'item' : 'items'} in satchel •{' '}
                   <span className="text-amber-300">
                     {cartSummary.sellTotal.toLocaleString()}g
                   </span>

@@ -5,10 +5,10 @@ import {
   Hammer,
   Lock,
   Package,
+  PackagePlus,
+  Scroll,
   ScrollText,
-  ShoppingBag,
   TrendingUp,
-  Truck,
   Users
 } from 'lucide-react';
 import {
@@ -35,7 +35,7 @@ import RecordPurchaseModal from './dashboard/RecordPurchaseModal';
 
 const WORKER_TABS = [
   { id: 'dashboard', label: 'Sales & Profits', shortLabel: 'Sales', icon: TrendingUp },
-  { id: 'orders', label: 'Orders & Deliveries', shortLabel: 'Orders', icon: Truck },
+  { id: 'orders', label: 'Orders & Deliveries', shortLabel: 'Orders', icon: Scroll },
   { id: 'stock', label: 'Vault & Stock', shortLabel: 'Vault', icon: Package },
   { id: 'pricing', label: 'Recipes & Margin', shortLabel: 'Pricing', icon: Hammer },
   { id: 'profiles', label: 'Profiles & Access', shortLabel: 'Profiles', icon: Users }
@@ -262,7 +262,7 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
                         canEditStock ? '' : 'col-span-2'
                       } py-2 px-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-200 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors`}
                     >
-                      <ShoppingBag className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <PackagePlus className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                       <span>Buy</span>
                     </button>
                   )}
@@ -323,7 +323,7 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
                         onClick={() => setPurchaseDraft({ items: [] })}
                         className="flex-1 sm:flex-none py-2 px-3 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                       >
-                        <ShoppingBag className="w-3.5 h-3.5 text-emerald-400" />
+                        <PackagePlus className="w-3.5 h-3.5 text-emerald-400" />
                         <span>Purchase</span>
                       </button>
                     </>

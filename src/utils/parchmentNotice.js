@@ -197,60 +197,102 @@ function traceDeckledRect(ctx, x, y, w, h, rand, jitter = 3.2) {
 }
 
 /**
- * Draws a stylized Skyforge Wuuthrad crest in iron-gall ink at (cx, cy).
+ * Draws the Companions & Skyforge Wuuthrad crest with Nordic wing flourishes in iron-gall ink at (cx, cy).
  */
 function drawForgeCrest(ctx, cx, cy, scale = 1) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
 
-  // Outer heraldic diamond
+  // Subtle flanking Skyforge hawk-wing / shield flourishes
+  ctx.strokeStyle = 'rgba(92, 58, 29, 0.55)';
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = 'round';
+  [-1, 1].forEach((dir) => {
+    ctx.beginPath();
+    ctx.moveTo(dir * 28, -4);
+    ctx.quadraticCurveTo(dir * 52, -16, dir * 74, -8);
+    ctx.quadraticCurveTo(dir * 54, -2, dir * 32, 4);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(dir * 30, 5);
+    ctx.quadraticCurveTo(dir * 48, 8, dir * 62, 2);
+    ctx.stroke();
+
+    // Small Nordic diamond accent on each wing
+    ctx.fillStyle = '#7c2419';
+    ctx.beginPath();
+    ctx.moveTo(dir * 82, -5);
+    ctx.lineTo(dir * 86, -2);
+    ctx.lineTo(dir * 82, 1);
+    ctx.lineTo(dir * 78, -2);
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  // Outer heraldic Companions shield-diamond
   ctx.strokeStyle = '#5c3a1d';
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.moveTo(0, -24);
-  ctx.lineTo(22, 0);
-  ctx.lineTo(0, 24);
-  ctx.lineTo(-22, 0);
+  ctx.moveTo(0, -26);
+  ctx.lineTo(24, -4);
+  ctx.lineTo(18, 16);
+  ctx.lineTo(0, 26);
+  ctx.lineTo(-18, 16);
+  ctx.lineTo(-24, -4);
   ctx.closePath();
   ctx.stroke();
 
-  // Axe shaft
+  // Inner shield bevel
+  ctx.strokeStyle = 'rgba(92, 58, 29, 0.42)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, -21);
+  ctx.lineTo(19, -3);
+  ctx.lineTo(14, 13);
+  ctx.lineTo(0, 21);
+  ctx.lineTo(-14, 13);
+  ctx.lineTo(-19, -3);
+  ctx.closePath();
+  ctx.stroke();
+
+  // Wuuthrad axe shaft
   ctx.strokeStyle = '#361f0e';
   ctx.lineWidth = 2.6;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(0, -17);
-  ctx.lineTo(0, 18);
+  ctx.moveTo(0, -18);
+  ctx.lineTo(0, 19);
   ctx.stroke();
 
-  // Twin curved axe blades
+  // Twin curved Wuuthrad axe blades
   ctx.fillStyle = '#4a2b14';
   ctx.beginPath();
-  ctx.moveTo(-2, -11);
-  ctx.quadraticCurveTo(-15, -14, -14, -1);
-  ctx.quadraticCurveTo(-15, 7, -2, 4);
+  ctx.moveTo(-2, -12);
+  ctx.quadraticCurveTo(-16, -15, -15, -1);
+  ctx.quadraticCurveTo(-16, 8, -2, 5);
   ctx.closePath();
   ctx.fill();
 
   ctx.beginPath();
-  ctx.moveTo(2, -11);
-  ctx.quadraticCurveTo(15, -14, 14, -1);
-  ctx.quadraticCurveTo(15, 7, 2, 4);
+  ctx.moveTo(2, -12);
+  ctx.quadraticCurveTo(16, -15, 15, -1);
+  ctx.quadraticCurveTo(16, 8, 2, 5);
   ctx.closePath();
   ctx.fill();
 
-  // Pommel dot
+  // Crimson pommel jewel
   ctx.fillStyle = '#8b261d';
   ctx.beginPath();
-  ctx.arc(0, -17, 2.5, 0, Math.PI * 2);
+  ctx.arc(0, -18, 2.5, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
 }
 
 /**
- * Draws a crimson wax seal in the bottom-right corner of the parchment.
+ * Draws a crimson Companions wax seal stamped with Wuuthrad in the bottom-right corner.
  */
 function drawWaxSeal(ctx, cx, cy, rand) {
   ctx.save();
@@ -267,14 +309,14 @@ function drawWaxSeal(ctx, cx, cy, rand) {
   const points = 24;
   for (let i = 0; i <= points; i++) {
     const angle = (i / points) * Math.PI * 2;
-    const radius = 29 + (rand() - 0.5) * 3.8;
+    const radius = 31 + (rand() - 0.5) * 3.8;
     const px = Math.cos(angle) * radius;
     const py = Math.sin(angle) * radius;
     if (i === 0) ctx.moveTo(px, py);
     else ctx.lineTo(px, py);
   }
   ctx.closePath();
-  const waxGrad = ctx.createRadialGradient(-7, -7, 4, 0, 0, 32);
+  const waxGrad = ctx.createRadialGradient(-7, -7, 4, 0, 0, 34);
   waxGrad.addColorStop(0, '#b53429');
   waxGrad.addColorStop(0.55, '#8c1f17');
   waxGrad.addColorStop(1, '#5e110c');
@@ -283,18 +325,35 @@ function drawWaxSeal(ctx, cx, cy, rand) {
 
   // Inner pressed ring
   ctx.shadowColor = 'transparent';
-  ctx.strokeStyle = 'rgba(245, 200, 140, 0.42)';
+  ctx.strokeStyle = 'rgba(245, 200, 140, 0.45)';
   ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.arc(0, 0, 21, 0, Math.PI * 2);
+  ctx.arc(0, 0, 22, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Monogram "SF" stamped into wax
+  // Pressed Wuuthrad battleaxe silhouette inside the wax seal
+  ctx.strokeStyle = 'rgba(250, 224, 180, 0.82)';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, -13);
+  ctx.lineTo(0, 13);
+  ctx.stroke();
+
   ctx.fillStyle = 'rgba(250, 224, 180, 0.78)';
-  ctx.font = 'bold 16px Georgia, "Times New Roman", serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('SF', 0, 1);
+  ctx.beginPath();
+  ctx.moveTo(-1.5, -8);
+  ctx.quadraticCurveTo(-11, -10, -10, 0);
+  ctx.quadraticCurveTo(-11, 6, -1.5, 4);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(1.5, -8);
+  ctx.quadraticCurveTo(11, -10, 10, 0);
+  ctx.quadraticCurveTo(11, 6, 1.5, 4);
+  ctx.closePath();
+  ctx.fill();
 
   ctx.restore();
 }
@@ -313,14 +372,14 @@ export function renderParchmentNoticeCanvas({
 }) {
   const width = 820;
   const margin = 24;
-  const headerHeight = 178;
+  const headerHeight = 196;
   const tableHeaderHeight = 36;
   const rowHeight = 52;
   const emptyHeight = 120;
   const noteHeight = workerNote.trim() ? 48 : 0;
-  const rareCalloutHeight = 68;
+  const rareCalloutHeight = 72;
   const hiddenRowHeight = hiddenCount > 0 ? 30 : 0;
-  const footerHeight = 112;
+  const footerHeight = 118;
 
   const bodyHeight =
     items.length > 0
@@ -435,29 +494,33 @@ export function renderParchmentNoticeCanvas({
     ctx.fill();
   });
 
-  // 3. Header Section
+  // 3. Header Section — Jorrvaskr & The Companions
   const contentLeft = margin + 48;
   const contentRight = width - margin - 48;
   const contentWidth = contentRight - contentLeft;
 
-  drawForgeCrest(ctx, width / 2, margin + 54, 0.92);
+  drawForgeCrest(ctx, width / 2, margin + 54, 0.94);
 
-  ctx.fillStyle = '#241409';
-  ctx.font = 'bold 28px Georgia, "Times New Roman", serif';
+  ctx.fillStyle = '#7c1e16';
+  ctx.font = 'bold 11px Georgia, "Times New Roman", serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('THE SKYFORGE — MOST NEEDED', width / 2, margin + 114);
+  ctx.fillText('BY ORDER OF JORRVASKR  •  THE COMPANIONS OF WHITERUN', width / 2, margin + 102);
+
+  ctx.fillStyle = '#241409';
+  ctx.font = 'bold 27px Georgia, "Times New Roman", serif';
+  ctx.fillText('THE SKYFORGE — SUPPLY REQUISITION', width / 2, margin + 132);
 
   ctx.fillStyle = '#6b4220';
-  ctx.font = 'italic 14px Georgia, "Times New Roman", serif';
+  ctx.font = 'italic 13.5px Georgia, "Times New Roman", serif';
   ctx.fillText(
-    `Skyforge Supply Requisition  •  ${sourceLabel}  •  ${formatReadableDate()}`,
+    `Posted at the Mead Hall of Jorrvaskr  •  ${sourceLabel}  •  ${formatReadableDate()}`,
     width / 2,
-    margin + 138
+    margin + 155
   );
 
-  // Ornamental divider
-  const divY = margin + 158;
+  // Ornamental Nordic divider
+  const divY = margin + 175;
   ctx.strokeStyle = 'rgba(84, 52, 24, 0.55)';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
@@ -636,9 +699,9 @@ export function renderParchmentNoticeCanvas({
 
   // Permanent Rare Materials Callout (Ebony, Stalhrim & Dragon Scales)
   curY += 12;
-  const rareBoxH = 52;
+  const rareBoxH = 56;
   ctx.fillStyle = 'rgba(116, 44, 24, 0.08)';
-  ctx.strokeStyle = 'rgba(128, 36, 24, 0.45)';
+  ctx.strokeStyle = 'rgba(128, 36, 24, 0.48)';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
   ctx.roundRect(contentLeft, curY, contentWidth, rareBoxH, 6);
@@ -649,14 +712,14 @@ export function renderParchmentNoticeCanvas({
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#7c1e16';
   ctx.font = 'bold 11px Georgia, "Times New Roman", serif';
-  ctx.fillText(`✦  ${RARE_MATERIALS_CALLOUT_TITLE}  ✦`, width / 2, curY + 19);
+  ctx.fillText(`✦  ${RARE_MATERIALS_CALLOUT_TITLE}  ✦`, width / 2, curY + 20);
 
   ctx.fillStyle = '#331d0c';
-  ctx.font = 'italic 13px Georgia, "Times New Roman", serif';
-  ctx.fillText(RARE_MATERIALS_CALLOUT_TEXT, width / 2, curY + 39);
+  ctx.font = 'italic 12.5px Georgia, "Times New Roman", serif';
+  ctx.fillText(RARE_MATERIALS_CALLOUT_TEXT, width / 2, curY + 41);
   curY += rareCalloutHeight - 12;
 
-  // 5. Footer + Wax Seal
+  // 5. Footer + Companions Wax Seal
   const footerTop = curY + 18;
   ctx.strokeStyle = 'rgba(74, 45, 20, 0.5)';
   ctx.lineWidth = 1.4;
@@ -667,24 +730,32 @@ export function renderParchmentNoticeCanvas({
 
   ctx.textAlign = 'left';
   ctx.fillStyle = '#241409';
-  ctx.font = 'bold 16px Georgia, "Times New Roman", serif';
+  ctx.font = 'bold 15.5px Georgia, "Times New Roman", serif';
   const summaryLine =
     items.length > 0
-      ? `Total Needed: ${totalUnits.toLocaleString()} units across ${items.length} ${
-          items.length === 1 ? 'resource' : 'resources'
-        }${showPrices && totalEstGold > 0 ? `   •   Est. Payout: ~${fmtGold(totalEstGold)}` : ''}`
-      : 'All Skyforge bins stocked & ready for forging.';
-  ctx.fillText(summaryLine, contentLeft + 4, footerTop + 32);
+      ? `Total Requisition: ${totalUnits.toLocaleString()} units across ${items.length} ${
+          items.length === 1 ? 'supply' : 'supplies'
+        }${showPrices && totalEstGold > 0 ? `   •   Est. Coin: ~${fmtGold(totalEstGold)}` : ''}`
+      : 'All Jorrvaskr & Skyforge bins stocked and ready for battle.';
+  ctx.fillText(summaryLine, contentLeft + 4, footerTop + 31);
 
-  ctx.fillStyle = '#694322';
-  ctx.font = 'italic 13px Georgia, "Times New Roman", serif';
+  ctx.fillStyle = '#5c3a1d';
+  ctx.font = 'italic 12.5px Georgia, "Times New Roman", serif';
   ctx.fillText(
-    'Deliver ores, ingots, fuel & hides to The Skyforge — coin paid upon delivery.',
+    'Bring ores, ingots, fuel & pelts up the stone steps behind Jorrvaskr — coin paid at The Skyforge.',
     contentLeft + 4,
-    footerTop + 56
+    footerTop + 54
   );
 
-  drawWaxSeal(ctx, contentRight - 36, footerTop + 44, rand);
+  ctx.fillStyle = '#7c1e16';
+  ctx.font = 'bold 11px Georgia, "Times New Roman", serif';
+  ctx.fillText(
+    'FOR HONOR & STEEL  •  SEAL OF THE COMPANIONS',
+    contentLeft + 4,
+    footerTop + 75
+  );
+
+  drawWaxSeal(ctx, contentRight - 36, footerTop + 46, rand);
 
   ctx.restore();
   return canvas;

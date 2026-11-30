@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Award, PieChart, ShoppingBag, Users } from 'lucide-react';
+import { Award, Coins, Scale, Users } from 'lucide-react';
 
 function formatMetric(value, metricMode) {
   if (metricMode === 'units') return `${value.toLocaleString()} sold`;
@@ -295,7 +295,7 @@ export default function BreakdownCharts({
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            <PieChart className="w-3 h-3" />
+            <Scale className="w-3 h-3" />
             <span>Sales</span>
           </button>
           <button
@@ -307,7 +307,7 @@ export default function BreakdownCharts({
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            <ShoppingBag className="w-3 h-3" />
+            <Coins className="w-3 h-3" />
             <span>Spending</span>
           </button>
           <button

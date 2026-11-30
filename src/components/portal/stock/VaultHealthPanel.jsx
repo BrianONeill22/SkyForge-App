@@ -4,14 +4,14 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   CheckCircle2,
+  Compass,
   Copy,
   Flame,
   Layers,
   MoreHorizontal,
+  PackagePlus,
   ScrollText,
-  ShoppingBag,
-  SlidersHorizontal,
-  Truck
+  SlidersHorizontal
 } from 'lucide-react';
 import {
   useForgeAuth,
@@ -587,7 +587,7 @@ export default function VaultHealthPanel({
                 onClick={handleBuyAllShortfalls}
                 className="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
               >
-                <ShoppingBag className="w-3 h-3" />
+                <PackagePlus className="w-3 h-3" />
                 <span>Buy All ({shortfallItems.length})</span>
               </button>
             )}
@@ -603,7 +603,7 @@ export default function VaultHealthPanel({
                         id: 'order-deliveries',
                         label: `Order Caravan Deliveries (${shortfallItems.length})`,
                         description: 'Add pending delivery entries for all shortfalls',
-                        icon: Truck,
+                        icon: Compass,
                         iconClassName: 'text-sky-400',
                         onClick: handleOrderAllDeliveries
                       }

@@ -8,9 +8,9 @@ const RARE_MATERIAL_IDS = new Set([
 
 const RARE_MATERIAL_NAME_RE = /\b(ebony|stalhrim|dragon\s*scales?)\b/i;
 
-export const RARE_MATERIALS_CALLOUT_TITLE = 'RARE MATERIALS — ALWAYS WANTED';
+export const RARE_MATERIALS_CALLOUT_TITLE = 'TREASURES OF THE CIRCLE — ALWAYS WANTED';
 export const RARE_MATERIALS_CALLOUT_TEXT =
-  'Ebony, Stalhrim & Dragon Scales are always needed — if you have any, contact The Skyforge directly!';
+  'Ebony, Stalhrim & Dragon Scales are always sought by the Companions — bring word to Jorrvaskr or The Skyforge if you find any!';
 
 /**
  * Returns true if a material (or material id/name) is an extremely rare resource

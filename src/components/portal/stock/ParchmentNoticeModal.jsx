@@ -101,8 +101,8 @@ export default function ParchmentNoticeModal({
 
   return (
     <Modal
-      title="Worker Restock Parchment"
-      subtitle="Shareable parchment notice of what the Skyforge needs most — paste straight into Discord or chat."
+      title="Jorrvaskr Forge Requisition"
+      subtitle="Companions parchment notice of what The Skyforge needs most — paste into Discord or tavern boards."
       icon={<ScrollText className="w-4 h-4 text-amber-400" />}
       maxWidthClass="max-w-3xl"
       onClose={onClose}
@@ -190,7 +190,7 @@ export default function ParchmentNoticeModal({
               setWorkerNote(e.target.value);
               setJustCopied(false);
             }}
-            placeholder="Optional note on the parchment (e.g. Bonus 10% for Iron Ore today!)"
+            placeholder="Optional word from Jorrvaskr (e.g. Extra coin paid for Iron Ore & Poor Charcoal today!)"
             className="w-full px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 focus:border-amber-500/60 text-xs text-zinc-100 focus:outline-none"
           />
         </div>

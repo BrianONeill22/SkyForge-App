@@ -1,5 +1,5 @@
 import React from 'react';
-import { Lock, LogOut, Sliders, Store, LayoutDashboard, Users } from 'lucide-react';
+import { Anvil, BookOpen, Crown, Lock, LogOut, Users } from 'lucide-react';
 import { ROLE_PRESETS } from '../../data/roles';
 import { useForgeAuth, useForgeCloud } from '../../context/ForgeContext';
 import WuuthradBannerIcon from '../common/WuuthradBannerIcon';
@@ -124,12 +124,12 @@ export default function Header({ onOpenAdminSidebar, onSignOut }) {
               >
                 {viewMode === 'public' ? (
                   <>
-                    <LayoutDashboard className="w-3.5 h-3.5 text-amber-400" />
+                    <Anvil className="w-3.5 h-3.5 text-amber-400" />
                     <span>Forge Portal</span>
                   </>
                 ) : (
                   <>
-                    <Store className="w-3.5 h-3.5 text-amber-400" />
+                    <BookOpen className="w-3.5 h-3.5 text-amber-400" />
                     <span>Price List</span>
                   </>
                 )}
@@ -141,7 +141,7 @@ export default function Header({ onOpenAdminSidebar, onSignOut }) {
                   onClick={onOpenAdminSidebar}
                   className="px-3 py-1.5 rounded-lg bg-red-950/70 hover:bg-red-900/80 border border-red-500/40 text-xs font-semibold text-amber-200 flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <Sliders className="w-3.5 h-3.5 text-amber-400" />
+                  <Crown className="w-3.5 h-3.5 text-amber-400" />
                   <span className="hidden sm:inline">Admin</span>
                 </button>
               )}

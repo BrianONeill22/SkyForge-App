@@ -1,12 +1,12 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
+  Backpack,
   Check,
   ClipboardList,
   Coins,
   Copy,
   Minus,
   Plus,
-  ShoppingCart,
   Trash2,
   X
 } from 'lucide-react';
@@ -166,11 +166,11 @@ export default function PriceListCartDrawer({
         <div className="p-4 sm:p-5 border-b border-zinc-800 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-300">
-              <ShoppingCart className="w-4 h-4" />
+              <Backpack className="w-4 h-4" />
             </div>
             <div>
               <h3 className="text-base font-serif font-bold text-amber-200">
-                Order Cart &amp; Tally
+                Order Satchel &amp; Tally
               </h3>
               <p className="text-[11px] text-zinc-400">
                 {totals.units} {totals.units === 1 ? 'ware' : 'wares'} selected
@@ -213,8 +213,8 @@ export default function PriceListCartDrawer({
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-2.5">
           {cartItems.length === 0 ? (
             <div className="py-16 text-center space-y-2 border border-dashed border-zinc-800 rounded-xl">
-              <ShoppingCart className="w-8 h-8 text-zinc-700 mx-auto" />
-              <p className="text-xs font-semibold text-zinc-300">Your order cart is empty</p>
+              <Backpack className="w-8 h-8 text-zinc-700 mx-auto" />
+              <p className="text-xs font-semibold text-zinc-300">Your satchel is empty</p>
               <p className="text-[11px] text-zinc-500 max-w-xs mx-auto">
                 Click any weapon, armor piece, or ingot on the price list to add it to this tally.
               </p>

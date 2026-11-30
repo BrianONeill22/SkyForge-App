@@ -1,16 +1,15 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
-  Activity,
   AlertTriangle,
+  Compass,
   Flame,
   Layers,
   Minus,
   Package,
+  PackagePlus,
   Plus,
   RefreshCw,
-  ShoppingBag,
   SlidersHorizontal,
-  Truck,
   X
 } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
@@ -281,7 +280,7 @@ export default function StockTab({
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            <Activity className="w-3.5 h-3.5" />
+            <Flame className="w-3.5 h-3.5" />
             <span>Health &amp; Forecast</span>
             {forecastMeta.shortfallCount > 0 && (
               <span
@@ -338,7 +337,7 @@ export default function StockTab({
                   title="Open Quick Purchase pre-filled with all low-stock materials"
                   className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
-                  <ShoppingBag className="w-3.5 h-3.5" />
+                  <PackagePlus className="w-3.5 h-3.5" />
                   <span>Restock Low ({vaultSummary.lowCount})</span>
                 </button>
               )}
@@ -665,7 +664,7 @@ export default function StockTab({
                                       title={`${incomingQty} units pending in Material Deliveries`}
                                       className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/35 text-[10px] font-semibold text-sky-300 hidden md:inline-flex items-center gap-0.5 shrink-0 tabular-nums"
                                     >
-                                      <Truck className="w-2.5 h-2.5" />+{incomingQty}
+                                      <Compass className="w-2.5 h-2.5" />+{incomingQty}
                                     </span>
                                   )}
                                   {isSmeltable && canEditStock && (
