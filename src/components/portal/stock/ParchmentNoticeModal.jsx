@@ -102,8 +102,8 @@ export default function ParchmentNoticeModal({
 
   return (
     <Modal
-      title="Jorrvaskr Forge Requisition"
-      subtitle="Companions parchment notice of what The Skyforge needs most — paste into Discord or tavern boards."
+      title="Skyforge Supply Notice"
+      subtitle="Parchment notice of what The Skyforge needs most — paste into Discord or tavern boards."
       icon={<ScrollText className="w-4 h-4 text-amber-400" />}
       maxWidthClass="max-w-3xl"
       onClose={onClose}
