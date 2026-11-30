@@ -6,6 +6,7 @@ import {
   Copy,
   Flame,
   Package,
+  ScrollText,
   ShoppingBag,
   Sparkles,
   TrendingUp,
@@ -50,7 +51,8 @@ export default function ResourceForecastPanel({
   onClose,
   defaultExpanded = true,
   onOpenRestockPurchase,
-  onOpenSmeltBatch
+  onOpenSmeltBatch,
+  onGenerateParchment
 }) {
   const {
     sales,
@@ -322,16 +324,36 @@ export default function ResourceForecastPanel({
                 </button>
               </div>
 
-              {/* Copy Restock List */}
+              {/* Copy Restock List + Parchment Image */}
               {resourceForecast.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleCopyRestockList}
-                  className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-amber-200 flex items-center gap-1 cursor-pointer"
-                >
-                  <Copy className="w-3 h-3" />
-                  <span>Copy List</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={handleCopyRestockList}
+                    className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-amber-200 flex items-center gap-1 cursor-pointer"
+                  >
+                    <Copy className="w-3 h-3" />
+                    <span>Copy List</span>
+                  </button>
+                  {onGenerateParchment && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onGenerateParchment({
+                          sourceMode: 'forecast',
+                          expandSmeltedToRaw,
+                          horizonDays,
+                          lookbackDays
+                        })
+                      }
+                      title="Generate & copy a shareable parchment image of these shortfalls"
+                      className="px-2.5 py-1 rounded-lg bg-amber-950/70 hover:bg-amber-900/70 border border-amber-500/45 text-[11px] font-semibold text-amber-200 flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <ScrollText className="w-3 h-3 text-amber-400" />
+                      <span>Parchment</span>
+                    </button>
+                  )}
+                </>
               )}
             </>
           )}

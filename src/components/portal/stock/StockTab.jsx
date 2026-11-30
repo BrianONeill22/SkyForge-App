@@ -6,6 +6,7 @@ import {
   Minus,
   Plus,
   RefreshCw,
+  ScrollText,
   ShoppingBag,
   Sparkles,
   TrendingUp,
@@ -22,7 +23,8 @@ import VaultQuickAdd from './VaultQuickAdd';
 export default function StockTab({
   onOpenSmeltRecipes,
   onOpenSmeltBatch,
-  onOpenRestockPurchase
+  onOpenRestockPurchase,
+  onGenerateParchment
 }) {
   const {
     materialCategories,
@@ -286,6 +288,17 @@ export default function StockTab({
               </button>
             </>
           )}
+          {onGenerateParchment && (
+            <button
+              type="button"
+              onClick={() => onGenerateParchment({ sourceMode: 'auto' })}
+              title="Generate & copy a parchment image of your most needed supplies"
+              className="px-2.5 py-1.5 rounded-lg bg-amber-950/60 hover:bg-amber-900/60 border border-amber-500/40 text-xs font-semibold text-amber-200 flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <ScrollText className="w-3.5 h-3.5 text-amber-400" />
+              <span className="hidden sm:inline">Parchment</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowForecastPanel((prev) => !prev)}
@@ -327,6 +340,7 @@ export default function StockTab({
           onClose={() => setShowForecastPanel(false)}
           onOpenRestockPurchase={onOpenRestockPurchase}
           onOpenSmeltBatch={onOpenSmeltBatch}
+          onGenerateParchment={onGenerateParchment}
         />
       )}
       {showTrendPanel && <StockTrendChart onClose={() => setShowTrendPanel(false)} />}

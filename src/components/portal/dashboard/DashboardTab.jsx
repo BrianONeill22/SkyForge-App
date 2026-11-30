@@ -12,7 +12,11 @@ import EditPurchaseModal from './EditPurchaseModal';
 
 const PAGE_STEP = 10;
 
-export default function DashboardTab({ onOpenRestockPurchase, onOpenSmeltBatch }) {
+export default function DashboardTab({
+  onOpenRestockPurchase,
+  onOpenSmeltBatch,
+  onGenerateParchment
+}) {
   const {
     sales,
     purchases,
@@ -139,6 +143,7 @@ export default function DashboardTab({ onOpenRestockPurchase, onOpenSmeltBatch }
         defaultExpanded={false}
         onOpenRestockPurchase={onOpenRestockPurchase}
         onOpenSmeltBatch={onOpenSmeltBatch}
+        onGenerateParchment={onGenerateParchment}
       />
 
       {/* Ledger History */}

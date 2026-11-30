@@ -5,12 +5,22 @@ import {
   Hammer,
   Lock,
   Package,
+  ScrollText,
   ShoppingBag,
   TrendingUp,
   Truck,
   Users
 } from 'lucide-react';
-import { useForgeAuth, useForgeLedgerContext } from '../../context/ForgeContext';
+import {
+  useForgeAuth,
+  useForgeLedgerContext,
+  useForgeToast
+} from '../../context/ForgeContext';
+import {
+  buildTopNeededSupplies,
+  renderParchmentNoticeCanvas,
+  copyParchmentCanvasToClipboard
+} from '../../utils/parchmentNotice';
 import DashboardTab from './dashboard/DashboardTab';
 import OrdersTab from './orders/OrdersTab';
 import StockTab from './stock/StockTab';
@@ -18,6 +28,7 @@ import PricingTab from './pricing/PricingTab';
 import ProfilesTab from './profiles/ProfilesTab';
 import SmeltRecipesModal from './stock/SmeltRecipesModal';
 import SmeltBatchModal from './stock/SmeltBatchModal';
+import ParchmentNoticeModal from './stock/ParchmentNoticeModal';
 import RecordSaleModal from './dashboard/RecordSaleModal';
 import RecordPurchaseModal from './dashboard/RecordPurchaseModal';
 
@@ -52,13 +63,23 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
     canEditStock,
     canEditRecipes
   } = useForgeAuth();
-  const { orders, supplyRecords, resolvedMaterials, smeltableVaultIngots } = useForgeLedgerContext();
+  const {
+    sales,
+    enrichedCatalog,
+    catalogItems,
+    orders,
+    supplyRecords,
+    resolvedMaterials,
+    smeltableVaultIngots
+  } = useForgeLedgerContext();
+  const { showToast } = useForgeToast();
 
   const [activeTab, setActiveTabState] = useState(getInitialPortalTab);
   const [showSmeltRecipesModal, setShowSmeltRecipesModal] = useState(false);
   const [showRecordSaleModal, setShowRecordSaleModal] = useState(false);
   const [purchaseDraft, setPurchaseDraft] = useState(null); // null | { items?: [], title?, subtitle? }
   const [smeltModalIngotId, setSmeltModalIngotId] = useState(null);
+  const [parchmentModalOpts, setParchmentModalOpts] = useState(null);
 
   const handleOpenRestockPurchase = useCallback((items = [], opts = {}) => {
     setPurchaseDraft({
@@ -67,6 +88,51 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
       subtitle: opts.subtitle
     });
   }, []);
+
+  const handleGenerateParchment = useCallback(
+    async (opts = {}) => {
+      const sourceMode = opts.sourceMode || 'auto';
+      const expandSmeltedToRaw =
+        opts.expandSmeltedToRaw !== undefined ? opts.expandSmeltedToRaw : true;
+      const horizonDays = opts.horizonDays || 7;
+      const lookbackDays = opts.lookbackDays !== undefined ? opts.lookbackDays : 14;
+
+      // Render synchronously during the click gesture and copy immediately to clipboard
+      const needed = buildTopNeededSupplies({
+        sales,
+        enrichedCatalog,
+        catalogItems,
+        resolvedMaterials,
+        orders,
+        supplyRecords,
+        lookbackDays,
+        horizonDays,
+        expandSmeltedToRaw,
+        sourceMode,
+        maxItems: 10
+      });
+      const canvas = renderParchmentNoticeCanvas({
+        items: needed.items,
+        hiddenCount: needed.hiddenCount,
+        totalUnits: needed.totalUnits,
+        totalEstGold: needed.totalEstGold,
+        sourceLabel: needed.sourceLabel,
+        showPrices: true
+      });
+      const copyRes = await copyParchmentCanvasToClipboard(canvas);
+      if (copyRes.ok) {
+        showToast('Parchment notice copied to clipboard! Paste anywhere with Ctrl+V.');
+      }
+      setParchmentModalOpts({
+        initialSourceMode: sourceMode,
+        initialExpandRaw: expandSmeltedToRaw,
+        initialHorizonDays: horizonDays,
+        initialLookbackDays: lookbackDays,
+        initialCopied: copyRes.ok
+      });
+    },
+    [sales, enrichedCatalog, catalogItems, resolvedMaterials, orders, supplyRecords, showToast]
+  );
 
   const setActiveTab = useCallback((tabId) => {
     if (!VALID_TAB_IDS.has(tabId)) return;
@@ -202,6 +268,15 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
                   <span>Smelt Ingots</span>
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => handleGenerateParchment()}
+                title="Generate & copy a Skyrim parchment picture of what you need most"
+                className="w-full py-2 px-3 rounded-lg bg-amber-950/60 hover:bg-amber-900/60 border border-amber-500/35 text-amber-200 font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              >
+                <ScrollText className="w-3.5 h-3.5 text-amber-400" />
+                <span>Copy Parchment</span>
+              </button>
             </div>
           )}
 
@@ -250,6 +325,14 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
                       <span>Smelt</span>
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => handleGenerateParchment()}
+                    className="flex-1 sm:flex-none py-2 px-3 rounded-lg bg-amber-950/60 hover:bg-amber-900/60 border border-amber-500/35 text-amber-200 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <ScrollText className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Parchment</span>
+                  </button>
                 </div>
               ) : null}
 
@@ -266,6 +349,7 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
               onOpenQuickSale={() => setShowRecordSaleModal(true)}
               onOpenRestockPurchase={handleOpenRestockPurchase}
               onOpenSmeltBatch={handleOpenSmeltBatch}
+              onGenerateParchment={handleGenerateParchment}
               onNavigateTab={setActiveTab}
             />
           )}
@@ -275,6 +359,7 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
               onOpenSmeltRecipes={() => setShowSmeltRecipesModal(true)}
               onOpenSmeltBatch={handleOpenSmeltBatch}
               onOpenRestockPurchase={handleOpenRestockPurchase}
+              onGenerateParchment={handleGenerateParchment}
             />
           )}
           {activeTab === 'pricing' && (
@@ -345,6 +430,12 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
       )}
       {showSmeltRecipesModal && (
         <SmeltRecipesModal onClose={() => setShowSmeltRecipesModal(false)} />
+      )}
+      {parchmentModalOpts && (
+        <ParchmentNoticeModal
+          {...parchmentModalOpts}
+          onClose={() => setParchmentModalOpts(null)}
+        />
       )}
     </div>
   );
