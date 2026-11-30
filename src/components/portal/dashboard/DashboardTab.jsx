@@ -16,7 +16,7 @@ import {
 } from '../../../utils/pricing';
 import { buildSalesResourceForecast } from '../../../utils/forecasting';
 import {
-  isRareMaterial,
+  isSpecialTierMaterial,
   isRoutineLowStock,
   getSuggestedRestockQty
 } from '../../../utils/rareMaterials';
@@ -99,7 +99,7 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
     });
 
     const shortfalls = forecast.resourceForecast.filter(
-      (r) => r.shortfall > 0 && !isRareMaterial(r.material) && !isRareMaterial(r.matId)
+      (r) => r.shortfall > 0 && !isSpecialTierMaterial(r.material) && !isSpecialTierMaterial(r.matId)
     );
     const criticalCount = shortfalls.filter((r) => r.urgency === 'critical').length;
 

@@ -21,7 +21,8 @@ import {
 import { buildSalesResourceForecast } from '../../../utils/forecasting';
 import { getLocalDateString } from '../../../utils/formatters';
 import {
-  isRareMaterial,
+  isOpenBountyMaterial,
+  isSpecialTierMaterial,
   isRoutineLowStock,
   getSuggestedRestockQty,
   RARE_MATERIALS_CALLOUT_TEXT
@@ -156,7 +157,7 @@ export default function VaultHealthPanel({
   const routineResourceForecast = useMemo(
     () =>
       resourceForecast.filter(
-        (r) => !isRareMaterial(r.material) && !isRareMaterial(r.matId)
+        (r) => !isSpecialTierMaterial(r.material) && !isSpecialTierMaterial(r.matId)
       ),
     [resourceForecast]
   );
@@ -190,10 +191,10 @@ export default function VaultHealthPanel({
     });
   }, [routineResourceForecast, shortfallItems, runwayFilter]);
 
-  // Fallback threshold health when no sales have been logged yet (ignores rare materials)
+  // Fallback threshold health when no sales have been logged yet (ignores rare & open-bounty materials)
   const thresholdHealthRows = useMemo(() => {
     return resolvedMaterials
-      .filter((m) => !isRareMaterial(m) && (Number(m.lowThreshold ?? 5) > 0))
+      .filter((m) => !isSpecialTierMaterial(m) && Number(m.lowThreshold ?? 5) > 0)
       .map((m) => {
         const stock = Number(m.stock) || 0;
         const threshold = Math.max(1, Number(m.lowThreshold ?? 5));
@@ -273,6 +274,16 @@ export default function VaultHealthPanel({
         lines.push('');
         lines.push(`Estimated Restock Total: ~${fmtGold(routineShortfallTotals.estCost)}`);
       }
+    }
+
+    const openBountyList = resolvedMaterials.filter((m) => isOpenBountyMaterial(m));
+    if (openBountyList.length > 0) {
+      lines.push('');
+      lines.push('Open Bounty (Buying Any Quantity):');
+      openBountyList.forEach((m) => {
+        const pay = Number(m.buyPrice) > 0 ? `${m.buyPrice}g/ea` : 'Ask at Forge';
+        lines.push(`• ${m.name}: Any qty (${pay})`);
+      });
     }
 
     lines.push('');

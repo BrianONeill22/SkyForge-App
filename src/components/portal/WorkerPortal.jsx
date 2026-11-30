@@ -115,6 +115,7 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
       });
       const canvas = renderParchmentNoticeCanvas({
         items: needed.items,
+        openBountyItems: needed.openBountyItems,
         hiddenCount: needed.hiddenCount,
         totalUnits: needed.totalUnits,
         totalEstGold: needed.totalEstGold,

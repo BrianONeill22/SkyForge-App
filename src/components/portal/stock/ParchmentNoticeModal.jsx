@@ -63,6 +63,7 @@ export default function ParchmentNoticeModal({
   useEffect(() => {
     const canvas = renderParchmentNoticeCanvas({
       items: neededData.items,
+      openBountyItems: neededData.openBountyItems,
       hiddenCount: neededData.hiddenCount,
       totalUnits: neededData.totalUnits,
       totalEstGold: neededData.totalEstGold,
@@ -193,6 +194,15 @@ export default function ParchmentNoticeModal({
             placeholder="Optional word from Jorrvaskr (e.g. Extra coin paid for Iron Ore & Poor Charcoal today!)"
             className="w-full px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 focus:border-amber-500/60 text-xs text-zinc-100 focus:outline-none"
           />
+
+          {showPrices && neededData.unpricedCount > 0 && (
+            <div className="px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200/90">
+              {neededData.unpricedCount}{' '}
+              {neededData.unpricedCount === 1 ? 'material has' : 'materials have'} a Buy Price of{' '}
+              <strong>0g</strong> — set their Buy Price in <strong>Vault → Inventory Sheet</strong>{' '}
+              to display your exact coin payouts instead of &ldquo;Ask at Forge&rdquo;.
+            </div>
+          )}
         </div>
 
         {/* Live Parchment Image Preview */}

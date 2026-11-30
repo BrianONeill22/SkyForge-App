@@ -1,7 +1,9 @@
 import { buildSalesResourceForecast } from './forecasting.js';
+import { SMELTED_MAT_TO_CATALOG_ID } from '../data/seedData.js';
 import {
-  isRareMaterial,
+  isOpenBountyMaterial,
   isRoutineLowStock,
+  isSpecialTierMaterial,
   getSuggestedRestockQty,
   RARE_MATERIALS_CALLOUT_TITLE,
   RARE_MATERIALS_CALLOUT_TEXT
@@ -29,7 +31,6 @@ function fmtGold(val) {
 
 function formatReadableDate() {
   return new Date().toLocaleDateString(undefined, {
-    weekday: 'short',
     month: 'short',
     day: 'numeric',
     year: 'numeric'
@@ -37,8 +38,47 @@ function formatReadableDate() {
 }
 
 /**
- * Builds a ranked list of what the Skyforge needs most for workers/miners.
- * Combines Forecast shortfalls (if sales/pending orders exist) and Low-Stock vault materials.
+ * Wraps text onto multiple lines within maxWidth using the active canvas font.
+ */
+function wrapText(ctx, text, maxWidth) {
+  const clean = String(text || '').trim();
+  if (!clean) return [];
+  const words = clean.split(/\s+/);
+  const lines = [];
+  let current = '';
+
+  words.forEach((word) => {
+    const test = current ? `${current} ${word}` : word;
+    if (ctx.measureText(test).width <= maxWidth) {
+      current = test;
+    } else {
+      if (current) lines.push(current);
+      current = word;
+    }
+  });
+  if (current) lines.push(current);
+  return lines;
+}
+
+/**
+ * Truncates text with ellipsis if it exceeds maxWidth.
+ */
+function truncateText(ctx, text, maxWidth) {
+  const clean = String(text || '');
+  if (ctx.measureText(clean).width <= maxWidth) return clean;
+  let cut = clean;
+  while (cut.length > 1 && ctx.measureText(`${cut}…`).width > maxWidth) {
+    cut = cut.slice(0, -1);
+  }
+  return `${cut}…`;
+}
+
+/**
+ * Builds a public-safe ranked list of what the Skyforge needs most for suppliers/miners.
+ * - Excludes extremely rare materials (Ebony, Stalhrim, Dragon Scales) — shown in the rare callout.
+ * - Separates scarce open-bounty materials (Malachite & Dwarven) into `openBountyItems`
+ *   with no fixed quantity and per-unit pay rates.
+ * - Never exposes internal vault stock counts or target levels.
  */
 export function buildTopNeededSupplies({
   sales = [],
@@ -60,6 +100,32 @@ export function buildTopNeededSupplies({
       (incomingByMatId[rec.materialId] || 0) + Math.max(0, Number(rec.qty) || 0);
   });
 
+  // Lookup catalog fallback prices in case a material's Vault buyPrice is 0 but its Catalog price was set
+  const catalogById = {};
+  const catalogByName = {};
+  (enrichedCatalog || []).forEach((c) => {
+    if (!c) return;
+    if (c.id) catalogById[c.id] = c;
+    const norm = (c.name || '').trim().toLowerCase();
+    if (norm && !catalogByName[norm]) catalogByName[norm] = c;
+  });
+
+  const resolveMyUnitPrice = (mat, fallbackCost = 0) => {
+    const direct = Math.max(0, Number(mat?.buyPrice ?? fallbackCost) || 0);
+    if (direct > 0) return direct;
+    const mappedCatId = mat?.id ? SMELTED_MAT_TO_CATALOG_ID[mat.id] : null;
+    const catItem =
+      (mappedCatId && catalogById[mappedCatId]) ||
+      catalogByName[(mat?.name || '').trim().toLowerCase()];
+    if (catItem) {
+      const catBuy = Math.max(0, Number(catItem.buyFromCustomerPrice) || 0);
+      if (catBuy > 0) return catBuy;
+      const catSell = Math.max(0, Number(catItem.sellPrice) || 0);
+      if (catSell > 0) return catSell;
+    }
+    return 0;
+  };
+
   const forecast = buildSalesResourceForecast({
     sales,
     enrichedCatalog,
@@ -75,26 +141,24 @@ export function buildTopNeededSupplies({
   });
 
   const forecastShortfalls = forecast.resourceForecast
-    .filter((row) => row.shortfall > 0 && !isRareMaterial(row.material) && !isRareMaterial(row.matId))
-    .map((row) => ({
-      matId: row.matId,
-      name: row.material.name,
-      category: row.material.category || '',
-      needQty: row.shortfall,
-      currentStock: row.currentStock,
-      incomingQty: row.incomingDeliveryQty || 0,
-      unitPrice: Number(row.unitCost) || 0,
-      estGold: row.estimatedRestockCost || 0,
-      priority: row.urgency === 'critical' ? 'urgent' : 'high',
-      detail:
-        row.daysOfCover < 2 && Number.isFinite(row.daysOfCover)
-          ? row.currentStock === 0
-            ? 'Out of stock'
-            : `${row.daysOfCover.toFixed(1)}d left`
-          : row.pendingOrderNeed > 0
-          ? `Includes ${row.pendingOrderNeed} for open orders`
-          : `Have ${row.currentStock}`
-    }));
+    .filter(
+      (row) =>
+        row.shortfall > 0 &&
+        !isSpecialTierMaterial(row.material) &&
+        !isSpecialTierMaterial(row.matId)
+    )
+    .map((row) => {
+      const unitPrice = resolveMyUnitPrice(row.material, row.unitCost);
+      return {
+        matId: row.matId,
+        name: row.material.name,
+        category: row.material.category || '',
+        needQty: row.shortfall,
+        unitPrice,
+        estGold: Math.round(row.shortfall * unitPrice),
+        priority: row.urgency === 'critical' ? 'urgent' : 'high'
+      };
+    });
 
   const lowStockRows = resolvedMaterials
     .filter((m) => isRoutineLowStock(m))
@@ -103,18 +167,16 @@ export function buildTopNeededSupplies({
       const incoming = incomingByMatId[m.id] || 0;
       const min = Math.max(1, Number(m.lowThreshold ?? 5));
       const needQty = getSuggestedRestockQty(m, incoming);
-      const unitPrice = Number(m.buyPrice) || 0;
+      const unitPrice = resolveMyUnitPrice(m);
       return {
         matId: m.id,
         name: m.name,
         category: m.category || '',
         needQty,
         currentStock: stock,
-        incomingQty: incoming,
         unitPrice,
         estGold: Math.round(needQty * unitPrice),
-        priority: stock === 0 ? 'urgent' : stock <= Math.ceil(min / 2) ? 'high' : 'normal',
-        detail: stock === 0 ? `Out of stock (Target ${min})` : `Have ${stock} / Target ${min}`
+        priority: stock === 0 ? 'urgent' : stock <= Math.ceil(min / 2) ? 'high' : 'normal'
       };
     })
     .filter((r) => r.needQty > 0)
@@ -125,17 +187,40 @@ export function buildTopNeededSupplies({
       return b.needQty - a.needQty;
     });
 
+  // Open-bounty scarce materials (Malachite & Dwarven): always wanted in any quantity
+  const openBountyOrder = [
+    'mat_malachite_ore',
+    'mat_malachite_ingot',
+    'mat_dwemer_plate',
+    'mat_dwarven_ingot'
+  ];
+  const openBountyItems = resolvedMaterials
+    .filter((m) => isOpenBountyMaterial(m))
+    .map((m) => ({
+      matId: m.id,
+      name: m.name,
+      category: m.category || '',
+      unitPrice: resolveMyUnitPrice(m)
+    }))
+    .sort((a, b) => {
+      const ia = openBountyOrder.indexOf(a.matId);
+      const ib = openBountyOrder.indexOf(b.matId);
+      if (ia === -1 && ib === -1) return a.name.localeCompare(b.name);
+      if (ia === -1) return 1;
+      if (ib === -1) return -1;
+      return ia - ib;
+    });
+
   let combined = [];
   let sourceLabel = '';
 
   if (sourceMode === 'forecast') {
     combined = forecastShortfalls;
-    sourceLabel = `${horizonDays}-Day Demand Forecast`;
+    sourceLabel = `${horizonDays}-Day Demand`;
   } else if (sourceMode === 'low_stock') {
     combined = lowStockRows;
-    sourceLabel = 'Low Vault Stock';
+    sourceLabel = 'Forge Restock';
   } else {
-    // Auto: prioritize Forecast shortfalls first, then append any remaining low-stock vault materials
     const seen = new Set();
     forecastShortfalls.forEach((item) => {
       seen.add(item.matId);
@@ -147,10 +232,7 @@ export function buildTopNeededSupplies({
         combined.push(item);
       }
     });
-    sourceLabel =
-      forecastShortfalls.length > 0
-        ? `${horizonDays}-Day Priority & Low Stock`
-        : 'Priority Vault Restock';
+    sourceLabel = forecastShortfalls.length > 0 ? 'Priority Requisition' : 'Forge Requisition';
   }
 
   const totalFound = combined.length;
@@ -159,12 +241,18 @@ export function buildTopNeededSupplies({
   const totalUnits = sliced.reduce((s, r) => s + r.needQty, 0);
   const totalEstGold = sliced.reduce((s, r) => s + r.estGold, 0);
 
+  const unpricedCount =
+    sliced.filter((r) => r.unitPrice <= 0).length +
+    openBountyItems.filter((r) => r.unitPrice <= 0).length;
+
   return {
     items: sliced,
+    openBountyItems,
     totalFound,
     hiddenCount,
     totalUnits,
     totalEstGold,
+    unpricedCount,
     sourceLabel,
     hasForecastShortfalls: forecastShortfalls.length > 0,
     hasLowStock: lowStockRows.length > 0
@@ -174,7 +262,7 @@ export function buildTopNeededSupplies({
 /**
  * Draws an aged parchment polygon with subtle hand-torn deckled edges.
  */
-function traceDeckledRect(ctx, x, y, w, h, rand, jitter = 3.2) {
+function traceDeckledRect(ctx, x, y, w, h, rand, jitter = 3.0) {
   const step = 18;
   ctx.beginPath();
   ctx.moveTo(x, y);
@@ -197,14 +285,14 @@ function traceDeckledRect(ctx, x, y, w, h, rand, jitter = 3.2) {
 }
 
 /**
- * Draws the Companions & Skyforge Wuuthrad crest with Nordic wing flourishes in iron-gall ink at (cx, cy).
+ * Draws the Companions & Skyforge Wuuthrad crest with Nordic wing flourishes in iron-gall ink.
  */
 function drawForgeCrest(ctx, cx, cy, scale = 1) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
 
-  // Subtle flanking Skyforge hawk-wing / shield flourishes
+  // Flanking Skyforge hawk-wing flourishes
   ctx.strokeStyle = 'rgba(92, 58, 29, 0.55)';
   ctx.lineWidth = 1.4;
   ctx.lineCap = 'round';
@@ -220,7 +308,6 @@ function drawForgeCrest(ctx, cx, cy, scale = 1) {
     ctx.quadraticCurveTo(dir * 48, 8, dir * 62, 2);
     ctx.stroke();
 
-    // Small Nordic diamond accent on each wing
     ctx.fillStyle = '#7c2419';
     ctx.beginPath();
     ctx.moveTo(dir * 82, -5);
@@ -231,29 +318,28 @@ function drawForgeCrest(ctx, cx, cy, scale = 1) {
     ctx.fill();
   });
 
-  // Outer heraldic Companions shield-diamond
+  // Companions shield-diamond
   ctx.strokeStyle = '#5c3a1d';
   ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.moveTo(0, -26);
-  ctx.lineTo(24, -4);
-  ctx.lineTo(18, 16);
-  ctx.lineTo(0, 26);
-  ctx.lineTo(-18, 16);
-  ctx.lineTo(-24, -4);
+  ctx.moveTo(0, -25);
+  ctx.lineTo(23, -4);
+  ctx.lineTo(17, 15);
+  ctx.lineTo(0, 25);
+  ctx.lineTo(-17, 15);
+  ctx.lineTo(-23, -4);
   ctx.closePath();
   ctx.stroke();
 
-  // Inner shield bevel
   ctx.strokeStyle = 'rgba(92, 58, 29, 0.42)';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(0, -21);
-  ctx.lineTo(19, -3);
-  ctx.lineTo(14, 13);
-  ctx.lineTo(0, 21);
-  ctx.lineTo(-14, 13);
-  ctx.lineTo(-19, -3);
+  ctx.moveTo(0, -20);
+  ctx.lineTo(18, -3);
+  ctx.lineTo(13, 12);
+  ctx.lineTo(0, 20);
+  ctx.lineTo(-13, 12);
+  ctx.lineTo(-18, -3);
   ctx.closePath();
   ctx.stroke();
 
@@ -262,30 +348,29 @@ function drawForgeCrest(ctx, cx, cy, scale = 1) {
   ctx.lineWidth = 2.6;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(0, -18);
-  ctx.lineTo(0, 19);
+  ctx.moveTo(0, -17);
+  ctx.lineTo(0, 18);
   ctx.stroke();
 
-  // Twin curved Wuuthrad axe blades
+  // Twin curved Wuuthrad blades
   ctx.fillStyle = '#4a2b14';
   ctx.beginPath();
-  ctx.moveTo(-2, -12);
-  ctx.quadraticCurveTo(-16, -15, -15, -1);
-  ctx.quadraticCurveTo(-16, 8, -2, 5);
+  ctx.moveTo(-2, -11);
+  ctx.quadraticCurveTo(-15, -14, -14, -1);
+  ctx.quadraticCurveTo(-15, 7, -2, 4);
   ctx.closePath();
   ctx.fill();
 
   ctx.beginPath();
-  ctx.moveTo(2, -12);
-  ctx.quadraticCurveTo(16, -15, 15, -1);
-  ctx.quadraticCurveTo(16, 8, 2, 5);
+  ctx.moveTo(2, -11);
+  ctx.quadraticCurveTo(15, -14, 14, -1);
+  ctx.quadraticCurveTo(15, 7, 2, 4);
   ctx.closePath();
   ctx.fill();
 
-  // Crimson pommel jewel
   ctx.fillStyle = '#8b261d';
   ctx.beginPath();
-  ctx.arc(0, -18, 2.5, 0, Math.PI * 2);
+  ctx.arc(0, -17, 2.4, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
@@ -298,18 +383,16 @@ function drawWaxSeal(ctx, cx, cy, rand) {
   ctx.save();
   ctx.translate(cx, cy);
 
-  // Subtle drop shadow
   ctx.shadowColor = 'rgba(25, 12, 4, 0.42)';
   ctx.shadowBlur = 8;
   ctx.shadowOffsetX = 2;
   ctx.shadowOffsetY = 3;
 
-  // Irregular wax blob outline
   ctx.beginPath();
   const points = 24;
   for (let i = 0; i <= points; i++) {
     const angle = (i / points) * Math.PI * 2;
-    const radius = 31 + (rand() - 0.5) * 3.8;
+    const radius = 31 + (rand() - 0.5) * 3.6;
     const px = Math.cos(angle) * radius;
     const py = Math.sin(angle) * radius;
     if (i === 0) ctx.moveTo(px, py);
@@ -323,7 +406,6 @@ function drawWaxSeal(ctx, cx, cy, rand) {
   ctx.fillStyle = waxGrad;
   ctx.fill();
 
-  // Inner pressed ring
   ctx.shadowColor = 'transparent';
   ctx.strokeStyle = 'rgba(245, 200, 140, 0.45)';
   ctx.lineWidth = 1.6;
@@ -331,8 +413,8 @@ function drawWaxSeal(ctx, cx, cy, rand) {
   ctx.arc(0, 0, 22, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Pressed Wuuthrad battleaxe silhouette inside the wax seal
-  ctx.strokeStyle = 'rgba(250, 224, 180, 0.82)';
+  // Pressed Wuuthrad silhouette
+  ctx.strokeStyle = 'rgba(250, 224, 180, 0.85)';
   ctx.lineWidth = 2;
   ctx.lineCap = 'round';
   ctx.beginPath();
@@ -340,7 +422,7 @@ function drawWaxSeal(ctx, cx, cy, rand) {
   ctx.lineTo(0, 13);
   ctx.stroke();
 
-  ctx.fillStyle = 'rgba(250, 224, 180, 0.78)';
+  ctx.fillStyle = 'rgba(250, 224, 180, 0.8)';
   ctx.beginPath();
   ctx.moveTo(-1.5, -8);
   ctx.quadraticCurveTo(-11, -10, -10, 0);
@@ -359,34 +441,90 @@ function drawWaxSeal(ctx, cx, cy, rand) {
 }
 
 /**
- * Renders the Skyforge Priority Requisition Notice onto a high-DPI HTMLCanvasElement.
+ * Renders the Jorrvaskr & Skyforge Supply Requisition onto a high-DPI HTMLCanvasElement.
+ * Uses dynamic text wrapping and measured section heights so text never overflows or collides.
  */
 export function renderParchmentNoticeCanvas({
   items = [],
+  openBountyItems = [],
   hiddenCount = 0,
   totalUnits = 0,
   totalEstGold = 0,
-  sourceLabel = 'Priority Vault Restock',
+  sourceLabel = 'Forge Requisition',
   showPrices = true,
   workerNote = ''
 }) {
-  const width = 820;
+  const width = 860;
   const margin = 24;
-  const headerHeight = 196;
-  const tableHeaderHeight = 36;
-  const rowHeight = 52;
-  const emptyHeight = 120;
-  const noteHeight = workerNote.trim() ? 48 : 0;
-  const rareCalloutHeight = 72;
-  const hiddenRowHeight = hiddenCount > 0 ? 30 : 0;
-  const footerHeight = 118;
+  const contentLeft = margin + 52;
+  const contentRight = width - margin - 52;
+  const contentWidth = contentRight - contentLeft;
 
-  const bodyHeight =
+  // Measure wrapped text blocks first so canvas height is exact
+  const measureCanvas = document.createElement('canvas');
+  const mCtx = measureCanvas.getContext('2d');
+
+  const trimmedNote = String(workerNote || '').trim();
+  mCtx.font = 'italic bold 13px Georgia, "Times New Roman", serif';
+  const noteLines = trimmedNote ? wrapText(mCtx, `“${trimmedNote}”`, contentWidth - 44) : [];
+
+  mCtx.font = 'italic 13px Georgia, "Times New Roman", serif';
+  const rareLines = wrapText(mCtx, RARE_MATERIALS_CALLOUT_TEXT, contentWidth - 48);
+
+  const footerTextMaxW = contentWidth - 108; // Guaranteed clearance for wax seal on right
+  mCtx.font = 'bold 15px Georgia, "Times New Roman", serif';
+  const summaryRaw =
+    items.length > 0
+      ? `Routine Requisition: ${totalUnits.toLocaleString()} units across ${items.length} ${
+          items.length === 1 ? 'supply' : 'supplies'
+        }${showPrices && totalEstGold > 0 ? `  •  Est. Coin: ~${fmtGold(totalEstGold)}` : ''}`
+      : 'Routine Skyforge bins are stocked — open bounties & rare finds still welcome.';
+  const summaryLines = wrapText(mCtx, summaryRaw, footerTextMaxW);
+
+  mCtx.font = 'italic 12.5px Georgia, "Times New Roman", serif';
+  const deliveryRaw =
+    'Bring ores, ingots, fuel & pelts up the stone steps behind Jorrvaskr — coin paid at The Skyforge.';
+  const deliveryLines = wrapText(mCtx, deliveryRaw, footerTextMaxW);
+
+  // Section heights
+  const headerHeight = 186;
+  const tableHeaderHeight = 32;
+  const rowHeight = 46;
+  const emptyHeight = 86;
+  const hiddenRowHeight = hiddenCount > 0 ? 28 : 0;
+
+  const mainBodyHeight =
     items.length > 0
       ? tableHeaderHeight + items.length * rowHeight + hiddenRowHeight
       : emptyHeight;
+
+  const bountyRows = openBountyItems.length > 0 ? Math.ceil(openBountyItems.length / 2) : 0;
+  const bountyCardH = 44;
+  const bountyGap = 8;
+  const bountyBoxHeight =
+    bountyRows > 0 ? 48 + bountyRows * bountyCardH + (bountyRows - 1) * bountyGap + 14 : 0;
+  const bountySectionTotal = bountyRows > 0 ? 16 + bountyBoxHeight : 0;
+
+  const noteBoxHeight = noteLines.length > 0 ? 20 + noteLines.length * 18 : 0;
+  const noteSectionTotal = noteLines.length > 0 ? 14 + noteBoxHeight : 0;
+
+  const rareBoxHeight = 36 + rareLines.length * 18 + 10;
+  const rareSectionTotal = 14 + rareBoxHeight;
+
+  const footerContentHeight = Math.max(
+    84,
+    summaryLines.length * 20 + 6 + deliveryLines.length * 17 + 22
+  );
+  const footerTotal = 20 + footerContentHeight + 18;
+
   const height =
-    margin * 2 + headerHeight + bodyHeight + noteHeight + rareCalloutHeight + footerHeight;
+    margin * 2 +
+    headerHeight +
+    mainBodyHeight +
+    bountySectionTotal +
+    noteSectionTotal +
+    rareSectionTotal +
+    footerTotal;
 
   const dpr = 2;
   const canvas = document.createElement('canvas');
@@ -395,18 +533,19 @@ export function renderParchmentNoticeCanvas({
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
 
-  const rand = mulberry32(items.length * 9187 + totalUnits * 131 + 42);
+  const seed = items.length * 9187 + openBountyItems.length * 313 + totalUnits * 131 + 42;
+  const rand = mulberry32(seed);
 
-  // 1. Dark weathered timber backdrop around deckled paper edges
+  // 1. Dark weathered timber backdrop
   ctx.fillStyle = '#14100d';
   ctx.fillRect(0, 0, width, height);
 
-  // Soft shadow behind parchment
+  // Parchment base with drop shadow
   ctx.save();
   ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
   ctx.shadowBlur = 22;
   ctx.shadowOffsetY = 6;
-  traceDeckledRect(ctx, margin, margin, width - margin * 2, height - margin * 2, rand, 3.6);
+  traceDeckledRect(ctx, margin, margin, width - margin * 2, height - margin * 2, rand, 3.2);
   const bgGrad = ctx.createRadialGradient(
     width * 0.48,
     height * 0.35,
@@ -415,26 +554,34 @@ export function renderParchmentNoticeCanvas({
     height * 0.5,
     Math.max(width, height) * 0.72
   );
-  bgGrad.addColorStop(0, '#f5e7c4');
-  bgGrad.addColorStop(0.55, '#e8d1a0');
-  bgGrad.addColorStop(0.88, '#d4b47c');
-  bgGrad.addColorStop(1, '#ba945a');
+  bgGrad.addColorStop(0, '#f6e8c7');
+  bgGrad.addColorStop(0.55, '#ead4a4');
+  bgGrad.addColorStop(0.88, '#d5b67e');
+  bgGrad.addColorStop(1, '#bb955b');
   ctx.fillStyle = bgGrad;
   ctx.fill();
   ctx.restore();
 
-  // Clip all aging textures inside the parchment shape
+  // Clip textures inside deckled paper
   ctx.save();
-  traceDeckledRect(ctx, margin, margin, width - margin * 2, height - margin * 2, mulberry32(items.length * 9187 + totalUnits * 131 + 42), 3.6);
+  traceDeckledRect(
+    ctx,
+    margin,
+    margin,
+    width - margin * 2,
+    height - margin * 2,
+    mulberry32(seed),
+    3.2
+  );
   ctx.clip();
 
-  // Subtle tea-stain / age patches
+  // Tea-stain / age patches
   for (let i = 0; i < 16; i++) {
     const sx = margin + rand() * (width - margin * 2);
     const sy = margin + rand() * (height - margin * 2);
-    const sr = 45 + rand() * 110;
+    const sr = 45 + rand() * 115;
     const stain = ctx.createRadialGradient(sx, sy, 5, sx, sy, sr);
-    stain.addColorStop(0, `rgba(122, 78, 32, ${(0.03 + rand() * 0.045).toFixed(3)})`);
+    stain.addColorStop(0, `rgba(122, 78, 32, ${(0.03 + rand() * 0.04).toFixed(3)})`);
     stain.addColorStop(1, 'rgba(122, 78, 32, 0)');
     ctx.fillStyle = stain;
     ctx.beginPath();
@@ -442,26 +589,27 @@ export function renderParchmentNoticeCanvas({
     ctx.fill();
   }
 
-  // Fine organic paper grain & ink speckles
+  // Fine paper grain
   for (let i = 0; i < 900; i++) {
     const gx = margin + rand() * (width - margin * 2);
     const gy = margin + rand() * (height - margin * 2);
-    const alpha = 0.025 + rand() * 0.06;
-    ctx.fillStyle = rand() > 0.35 ? `rgba(74, 46, 20, ${alpha})` : `rgba(255, 248, 228, ${alpha})`;
+    const alpha = 0.025 + rand() * 0.055;
+    ctx.fillStyle =
+      rand() > 0.35 ? `rgba(74, 46, 20, ${alpha})` : `rgba(255, 248, 228, ${alpha})`;
     ctx.fillRect(gx, gy, 1 + rand() * 1.8, 1 + rand() * 1.2);
   }
 
-  // Darkened burnt parchment edge vignette
+  // Burnt edge vignette
   const edgeGrad = ctx.createRadialGradient(
     width / 2,
     height / 2,
-    Math.min(width, height) * 0.3,
+    Math.min(width, height) * 0.32,
     width / 2,
     height / 2,
-    Math.max(width, height) * 0.65
+    Math.max(width, height) * 0.66
   );
   edgeGrad.addColorStop(0, 'rgba(70, 40, 12, 0)');
-  edgeGrad.addColorStop(1, 'rgba(66, 36, 10, 0.28)');
+  edgeGrad.addColorStop(1, 'rgba(66, 36, 10, 0.26)');
   ctx.fillStyle = edgeGrad;
   ctx.fillRect(margin, margin, width - margin * 2, height - margin * 2);
 
@@ -476,7 +624,6 @@ export function renderParchmentNoticeCanvas({
   ctx.lineWidth = 1;
   ctx.strokeRect(inset2, inset2, width - inset2 * 2, height - inset2 * 2);
 
-  // Corner diamonds
   const corners = [
     [inset1, inset1],
     [width - inset1, inset1],
@@ -494,33 +641,29 @@ export function renderParchmentNoticeCanvas({
     ctx.fill();
   });
 
-  // 3. Header Section — Jorrvaskr & The Companions
-  const contentLeft = margin + 48;
-  const contentRight = width - margin - 48;
-  const contentWidth = contentRight - contentLeft;
+  // 3. Header — Jorrvaskr & The Companions
+  drawForgeCrest(ctx, width / 2, margin + 52, 0.92);
 
-  drawForgeCrest(ctx, width / 2, margin + 54, 0.94);
-
-  ctx.fillStyle = '#7c1e16';
-  ctx.font = 'bold 11px Georgia, "Times New Roman", serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('BY ORDER OF JORRVASKR  •  THE COMPANIONS OF WHITERUN', width / 2, margin + 102);
+  ctx.fillStyle = '#7c1e16';
+  ctx.font = 'bold 11px Georgia, "Times New Roman", serif';
+  ctx.fillText('BY ORDER OF JORRVASKR  •  THE COMPANIONS OF WHITERUN', width / 2, margin + 98);
 
   ctx.fillStyle = '#241409';
-  ctx.font = 'bold 27px Georgia, "Times New Roman", serif';
-  ctx.fillText('THE SKYFORGE — SUPPLY REQUISITION', width / 2, margin + 132);
+  ctx.font = 'bold 28px Georgia, "Times New Roman", serif';
+  ctx.fillText('THE SKYFORGE — SUPPLY REQUISITION', width / 2, margin + 129);
 
   ctx.fillStyle = '#6b4220';
-  ctx.font = 'italic 13.5px Georgia, "Times New Roman", serif';
+  ctx.font = 'italic 13px Georgia, "Times New Roman", serif';
   ctx.fillText(
     `Posted at the Mead Hall of Jorrvaskr  •  ${sourceLabel}  •  ${formatReadableDate()}`,
     width / 2,
-    margin + 155
+    margin + 151
   );
 
-  // Ornamental Nordic divider
-  const divY = margin + 175;
+  // Ornamental divider
+  const divY = margin + 170;
   ctx.strokeStyle = 'rgba(84, 52, 24, 0.55)';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
@@ -539,62 +682,68 @@ export function renderParchmentNoticeCanvas({
   ctx.closePath();
   ctx.fill();
 
-  // 4. Priority Table Body
+  // 4. Priority Supplies Table (public-safe — no internal vault stock or targets)
   let curY = margin + headerHeight;
 
   if (items.length === 0) {
     ctx.fillStyle = '#3b2412';
-    ctx.font = 'bold 18px Georgia, "Times New Roman", serif';
+    ctx.font = 'bold 17px Georgia, "Times New Roman", serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Vault Supplies Are Currently Covered!', width / 2, curY + 52);
+    ctx.fillText('Routine Forge Supplies Are Currently Covered', width / 2, curY + 38);
     ctx.fillStyle = '#6e4927';
-    ctx.font = 'italic 14px Georgia, "Times New Roman", serif';
-    ctx.fillText('No urgent restock shortages at this time.', width / 2, curY + 80);
+    ctx.font = 'italic 13px Georgia, "Times New Roman", serif';
+    ctx.fillText(
+      'See Open Bounties and Treasures of the Circle below for standing offers.',
+      width / 2,
+      curY + 62
+    );
     curY += emptyHeight;
   } else {
-    // Column headers
-    const colNeedX = showPrices ? contentRight - 138 : contentRight - 10;
-    const colGoldX = contentRight - 10;
+    const colNeedX = showPrices ? contentRight - 224 : contentRight - 12;
+    const colEachX = contentRight - 114;
+    const colGoldX = contentRight - 8;
+    const maxNameW = (showPrices ? colNeedX - 88 : colNeedX - 88) - (contentLeft + 84);
 
     ctx.fillStyle = '#694322';
-    ctx.font = 'bold 11px Georgia, "Times New Roman", serif';
+    ctx.font = 'bold 10.5px Georgia, "Times New Roman", serif';
     ctx.textAlign = 'left';
-    ctx.fillText('PRIORITY & RESOURCE', contentLeft + 6, curY + 20);
+    ctx.fillText('PRIORITY & RESOURCE', contentLeft + 6, curY + 18);
     ctx.textAlign = 'right';
-    ctx.fillText('NEEDED', colNeedX, curY + 20);
+    ctx.fillText('QTY NEEDED', colNeedX, curY + 18);
     if (showPrices) {
-      ctx.fillText('EST. PAY', colGoldX, curY + 20);
+      ctx.fillText('PAY / EACH', colEachX, curY + 18);
+      ctx.fillText('EST. TOTAL', colGoldX, curY + 18);
     }
 
-    ctx.strokeStyle = 'rgba(74, 45, 20, 0.45)';
+    ctx.strokeStyle = 'rgba(74, 45, 20, 0.48)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(contentLeft, curY + 30);
-    ctx.lineTo(contentRight, curY + 30);
+    ctx.moveTo(contentLeft, curY + 27);
+    ctx.lineTo(contentRight, curY + 27);
     ctx.stroke();
 
     curY += tableHeaderHeight;
 
     items.forEach((item, idx) => {
       const rowTop = curY;
+      const rowMid = rowTop + rowHeight / 2;
       const isUrgent = item.priority === 'urgent';
       const isHigh = item.priority === 'high';
 
-      // Subtle highlight band on urgent or alternating rows
       if (isUrgent) {
-        ctx.fillStyle = 'rgba(155, 34, 24, 0.08)';
+        ctx.fillStyle = 'rgba(155, 34, 24, 0.075)';
         ctx.fillRect(contentLeft, rowTop + 2, contentWidth, rowHeight - 4);
       } else if (idx % 2 === 1) {
         ctx.fillStyle = 'rgba(92, 58, 29, 0.045)';
         ctx.fillRect(contentLeft, rowTop + 2, contentWidth, rowHeight - 4);
       }
 
-      // Priority stamp pill
-      const badgeText = isUrgent ? 'URGENT' : isHigh ? 'HIGH' : 'LOW';
+      // Priority stamp
+      const badgeText = isUrgent ? 'URGENT' : isHigh ? 'HIGH' : 'NEEDED';
       const badgeW = 64;
       const badgeH = 20;
       const badgeX = contentLeft + 6;
-      const badgeY = rowTop + 16;
+      const badgeY = rowMid - badgeH / 2;
 
       ctx.strokeStyle = isUrgent ? '#8c1f17' : isHigh ? '#9a5414' : '#6c4d2e';
       ctx.fillStyle = isUrgent
@@ -609,49 +758,50 @@ export function renderParchmentNoticeCanvas({
       ctx.stroke();
 
       ctx.fillStyle = isUrgent ? '#8c1f17' : isHigh ? '#87450c' : '#573b1f';
-      ctx.font = 'bold 10px Georgia, "Times New Roman", serif';
+      ctx.font = 'bold 9.5px Georgia, "Times New Roman", serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(badgeText, badgeX + badgeW / 2, badgeY + badgeH / 2 + 0.5);
+      ctx.fillText(badgeText, badgeX + badgeW / 2, rowMid + 0.5);
 
-      // Material name & stock detail
+      // Material name & category only (no internal stock or targets!)
       const textX = badgeX + badgeW + 14;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
       ctx.fillStyle = '#211308';
-      ctx.font = 'bold 17px Georgia, "Times New Roman", serif';
-      ctx.fillText(item.name, textX, rowTop + 25);
+      ctx.font = 'bold 16px Georgia, "Times New Roman", serif';
+      ctx.fillText(truncateText(ctx, item.name, maxNameW), textX, rowTop + 21);
 
-      const subParts = [item.detail];
-      if (item.incomingQty > 0) subParts.push(`+${item.incomingQty} on the way`);
-      if (item.category) subParts.unshift(item.category);
-      ctx.fillStyle = '#6c4928';
-      ctx.font = '12px Georgia, "Times New Roman", serif';
-      ctx.fillText(subParts.join('  •  '), textX, rowTop + 42);
+      if (item.category) {
+        ctx.fillStyle = '#6c4928';
+        ctx.font = 'italic 11.5px Georgia, "Times New Roman", serif';
+        ctx.fillText(item.category, textX, rowTop + 37);
+      }
 
-      // Needed Quantity (big, bold, scannable)
+      // Quantity Needed
       ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
       ctx.fillStyle = isUrgent ? '#8c1f17' : '#2b180a';
-      ctx.font = 'bold 21px Georgia, "Times New Roman", serif';
-      ctx.fillText(`+${item.needQty.toLocaleString()}`, colNeedX, rowTop + 32);
+      ctx.font = 'bold 18px Georgia, "Times New Roman", serif';
+      ctx.fillText(`+${item.needQty.toLocaleString()}`, colNeedX, rowMid);
 
-      // Price / payout
+      // Dedicated Pay / Each + Est. Total columns using the user's configured prices
       if (showPrices) {
-        if (item.estGold > 0) {
-          ctx.fillStyle = '#382210';
+        if (item.unitPrice > 0) {
+          ctx.fillStyle = '#5c2d0c';
           ctx.font = 'bold 15px Georgia, "Times New Roman", serif';
-          ctx.fillText(`~${fmtGold(item.estGold)}`, colGoldX, rowTop + 25);
-          ctx.fillStyle = '#734e2a';
-          ctx.font = '11px Georgia, "Times New Roman", serif';
-          ctx.fillText(`${item.unitPrice}g each`, colGoldX, rowTop + 41);
+          ctx.fillText(`${item.unitPrice.toLocaleString()}g / ea`, colEachX, rowMid);
+
+          ctx.fillStyle = '#2b180a';
+          ctx.font = 'bold 14.5px Georgia, "Times New Roman", serif';
+          ctx.fillText(`~${fmtGold(item.estGold)}`, colGoldX, rowMid);
         } else {
           ctx.fillStyle = '#7a5937';
           ctx.font = 'italic 12px Georgia, "Times New Roman", serif';
-          ctx.fillText('Market rate', colGoldX, rowTop + 31);
+          ctx.fillText('Ask at Forge', colEachX, rowMid);
+          ctx.fillText('—', colGoldX, rowMid);
         }
       }
 
-      // Row divider
       ctx.strokeStyle = 'rgba(84, 52, 24, 0.2)';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -663,48 +813,142 @@ export function renderParchmentNoticeCanvas({
     });
 
     if (hiddenCount > 0) {
+      ctx.textBaseline = 'alphabetic';
       ctx.fillStyle = '#6e4724';
       ctx.font = 'italic 12px Georgia, "Times New Roman", serif';
       ctx.textAlign = 'center';
       ctx.fillText(
-        `+ ${hiddenCount} additional lower-priority ${
-          hiddenCount === 1 ? 'material' : 'materials'
-        } in the Skyforge ledger`,
+        `+ ${hiddenCount} additional routine ${
+          hiddenCount === 1 ? 'supply' : 'supplies'
+        } also accepted at The Skyforge`,
         width / 2,
-        curY + 20
+        curY + 19
       );
       curY += hiddenRowHeight;
     }
   }
 
-  // Optional Forge Master Note
-  if (workerNote.trim()) {
-    curY += 10;
+  // 5. Open Bounty Section — Malachite & Dwarven (Any Quantity + Per-Unit Pay)
+  if (openBountyItems.length > 0) {
+    curY += 16;
+    const boxTop = curY;
+
+    ctx.fillStyle = 'rgba(82, 54, 24, 0.075)';
+    ctx.strokeStyle = 'rgba(92, 58, 29, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(contentLeft, boxTop, contentWidth, bountyBoxHeight, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#5c3211';
+    ctx.font = 'bold 11px Georgia, "Times New Roman", serif';
+    ctx.fillText(
+      '◆  OPEN BOUNTY — MALACHITE & DWARVEN (BUYING ANY QUANTITY)  ◆',
+      width / 2,
+      boxTop + 20
+    );
+
+    ctx.fillStyle = '#6e4a28';
+    ctx.font = 'italic 11.5px Georgia, "Times New Roman", serif';
+    ctx.fillText(
+      'No set limit — bring as much as you can gather. Coin paid per piece at The Skyforge.',
+      width / 2,
+      boxTop + 37
+    );
+
+    const gridPadX = 14;
+    const colGap = 10;
+    const cardW = (contentWidth - gridPadX * 2 - colGap) / 2;
+    const gridStartY = boxTop + 48;
+
+    openBountyItems.forEach((bItem, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const cardX = contentLeft + gridPadX + col * (cardW + colGap);
+      const cardY = gridStartY + row * (bountyCardH + bountyGap);
+
+      ctx.fillStyle = 'rgba(246, 232, 199, 0.55)';
+      ctx.strokeStyle = 'rgba(92, 58, 29, 0.3)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(cardX, cardY, cardW, bountyCardH, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Left: Item name + category
+      const rightColW = showPrices ? 112 : 68;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#241409';
+      ctx.font = 'bold 13.5px Georgia, "Times New Roman", serif';
+      ctx.fillText(
+        truncateText(ctx, bItem.name, cardW - rightColW - 18),
+        cardX + 10,
+        cardY + 19
+      );
+
+      ctx.fillStyle = '#734e2a';
+      ctx.font = 'italic 10.5px Georgia, "Times New Roman", serif';
+      ctx.fillText(bItem.category, cardX + 10, cardY + 34);
+
+      // Right: Any Qty + Per-unit pay from user's configured prices
+      ctx.textAlign = 'right';
+      if (showPrices) {
+        ctx.fillStyle = bItem.unitPrice > 0 ? '#7c1e16' : '#7a5937';
+        ctx.font =
+          bItem.unitPrice > 0
+            ? 'bold 13.5px Georgia, "Times New Roman", serif'
+            : 'italic 12px Georgia, "Times New Roman", serif';
+        ctx.fillText(
+          bItem.unitPrice > 0 ? `${bItem.unitPrice.toLocaleString()}g / ea` : 'Ask at Forge',
+          cardX + cardW - 10,
+          cardY + 19
+        );
+        ctx.fillStyle = '#5c3a1d';
+        ctx.font = 'bold 10px Georgia, "Times New Roman", serif';
+        ctx.fillText('ANY QTY', cardX + cardW - 10, cardY + 34);
+      } else {
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#7c1e16';
+        ctx.font = 'bold 12px Georgia, "Times New Roman", serif';
+        ctx.fillText('ANY QTY', cardX + cardW - 10, cardY + bountyCardH / 2);
+      }
+    });
+
+    curY += bountyBoxHeight;
+  }
+
+  // 6. Optional Note from Jorrvaskr (wrapped cleanly)
+  if (noteLines.length > 0) {
+    curY += 14;
     ctx.fillStyle = 'rgba(74, 45, 20, 0.08)';
     ctx.strokeStyle = 'rgba(74, 45, 20, 0.35)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(contentLeft, curY, contentWidth, 34, 6);
+    ctx.roundRect(contentLeft, curY, contentWidth, noteBoxHeight, 6);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = '#331d0c';
     ctx.font = 'italic bold 13px Georgia, "Times New Roman", serif';
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(`“${workerNote.trim()}”`, width / 2, curY + 17);
     ctx.textBaseline = 'alphabetic';
-    curY += noteHeight - 10;
+    noteLines.forEach((line, i) => {
+      ctx.fillText(line, width / 2, curY + 20 + i * 18);
+    });
+    curY += noteBoxHeight;
   }
 
-  // Permanent Rare Materials Callout (Ebony, Stalhrim & Dragon Scales)
-  curY += 12;
-  const rareBoxH = 56;
-  ctx.fillStyle = 'rgba(116, 44, 24, 0.08)';
+  // 7. Treasures of the Circle Callout (Ebony, Stalhrim & Dragon Scales — wrapped cleanly)
+  curY += 14;
+  ctx.fillStyle = 'rgba(128, 36, 24, 0.085)';
   ctx.strokeStyle = 'rgba(128, 36, 24, 0.48)';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.roundRect(contentLeft, curY, contentWidth, rareBoxH, 6);
+  ctx.roundRect(contentLeft, curY, contentWidth, rareBoxHeight, 6);
   ctx.fill();
   ctx.stroke();
 
@@ -712,15 +956,17 @@ export function renderParchmentNoticeCanvas({
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#7c1e16';
   ctx.font = 'bold 11px Georgia, "Times New Roman", serif';
-  ctx.fillText(`✦  ${RARE_MATERIALS_CALLOUT_TITLE}  ✦`, width / 2, curY + 20);
+  ctx.fillText(`✦  ${RARE_MATERIALS_CALLOUT_TITLE}  ✦`, width / 2, curY + 21);
 
   ctx.fillStyle = '#331d0c';
-  ctx.font = 'italic 12.5px Georgia, "Times New Roman", serif';
-  ctx.fillText(RARE_MATERIALS_CALLOUT_TEXT, width / 2, curY + 41);
-  curY += rareCalloutHeight - 12;
+  ctx.font = 'italic 13px Georgia, "Times New Roman", serif';
+  rareLines.forEach((line, i) => {
+    ctx.fillText(line, width / 2, curY + 41 + i * 18);
+  });
+  curY += rareBoxHeight;
 
-  // 5. Footer + Companions Wax Seal
-  const footerTop = curY + 18;
+  // 8. Footer + Companions Wax Seal (guaranteed non-overlapping clearance!)
+  const footerTop = curY + 20;
   ctx.strokeStyle = 'rgba(74, 45, 20, 0.5)';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
@@ -728,34 +974,32 @@ export function renderParchmentNoticeCanvas({
   ctx.lineTo(contentRight, footerTop);
   ctx.stroke();
 
+  let fY = footerTop + 26;
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#241409';
-  ctx.font = 'bold 15.5px Georgia, "Times New Roman", serif';
-  const summaryLine =
-    items.length > 0
-      ? `Total Requisition: ${totalUnits.toLocaleString()} units across ${items.length} ${
-          items.length === 1 ? 'supply' : 'supplies'
-        }${showPrices && totalEstGold > 0 ? `   •   Est. Coin: ~${fmtGold(totalEstGold)}` : ''}`
-      : 'All Jorrvaskr & Skyforge bins stocked and ready for battle.';
-  ctx.fillText(summaryLine, contentLeft + 4, footerTop + 31);
+  ctx.textBaseline = 'alphabetic';
 
+  ctx.fillStyle = '#241409';
+  ctx.font = 'bold 15px Georgia, "Times New Roman", serif';
+  summaryLines.forEach((line) => {
+    ctx.fillText(line, contentLeft + 2, fY);
+    fY += 20;
+  });
+
+  fY += 4;
   ctx.fillStyle = '#5c3a1d';
   ctx.font = 'italic 12.5px Georgia, "Times New Roman", serif';
-  ctx.fillText(
-    'Bring ores, ingots, fuel & pelts up the stone steps behind Jorrvaskr — coin paid at The Skyforge.',
-    contentLeft + 4,
-    footerTop + 54
-  );
+  deliveryLines.forEach((line) => {
+    ctx.fillText(line, contentLeft + 2, fY);
+    fY += 17;
+  });
 
+  fY += 6;
   ctx.fillStyle = '#7c1e16';
-  ctx.font = 'bold 11px Georgia, "Times New Roman", serif';
-  ctx.fillText(
-    'FOR HONOR & STEEL  •  SEAL OF THE COMPANIONS',
-    contentLeft + 4,
-    footerTop + 75
-  );
+  ctx.font = 'bold 10.5px Georgia, "Times New Roman", serif';
+  ctx.fillText('FOR HONOR & STEEL  •  SEAL OF THE COMPANIONS', contentLeft + 2, fY);
 
-  drawWaxSeal(ctx, contentRight - 36, footerTop + 46, rand);
+  const sealCenterY = footerTop + Math.max(46, footerContentHeight / 2);
+  drawWaxSeal(ctx, contentRight - 38, sealCenterY, rand);
 
   ctx.restore();
   return canvas;
@@ -772,7 +1016,6 @@ export function canvasToPngBlob(canvas) {
 
 /**
  * Copies a rendered parchment canvas to the system clipboard as a PNG image.
- * Uses a Promise<Blob> inside ClipboardItem so user activation is preserved across async toBlob.
  */
 export async function copyParchmentCanvasToClipboard(canvas) {
   if (

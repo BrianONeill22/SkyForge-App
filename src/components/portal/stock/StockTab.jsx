@@ -16,6 +16,8 @@ import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeConte
 import { buildSalesResourceForecast } from '../../../utils/forecasting';
 import {
   isRareMaterial,
+  isOpenBountyMaterial,
+  isSpecialTierMaterial,
   isRoutineLowStock,
   getSuggestedRestockQty
 } from '../../../utils/rareMaterials';
@@ -123,7 +125,7 @@ export default function StockTab({
     let criticalCount = 0;
     let routineShortfallCount = 0;
     res.resourceForecast.forEach((row) => {
-      if (isRareMaterial(row.material) || isRareMaterial(row.matId)) return;
+      if (isSpecialTierMaterial(row.material) || isSpecialTierMaterial(row.matId)) return;
       if (row.shortfall > 0) routineShortfallCount += 1;
       if (row.urgency === 'critical') criticalCount += 1;
       if (row.shortfall > 0 || (Number.isFinite(row.daysOfCover) && row.daysOfCover < 7)) {
@@ -600,6 +602,7 @@ export default function StockTab({
                         <div className="divide-y divide-zinc-800/60">
                           {items.map((mat) => {
                             const isRare = isRareMaterial(mat);
+                            const isOpenBounty = !isRare && isOpenBountyMaterial(mat);
                             const isLow = isRoutineLowStock(mat);
                             const isSmeltable = smeltableIdSet.has(mat.id);
                             const incomingQty = incomingByMatId[mat.id] || 0;
@@ -613,19 +616,23 @@ export default function StockTab({
                                 key={mat.id}
                                 className="px-3.5 py-2 grid grid-cols-12 gap-2 items-center hover:bg-zinc-900/60 transition-colors"
                               >
-                                {/* Name + Status + Rare/Runway Pill + Incoming + Smelt Shortcut */}
+                                {/* Name + Status + Rare/Open-Buy/Runway Pill + Incoming + Smelt Shortcut */}
                                 <div className="col-span-4 flex items-center gap-2 min-w-0">
                                   <span
                                     title={
                                       isRare
-                                        ? 'Rare material — excluded from routine low-stock alarms & restock lists'
+                                        ? 'Extremely rare — always wanted, excluded from routine restock lists'
+                                        : isOpenBounty
+                                        ? 'Open bounty — buying any quantity available (no fixed restock amount)'
                                         : isLow
-                                        ? `Low stock (≤ ${mat.lowThreshold ?? 5})`
+                                        ? `Low stock (< ${mat.lowThreshold ?? 5})`
                                         : 'Stock level healthy'
                                     }
                                     className={`w-2 h-2 rounded-full shrink-0 ${
                                       isRare
                                         ? 'bg-violet-400'
+                                        : isOpenBounty
+                                        ? 'bg-teal-400'
                                         : runwayInfo?.urgency === 'critical'
                                         ? 'bg-red-400'
                                         : isLow
@@ -642,6 +649,14 @@ export default function StockTab({
                                       className="px-1.5 py-0.5 rounded bg-violet-500/15 border border-violet-500/35 text-[9px] font-bold uppercase tracking-wider text-violet-300 shrink-0"
                                     >
                                       Rare
+                                    </span>
+                                  )}
+                                  {isOpenBounty && (
+                                    <span
+                                      title="Open bounty — always buying any quantity at unit pay rate"
+                                      className="px-1.5 py-0.5 rounded bg-teal-500/15 border border-teal-500/35 text-[9px] font-bold uppercase tracking-wider text-teal-300 shrink-0"
+                                    >
+                                      Any Qty
                                     </span>
                                   )}
                                   {runwayBadge && (
