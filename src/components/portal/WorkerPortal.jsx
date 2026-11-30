@@ -21,6 +21,7 @@ import {
   renderParchmentNoticeCanvas,
   copyParchmentCanvasToClipboard
 } from '../../utils/parchmentNotice';
+import { isRoutineLowStock } from '../../utils/rareMaterials';
 import DashboardTab from './dashboard/DashboardTab';
 import OrdersTab from './orders/OrdersTab';
 import StockTab from './stock/StockTab';
@@ -166,9 +167,7 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
     const pendingOrdersCount =
       orders.filter((o) => o.status === 'pending').length +
       supplyRecords.filter((s) => s.status === 'pending').length;
-    const lowStockCount = resolvedMaterials.filter(
-      (m) => (Number(m.stock) || 0) <= (m.lowThreshold ?? 5)
-    ).length;
+    const lowStockCount = resolvedMaterials.filter((m) => isRoutineLowStock(m)).length;
     return {
       orders: pendingOrdersCount,
       stock: lowStockCount

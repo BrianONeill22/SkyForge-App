@@ -1,4 +1,11 @@
 import { buildSalesResourceForecast } from './forecasting.js';
+import {
+  isRareMaterial,
+  isRoutineLowStock,
+  getSuggestedRestockQty,
+  RARE_MATERIALS_CALLOUT_TITLE,
+  RARE_MATERIALS_CALLOUT_TEXT
+} from './rareMaterials.js';
 
 /**
  * Seeded PRNG so aged parchment speckles look rich and consistent without flickering.
@@ -68,7 +75,7 @@ export function buildTopNeededSupplies({
   });
 
   const forecastShortfalls = forecast.resourceForecast
-    .filter((row) => row.shortfall > 0)
+    .filter((row) => row.shortfall > 0 && !isRareMaterial(row.material) && !isRareMaterial(row.matId))
     .map((row) => ({
       matId: row.matId,
       name: row.material.name,
@@ -90,17 +97,12 @@ export function buildTopNeededSupplies({
     }));
 
   const lowStockRows = resolvedMaterials
-    .filter((m) => {
-      const stock = Number(m.stock) || 0;
-      const min = m.lowThreshold ?? 5;
-      return stock <= min;
-    })
+    .filter((m) => isRoutineLowStock(m))
     .map((m) => {
       const stock = Number(m.stock) || 0;
       const incoming = incomingByMatId[m.id] || 0;
-      const min = Math.max(5, Number(m.lowThreshold ?? 5));
-      const target = min * 2;
-      const needQty = Math.max(1, target - stock - incoming);
+      const min = Math.max(1, Number(m.lowThreshold ?? 5));
+      const needQty = getSuggestedRestockQty(m, incoming);
       const unitPrice = Number(m.buyPrice) || 0;
       return {
         matId: m.id,
@@ -112,9 +114,10 @@ export function buildTopNeededSupplies({
         unitPrice,
         estGold: Math.round(needQty * unitPrice),
         priority: stock === 0 ? 'urgent' : stock <= Math.ceil(min / 2) ? 'high' : 'normal',
-        detail: stock === 0 ? `Out of stock (Min ${min})` : `Have ${stock} / Min ${min}`
+        detail: stock === 0 ? `Out of stock (Target ${min})` : `Have ${stock} / Target ${min}`
       };
     })
+    .filter((r) => r.needQty > 0)
     .sort((a, b) => {
       const rank = { urgent: 0, high: 1, normal: 2 };
       if (rank[a.priority] !== rank[b.priority]) return rank[a.priority] - rank[b.priority];
@@ -315,6 +318,7 @@ export function renderParchmentNoticeCanvas({
   const rowHeight = 52;
   const emptyHeight = 120;
   const noteHeight = workerNote.trim() ? 48 : 0;
+  const rareCalloutHeight = 68;
   const hiddenRowHeight = hiddenCount > 0 ? 30 : 0;
   const footerHeight = 112;
 
@@ -322,7 +326,8 @@ export function renderParchmentNoticeCanvas({
     items.length > 0
       ? tableHeaderHeight + items.length * rowHeight + hiddenRowHeight
       : emptyHeight;
-  const height = margin * 2 + headerHeight + bodyHeight + noteHeight + footerHeight;
+  const height =
+    margin * 2 + headerHeight + bodyHeight + noteHeight + rareCalloutHeight + footerHeight;
 
   const dpr = 2;
   const canvas = document.createElement('canvas');
@@ -628,6 +633,28 @@ export function renderParchmentNoticeCanvas({
     ctx.textBaseline = 'alphabetic';
     curY += noteHeight - 10;
   }
+
+  // Permanent Rare Materials Callout (Ebony, Stalhrim & Dragon Scales)
+  curY += 12;
+  const rareBoxH = 52;
+  ctx.fillStyle = 'rgba(116, 44, 24, 0.08)';
+  ctx.strokeStyle = 'rgba(128, 36, 24, 0.45)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(contentLeft, curY, contentWidth, rareBoxH, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#7c1e16';
+  ctx.font = 'bold 11px Georgia, "Times New Roman", serif';
+  ctx.fillText(`✦  ${RARE_MATERIALS_CALLOUT_TITLE}  ✦`, width / 2, curY + 19);
+
+  ctx.fillStyle = '#331d0c';
+  ctx.font = 'italic 13px Georgia, "Times New Roman", serif';
+  ctx.fillText(RARE_MATERIALS_CALLOUT_TEXT, width / 2, curY + 39);
+  curY += rareCalloutHeight - 12;
 
   // 5. Footer + Wax Seal
   const footerTop = curY + 18;

@@ -15,6 +15,11 @@ import {
   buildSpendingBreakdownData
 } from '../../../utils/pricing';
 import { buildSalesResourceForecast } from '../../../utils/forecasting';
+import {
+  isRareMaterial,
+  isRoutineLowStock,
+  getSuggestedRestockQty
+} from '../../../utils/rareMaterials';
 import SearchInput from '../../common/SearchInput';
 import ConfirmDeleteButton from '../../common/ConfirmDeleteButton';
 import SevenDayChart from './SevenDayChart';
@@ -93,24 +98,27 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
       subtractIncomingDeliveries: true
     });
 
-    const shortfalls = forecast.resourceForecast.filter((r) => r.shortfall > 0);
+    const shortfalls = forecast.resourceForecast.filter(
+      (r) => r.shortfall > 0 && !isRareMaterial(r.material) && !isRareMaterial(r.matId)
+    );
     const criticalCount = shortfalls.filter((r) => r.urgency === 'critical').length;
 
     const lowStockFallback =
       shortfalls.length === 0
         ? resolvedMaterials
-            .filter((m) => (Number(m.stock) || 0) <= (m.lowThreshold ?? 5))
+            .filter((m) => isRoutineLowStock(m))
             .sort((a, b) => (Number(a.stock) || 0) - (Number(b.stock) || 0))
         : [];
 
     const pendingOrdersCount = orders.filter((o) => o.status === 'pending').length;
+    const totalRestockCost = shortfalls.reduce((s, r) => s + (r.estimatedRestockCost || 0), 0);
 
     return {
       shortfalls,
       criticalCount,
       lowStockFallback,
       pendingOrdersCount,
-      totalRestockCost: forecast.summary.totalEstimatedRestockCost,
+      totalRestockCost,
       hasAny:
         shortfalls.length > 0 || lowStockFallback.length > 0 || pendingOrdersCount > 0
     };
@@ -129,17 +137,14 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
       return;
     }
     if (attention.lowStockFallback.length > 0) {
-      onOpenRestockPurchase(
-        attention.lowStockFallback.map((m) => {
-          const minLevel = Math.max(5, Number(m.lowThreshold ?? 5));
-          const suggestedQty = Math.max(1, minLevel * 2 - (Number(m.stock) || 0));
-          return { matId: m.id, qty: suggestedQty };
-        }),
-        {
-          title: `Restock ${attention.lowStockFallback.length} Low-Stock Materials`,
-          subtitle: 'Pre-filled to top up low materials above their Min threshold.'
-        }
-      );
+      const items = attention.lowStockFallback
+        .map((m) => ({ matId: m.id, qty: getSuggestedRestockQty(m) }))
+        .filter((i) => i.qty > 0);
+      if (items.length === 0) return;
+      onOpenRestockPurchase(items, {
+        title: `Restock ${items.length} Low-Stock Materials`,
+        subtitle: 'Pre-filled to top up low materials to their Min target.'
+      });
     }
   };
 

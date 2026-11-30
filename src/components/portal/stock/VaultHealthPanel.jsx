@@ -20,6 +20,12 @@ import {
 } from '../../../context/ForgeContext';
 import { buildSalesResourceForecast } from '../../../utils/forecasting';
 import { getLocalDateString } from '../../../utils/formatters';
+import {
+  isRareMaterial,
+  isRoutineLowStock,
+  getSuggestedRestockQty,
+  RARE_MATERIALS_CALLOUT_TEXT
+} from '../../../utils/rareMaterials';
 import ActionMenu from '../../common/ActionMenu';
 
 function fmtRate(val) {
@@ -147,34 +153,53 @@ export default function VaultHealthPanel({
 
   const { summary, resourceForecast } = forecast;
 
-  const shortfallItems = useMemo(
-    () => resourceForecast.filter((r) => r.shortfall > 0),
+  const routineResourceForecast = useMemo(
+    () =>
+      resourceForecast.filter(
+        (r) => !isRareMaterial(r.material) && !isRareMaterial(r.matId)
+      ),
     [resourceForecast]
   );
+
+  const shortfallItems = useMemo(
+    () => routineResourceForecast.filter((r) => r.shortfall > 0),
+    [routineResourceForecast]
+  );
+
+  const routineShortfallTotals = useMemo(() => {
+    const units = shortfallItems.reduce((s, r) => s + r.shortfall, 0);
+    const estCost = shortfallItems.reduce((s, r) => s + (r.estimatedRestockCost || 0), 0);
+    const bottleneck =
+      routineResourceForecast
+        .filter((r) => r.avgPerDay > 0)
+        .sort((a, b) => a.daysOfCover - b.daysOfCover)[0] || null;
+    return { count: shortfallItems.length, units, estCost, bottleneck };
+  }, [shortfallItems, routineResourceForecast]);
 
   // Sort runway meter rows by shortest days-of-cover first so most urgent is always on top
   const runwayRows = useMemo(() => {
     const base =
       runwayFilter === 'shortfall'
-        ? resourceForecast.filter((r) => r.shortfall > 0)
-        : resourceForecast;
+        ? shortfallItems
+        : routineResourceForecast;
     return [...base].sort((a, b) => {
       const rank = { critical: 0, short: 1, ok: 2 };
       if (rank[a.urgency] !== rank[b.urgency]) return rank[a.urgency] - rank[b.urgency];
       if (a.daysOfCover !== b.daysOfCover) return a.daysOfCover - b.daysOfCover;
       return b.shortfall - a.shortfall;
     });
-  }, [resourceForecast, runwayFilter]);
+  }, [routineResourceForecast, shortfallItems, runwayFilter]);
 
-  // Fallback threshold health when no sales have been logged yet
+  // Fallback threshold health when no sales have been logged yet (ignores rare materials)
   const thresholdHealthRows = useMemo(() => {
     return resolvedMaterials
+      .filter((m) => !isRareMaterial(m) && (Number(m.lowThreshold ?? 5) > 0))
       .map((m) => {
         const stock = Number(m.stock) || 0;
         const threshold = Math.max(1, Number(m.lowThreshold ?? 5));
         const ratio = stock / threshold;
-        const deficit = Math.max(0, threshold * 2 - stock);
-        return { mat: m, stock, threshold, ratio, deficit, isLow: stock <= threshold };
+        const deficit = getSuggestedRestockQty(m);
+        return { mat: m, stock, threshold, ratio, deficit, isLow: stock < threshold };
       })
       .sort((a, b) => a.ratio - b.ratio || a.stock - b.stock)
       .slice(0, 12);
@@ -186,9 +211,7 @@ export default function VaultHealthPanel({
       (s, m) => s + (Number(m.stock) || 0) * (Number(m.buyPrice) || 0),
       0
     );
-    const lowCount = resolvedMaterials.filter(
-      (m) => (Number(m.stock) || 0) <= (m.lowThreshold ?? 5)
-    ).length;
+    const lowCount = resolvedMaterials.filter((m) => isRoutineLowStock(m)).length;
     return { units, goldValue, lowCount };
   }, [resolvedMaterials]);
 
@@ -246,11 +269,14 @@ export default function VaultHealthPanel({
           `• ${r.material.name}: need ${r.totalRequired} (in vault ${r.currentStock} → get ${r.shortfall}${costPart})`
         );
       });
-      if (summary.totalEstimatedRestockCost > 0) {
+      if (routineShortfallTotals.estCost > 0) {
         lines.push('');
-        lines.push(`Estimated Restock Total: ~${fmtGold(summary.totalEstimatedRestockCost)}`);
+        lines.push(`Estimated Restock Total: ~${fmtGold(routineShortfallTotals.estCost)}`);
       }
     }
+
+    lines.push('');
+    lines.push(`Note — Rare Materials: ${RARE_MATERIALS_CALLOUT_TEXT}`);
 
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -354,9 +380,7 @@ export default function VaultHealthPanel({
           (s, m) => s + (Number(m.stock) || 0) * (Number(m.buyPrice) || 0),
           0
         );
-        const lowCount = items.filter(
-          (m) => (Number(m.stock) || 0) <= (m.lowThreshold ?? 5)
-        ).length;
+        const lowCount = items.filter((m) => isRoutineLowStock(m)).length;
         const sharePct =
           metric === 'value'
             ? Math.round((goldValue / totalAllGold) * 100)
@@ -462,22 +486,22 @@ export default function VaultHealthPanel({
 
         <div className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-3.5">
           <div className="text-[11px] text-zinc-400">Tightest Runway</div>
-          {summary.bottleneck ? (
+          {routineShortfallTotals.bottleneck ? (
             <>
               <div className="text-lg sm:text-xl font-serif font-bold text-zinc-100 mt-1 truncate">
-                {summary.bottleneck.material.name}
+                {routineShortfallTotals.bottleneck.material.name}
               </div>
               <div
                 className={`text-[11px] font-semibold mt-0.5 ${
-                  summary.bottleneck.daysOfCover < 2
+                  routineShortfallTotals.bottleneck.daysOfCover < 2
                     ? 'text-red-400'
-                    : summary.bottleneck.daysOfCover < horizonDays
+                    : routineShortfallTotals.bottleneck.daysOfCover < horizonDays
                     ? 'text-amber-300'
                     : 'text-emerald-400'
                 }`}
               >
-                {fmtRunway(summary.bottleneck.daysOfCover)} cover ({summary.bottleneck.currentStock}{' '}
-                in vault)
+                {fmtRunway(routineShortfallTotals.bottleneck.daysOfCover)} cover (
+                {routineShortfallTotals.bottleneck.currentStock} in vault)
               </div>
             </>
           ) : (
@@ -496,16 +520,16 @@ export default function VaultHealthPanel({
           <div className="text-[11px] text-zinc-400">{horizonDays}-Day Restock Need</div>
           <div
             className={`text-lg sm:text-xl font-serif font-bold mt-1 ${
-              summary.totalShortfallMaterials > 0 ? 'text-amber-300' : 'text-emerald-400'
+              routineShortfallTotals.count > 0 ? 'text-amber-300' : 'text-emerald-400'
             }`}
           >
-            {summary.totalShortfallMaterials > 0
-              ? `${summary.totalShortfallMaterials} resources`
+            {routineShortfallTotals.count > 0
+              ? `${routineShortfallTotals.count} resources`
               : 'All Covered'}
           </div>
           <div className="text-[11px] text-zinc-500 mt-0.5">
-            {summary.totalShortfallMaterials > 0
-              ? `Est. ~${fmtGold(summary.totalEstimatedRestockCost)} (${summary.totalShortfallUnits} units)`
+            {routineShortfallTotals.count > 0
+              ? `Est. ~${fmtGold(routineShortfallTotals.estCost)} (${routineShortfallTotals.units} units)`
               : `Vault covers next ${horizonDays} days`}
           </div>
         </div>
@@ -531,9 +555,9 @@ export default function VaultHealthPanel({
               Resource Runway &amp; Restock Radar
             </h3>
             <p className="text-[11px] text-zinc-400">
-              {resourceForecast.length > 0
-                ? 'Sorted by shortest days of cover first. Click any resource to inspect its stock trend below.'
-                : 'Showing threshold health until sales establish a daily burn rate.'}
+              {routineResourceForecast.length > 0
+                ? 'Sorted by shortest days of cover first (rare Ebony, Stalhrim & Dragon Scales excluded). Click any resource to inspect its trend.'
+                : 'Showing threshold health (excluding rare Ebony, Stalhrim & Dragon Scales) until sales establish a burn rate.'}
             </p>
           </div>
 
@@ -569,7 +593,7 @@ export default function VaultHealthPanel({
             )}
 
             {/* Consolidated Actions Menu (Deliveries, Copy List, Parchment) */}
-            {(shortfallItems.length > 0 || resourceForecast.length > 0) && (
+            {(shortfallItems.length > 0 || routineResourceForecast.length > 0) && (
               <ActionMenu
                 label="Actions"
                 icon={MoreHorizontal}
@@ -584,7 +608,7 @@ export default function VaultHealthPanel({
                         onClick: handleOrderAllDeliveries
                       }
                     : null,
-                  resourceForecast.length > 0
+                  routineResourceForecast.length > 0
                     ? {
                         id: 'copy-list',
                         label: 'Copy Text Restock List',
@@ -593,7 +617,7 @@ export default function VaultHealthPanel({
                         onClick: handleCopyRestockList
                       }
                     : null,
-                  resourceForecast.length > 0 && onGenerateParchment
+                  routineResourceForecast.length > 0 && onGenerateParchment
                     ? {
                         id: 'share-parchment',
                         label: 'Generate Forecast Parchment',
@@ -755,7 +779,7 @@ export default function VaultHealthPanel({
         )}
 
         {/* Runway Filter Row (only when sales forecast data exists) */}
-        {resourceForecast.length > 0 && (
+        {routineResourceForecast.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <div className="inline-flex p-0.5 rounded-lg bg-zinc-950 border border-zinc-800">
               <button
@@ -767,7 +791,7 @@ export default function VaultHealthPanel({
                     : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
-                All Tracked ({resourceForecast.length})
+                All Tracked ({routineResourceForecast.length})
               </button>
               <button
                 type="button"
@@ -778,7 +802,7 @@ export default function VaultHealthPanel({
                     : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
-                Needs Restock ({summary.totalShortfallMaterials})
+                Needs Restock ({routineShortfallTotals.count})
               </button>
             </div>
 
@@ -797,7 +821,7 @@ export default function VaultHealthPanel({
         )}
 
         {/* Runway Meter List */}
-        {resourceForecast.length > 0 ? (
+        {routineResourceForecast.length > 0 ? (
           runwayRows.length === 0 ? (
             <div className="py-8 text-center text-xs text-zinc-400 border border-dashed border-zinc-800 rounded-xl flex flex-col items-center gap-1.5">
               <CheckCircle2 className="w-5 h-5 text-emerald-400" />

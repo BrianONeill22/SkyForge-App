@@ -15,6 +15,11 @@ import {
 } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
 import { buildSalesResourceForecast } from '../../../utils/forecasting';
+import {
+  isRareMaterial,
+  isRoutineLowStock,
+  getSuggestedRestockQty
+} from '../../../utils/rareMaterials';
 import ActionMenu from '../../common/ActionMenu';
 import SearchInput from '../../common/SearchInput';
 import ConfirmDeleteButton from '../../common/ConfirmDeleteButton';
@@ -117,7 +122,10 @@ export default function StockTab({
     });
     const runwayByMatId = {};
     let criticalCount = 0;
+    let routineShortfallCount = 0;
     res.resourceForecast.forEach((row) => {
+      if (isRareMaterial(row.material) || isRareMaterial(row.matId)) return;
+      if (row.shortfall > 0) routineShortfallCount += 1;
       if (row.urgency === 'critical') criticalCount += 1;
       if (row.shortfall > 0 || (Number.isFinite(row.daysOfCover) && row.daysOfCover < 7)) {
         runwayByMatId[row.matId] = {
@@ -128,7 +136,7 @@ export default function StockTab({
       }
     });
     return {
-      shortfallCount: res.summary.totalShortfallMaterials,
+      shortfallCount: routineShortfallCount,
       criticalCount,
       runwayByMatId
     };
@@ -137,19 +145,17 @@ export default function StockTab({
   const handleRestockLowStock = () => {
     if (!onOpenRestockPurchase) return;
     const lowItems = resolvedMaterials
-      .filter((m) => (Number(m.stock) || 0) <= (m.lowThreshold ?? 5))
+      .filter((m) => isRoutineLowStock(m))
       .map((m) => {
-        const current = Number(m.stock) || 0;
         const incoming = incomingByMatId[m.id] || 0;
-        const minLevel = Math.max(5, Number(m.lowThreshold ?? 5));
-        const targetLevel = minLevel * 2;
-        const suggestedQty = Math.max(1, targetLevel - current - incoming);
+        const suggestedQty = getSuggestedRestockQty(m, incoming);
         return { matId: m.id, qty: suggestedQty };
-      });
+      })
+      .filter((item) => item.qty > 0);
     if (lowItems.length === 0) return;
     onOpenRestockPurchase(lowItems, {
       title: `Restock ${lowItems.length} Low-Stock Materials`,
-      subtitle: 'Pre-filled to top up every low material above its Min threshold (adjust any qty).'
+      subtitle: 'Pre-filled to top up every low material to its Min target (adjust any qty).'
     });
   };
 
@@ -162,9 +168,7 @@ export default function StockTab({
 
   const vaultSummary = useMemo(() => {
     const totalMatUnits = resolvedMaterials.reduce((s, m) => s + (Number(m.stock) || 0), 0);
-    const lowCount = resolvedMaterials.filter(
-      (m) => (Number(m.stock) || 0) <= (m.lowThreshold ?? 5)
-    ).length;
+    const lowCount = resolvedMaterials.filter((m) => isRoutineLowStock(m)).length;
     const readyWaresUnits = enrichedCatalog.reduce((s, c) => s + (Number(c.stock) || 0), 0);
     return { totalMatUnits, lowCount, readyWaresUnits };
   }, [resolvedMaterials, enrichedCatalog]);
@@ -196,7 +200,7 @@ export default function StockTab({
       .map((cat) => {
         const items = resolvedMaterials.filter((m) => {
           if (m.category !== cat) return false;
-          if (lowStockOnly && (Number(m.stock) || 0) > (m.lowThreshold ?? 5)) return false;
+          if (lowStockOnly && !isRoutineLowStock(m)) return false;
           if (q && !m.name.toLowerCase().includes(q)) return false;
           return true;
         });
@@ -596,7 +600,8 @@ export default function StockTab({
 
                         <div className="divide-y divide-zinc-800/60">
                           {items.map((mat) => {
-                            const isLow = (Number(mat.stock) || 0) <= (mat.lowThreshold ?? 5);
+                            const isRare = isRareMaterial(mat);
+                            const isLow = isRoutineLowStock(mat);
                             const isSmeltable = smeltableIdSet.has(mat.id);
                             const incomingQty = incomingByMatId[mat.id] || 0;
                             const runwayInfo = forecastMeta.runwayByMatId[mat.id] || null;
@@ -609,16 +614,20 @@ export default function StockTab({
                                 key={mat.id}
                                 className="px-3.5 py-2 grid grid-cols-12 gap-2 items-center hover:bg-zinc-900/60 transition-colors"
                               >
-                                {/* Name + Status + Runway Pill + Incoming + Smelt Shortcut */}
+                                {/* Name + Status + Rare/Runway Pill + Incoming + Smelt Shortcut */}
                                 <div className="col-span-4 flex items-center gap-2 min-w-0">
                                   <span
                                     title={
-                                      isLow
+                                      isRare
+                                        ? 'Rare material — excluded from routine low-stock alarms & restock lists'
+                                        : isLow
                                         ? `Low stock (≤ ${mat.lowThreshold ?? 5})`
                                         : 'Stock level healthy'
                                     }
                                     className={`w-2 h-2 rounded-full shrink-0 ${
-                                      runwayInfo?.urgency === 'critical'
+                                      isRare
+                                        ? 'bg-violet-400'
+                                        : runwayInfo?.urgency === 'critical'
                                         ? 'bg-red-400'
                                         : isLow
                                         ? 'bg-amber-400'
@@ -628,6 +637,14 @@ export default function StockTab({
                                   <span className="text-xs font-semibold text-zinc-100 truncate">
                                     {mat.name}
                                   </span>
+                                  {isRare && (
+                                    <span
+                                      title="Extremely rare — always wanted, excluded from routine restock lists"
+                                      className="px-1.5 py-0.5 rounded bg-violet-500/15 border border-violet-500/35 text-[9px] font-bold uppercase tracking-wider text-violet-300 shrink-0"
+                                    >
+                                      Rare
+                                    </span>
+                                  )}
                                   {runwayBadge && (
                                     <button
                                       type="button"

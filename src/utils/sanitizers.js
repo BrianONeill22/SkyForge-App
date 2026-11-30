@@ -5,7 +5,13 @@ import {
 } from '../data/seedData.js';
 import { syncAutoArmorSets } from './armorSets.js';
 
-const SEED_PACK_ORDER = ['', 'skyrim_base_pack_v1', 'skyrim_base_pack_v2', 'skyrim_base_pack_v3'];
+const SEED_PACK_ORDER = [
+  '',
+  'skyrim_base_pack_v1',
+  'skyrim_base_pack_v2',
+  'skyrim_base_pack_v3',
+  'skyrim_base_pack_v4'
+];
 
 function getSeedPackRank(version) {
   const idx = SEED_PACK_ORDER.indexOf(version || '');
@@ -59,8 +65,29 @@ export function mergeMissingSeedPack({
   const missingMaterials = INITIAL_MATERIALS.filter(
     (seed) => !existingMatIds.has(seed.id) && !existingMatNames.has(seed.name.trim().toLowerCase())
   );
-  const mergedMaterials =
+  let mergedMaterials =
     missingMaterials.length > 0 ? [...safeMaterials, ...missingMaterials] : safeMaterials;
+
+  const currentRank = getSeedPackRank(currentVersion);
+
+  // One-time v4 upgrade: raise legacy tiny lowThreshold defaults (<= 25) to realistic Skyforge targets
+  let upgradedThresholdsCount = 0;
+  if (!isFreshDefault && currentRank < getSeedPackRank('skyrim_base_pack_v4')) {
+    const seedById = {};
+    INITIAL_MATERIALS.forEach((seed) => {
+      seedById[seed.id] = seed;
+    });
+    mergedMaterials = mergedMaterials.map((m) => {
+      const seed = seedById[m.id];
+      if (!seed) return m;
+      const curMin = Number(m.lowThreshold ?? 5);
+      if (curMin <= 25 && curMin !== seed.lowThreshold) {
+        upgradedThresholdsCount += 1;
+        return { ...m, lowThreshold: seed.lowThreshold };
+      }
+      return m;
+    });
+  }
 
   const ingotMatIds = new Set(
     mergedMaterials
@@ -70,7 +97,6 @@ export function mergeMissingSeedPack({
 
   let safeCatalog = sanitizeCatalogArray(catalogItems);
   let upgradedGlassEbonyCount = 0;
-  const currentRank = getSeedPackRank(currentVersion);
 
   // One-time v2 upgrade: double ingot quantities on already-saved Glass & Ebony gear (only for < v2)
   if (!isFreshDefault && currentRank < getSeedPackRank('skyrim_base_pack_v2')) {
@@ -132,11 +158,13 @@ export function mergeMissingSeedPack({
     addedMaterialsCount: missingMaterials.length,
     upgradedGlassEbonyCount,
     autoCreatedSetsCount,
+    upgradedThresholdsCount,
     changed:
       missingMaterials.length > 0 ||
       missingCatalog.length > 0 ||
       upgradedGlassEbonyCount > 0 ||
       autoCreatedSetsCount > 0 ||
+      upgradedThresholdsCount > 0 ||
       subChanged
   };
 }
