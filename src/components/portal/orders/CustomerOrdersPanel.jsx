@@ -57,7 +57,14 @@ export default function CustomerOrdersPanel() {
     const names = new Set();
     [...orders, ...sales].forEach((entry) => {
       const n = (entry.customerName || entry.customer || '').trim();
-      if (n && n !== 'Walk-in Traveler' && n !== 'Whiterun Patron') names.add(n);
+      if (
+        n &&
+        n !== 'Walk-in Traveler' &&
+        n !== 'Whiterun Patron' &&
+        n !== 'Skyforge Patron'
+      ) {
+        names.add(n);
+      }
     });
     return Array.from(names).slice(0, 10);
   }, [orders, sales]);

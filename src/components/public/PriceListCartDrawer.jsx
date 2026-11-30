@@ -68,6 +68,7 @@ export default function PriceListCartDrawer({
         !name ||
         name === 'Walk-in Traveler' ||
         name === 'Whiterun Patron' ||
+        name === 'Skyforge Patron' ||
         seen.has(name.toLowerCase())
       ) {
         continue;
@@ -388,7 +389,7 @@ export default function PriceListCartDrawer({
                           type="text"
                           value={customer}
                           onChange={(e) => setCustomer(e.target.value)}
-                          placeholder="e.g. Farkas, Whiterun Patron..."
+                          placeholder="e.g. Farkas, Skyforge Patron..."
                           className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-800 focus:border-sky-500/60 text-xs text-zinc-100 focus:outline-none"
                         />
                         {recentBuyers.length > 0 && (

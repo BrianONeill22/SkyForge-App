@@ -132,7 +132,7 @@ export function useOrderActions({
         return true;
       }
 
-      const patron = (customerName || '').trim() || 'Whiterun Patron';
+      const patron = (customerName || '').trim() || 'Skyforge Patron';
       const summary = summarizeOrderLines(normalizedLines);
       const newOrder = {
         id: `ord_${Date.now()}`,

@@ -446,7 +446,7 @@ export function renderParchmentNoticeCanvas({
   ctx.fillStyle = '#6b4220';
   ctx.font = 'italic 14px Georgia, "Times New Roman", serif';
   ctx.fillText(
-    `Whiterun Supply Requisition  •  ${sourceLabel}  •  ${formatReadableDate()}`,
+    `Skyforge Supply Requisition  •  ${sourceLabel}  •  ${formatReadableDate()}`,
     width / 2,
     margin + 138
   );

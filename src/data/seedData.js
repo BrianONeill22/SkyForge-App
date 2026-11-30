@@ -229,7 +229,7 @@ const INITIAL_CATALOG_BASE_ITEMS = [
     name: 'Iron Sword',
     category: 'Weapons',
     subCategory: 'Iron',
-    description: 'Reliable Nord-forged blade balanced for Whiterun guards and travelers.',
+    description: 'Reliable Nord-forged blade balanced for guards and travelers.',
     stock: 0,
     customPrice: 0,
     useCustomPrice: false,

@@ -114,7 +114,7 @@ export function useAuth({ managedUsers, setManagedUserOnline, showToast }) {
     if (code === FORGE_PASSCODES.guest) {
       setWorkerProfile({
         id: 'guest_session',
-        name: 'Whiterun Guest',
+        name: 'Skyforge Guest',
         title: 'Ledger Observer (View Only)',
         roleType: 'guest'
       });
@@ -125,7 +125,7 @@ export function useAuth({ managedUsers, setManagedUserOnline, showToast }) {
     }
     return {
       ok: false,
-      error: 'Invalid Forge Passcode. Speak the true words of Whiterun.'
+      error: 'Invalid Forge Passcode. Speak the true words of the Skyforge.'
     };
   }, []);
 

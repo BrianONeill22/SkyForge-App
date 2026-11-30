@@ -35,7 +35,7 @@ export default function SmithRosterPanel() {
         <div>
           <h3 className="text-sm font-serif font-bold text-zinc-100">Skyforge Smith Roster</h3>
           <p className="text-xs text-zinc-400 mt-0.5">
-            Track active smiths working the Whiterun forge.
+            Track active smiths working the Skyforge.
           </p>
         </div>
         {smithProfiles.length > 0 && (

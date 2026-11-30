@@ -33,7 +33,7 @@ export default function Header({ onOpenAdminSidebar, onSignOut }) {
               THE SKYFORGE
             </h1>
             <span className="text-[11px] text-zinc-500 hidden lg:inline">
-              Whiterun Armory &amp; Smelting Ledger
+              Armory &amp; Smelting Ledger
             </span>
           </div>
         </button>
