@@ -1,6 +1,7 @@
 import { buildSalesResourceForecast } from './forecasting.js';
 import { SMELTED_MAT_TO_CATALOG_ID } from '../data/seedData.js';
 import {
+  isCommonSmeltedIngot,
   isOpenBountyMaterial,
   isRoutineLowStock,
   isSpecialTierMaterial,
@@ -145,7 +146,9 @@ export function buildTopNeededSupplies({
       (row) =>
         row.shortfall > 0 &&
         !isSpecialTierMaterial(row.material) &&
-        !isSpecialTierMaterial(row.matId)
+        !isSpecialTierMaterial(row.matId) &&
+        !isCommonSmeltedIngot(row.material) &&
+        !isCommonSmeltedIngot(row.matId)
     )
     .map((row) => {
       const unitPrice = resolveMyUnitPrice(row.material, row.unitCost);
@@ -161,7 +164,7 @@ export function buildTopNeededSupplies({
     });
 
   const lowStockRows = resolvedMaterials
-    .filter((m) => isRoutineLowStock(m))
+    .filter((m) => isRoutineLowStock(m) && !isCommonSmeltedIngot(m))
     .map((m) => {
       const stock = Number(m.stock) || 0;
       const incoming = incomingByMatId[m.id] || 0;

@@ -17,6 +17,17 @@ const OPEN_BOUNTY_MATERIAL_IDS = new Set([
 
 const OPEN_BOUNTY_NAME_RE = /\b(malachite|dwarven|dwemer)\b/i;
 
+const COMMON_SMELTED_INGOT_IDS = new Set([
+  'mat_iron_ingot',
+  'mat_steel_ingot',
+  'mat_corundum_ingot',
+  'mat_silver_ingot',
+  'mat_quicksilver_ingot',
+  'mat_orichalcum_ingot',
+  'mat_gold_ingot',
+  'mat_moonstone_ingot'
+]);
+
 export const RARE_MATERIALS_CALLOUT_TITLE = 'TREASURES OF THE CIRCLE — ALWAYS WANTED';
 export const RARE_MATERIALS_CALLOUT_TEXT =
   'Ebony, Stalhrim & Dragon Scales are always sought by the Companions — bring word to Jorrvaskr or The Skyforge if you find any!';
@@ -54,6 +65,19 @@ export function isOpenBountyMaterial(matOrId) {
  */
 export function isSpecialTierMaterial(matOrId) {
   return isRareMaterial(matOrId) || isOpenBountyMaterial(matOrId);
+}
+
+/**
+ * Common smelted ingots below Malachite/Dwarven tier (Iron, Steel, Corundum, Silver,
+ * Quicksilver, Orichalcum, Gold, Moonstone) that The Skyforge smelts in-house rather
+ * than listing to buy from suppliers.
+ */
+export function isCommonSmeltedIngot(matOrId) {
+  if (!matOrId || isSpecialTierMaterial(matOrId)) return false;
+  if (typeof matOrId === 'string') return COMMON_SMELTED_INGOT_IDS.has(matOrId);
+  const id = String(matOrId.id || matOrId.matId || '');
+  if (COMMON_SMELTED_INGOT_IDS.has(id)) return true;
+  return matOrId.category === 'Smelted Ingots' || matOrId.material?.category === 'Smelted Ingots';
 }
 
 /**
