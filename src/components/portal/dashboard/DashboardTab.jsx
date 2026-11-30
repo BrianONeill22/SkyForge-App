@@ -10,10 +10,6 @@ import {
   TrendingUp
 } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
-import {
-  buildBreakdownChartsData,
-  buildSpendingBreakdownData
-} from '../../../utils/pricing';
 import { buildSalesResourceForecast } from '../../../utils/forecasting';
 import {
   isSpecialTierMaterial,
@@ -22,12 +18,10 @@ import {
 } from '../../../utils/rareMaterials';
 import SearchInput from '../../common/SearchInput';
 import ConfirmDeleteButton from '../../common/ConfirmDeleteButton';
-import SevenDayChart from './SevenDayChart';
-import BreakdownCharts from './BreakdownCharts';
 import EditSaleModal from './EditSaleModal';
 import EditPurchaseModal from './EditPurchaseModal';
 
-const PAGE_STEP = 12;
+const PAGE_STEP = 15;
 
 function fmtRunwayShort(days) {
   if (!Number.isFinite(days)) return '—';
@@ -57,22 +51,11 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
   } = useForgeLedgerContext();
   const { canLogSalesPurchases } = useForgeAuth();
 
-  const [pieMetricMode, setPieMetricMode] = useState('revenue');
   const [ledgerFilter, setLedgerFilter] = useState('all'); // 'all' | 'sales' | 'purchases'
   const [ledgerHistorySearch, setLedgerHistorySearch] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_STEP);
   const [editingSale, setEditingSale] = useState(null);
   const [editingPurchase, setEditingPurchase] = useState(null);
-
-  const breakdownChartsData = useMemo(
-    () => buildBreakdownChartsData(sales, catalogItems, pieMetricMode),
-    [sales, catalogItems, pieMetricMode]
-  );
-
-  const spendingChartsData = useMemo(
-    () => buildSpendingBreakdownData(purchases, resolvedMaterials),
-    [purchases, resolvedMaterials]
-  );
 
   const vaultGoldValue = useMemo(
     () =>
@@ -83,7 +66,7 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
     [resolvedMaterials]
   );
 
-  // Lightweight 7-day attention check (surfaces urgent shortages & pending orders without clutter)
+  // Lightweight 7-day attention check (only renders when something needs action)
   const attention = useMemo(() => {
     const forecast = buildSalesResourceForecast({
       sales,
@@ -99,7 +82,10 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
     });
 
     const shortfalls = forecast.resourceForecast.filter(
-      (r) => r.shortfall > 0 && !isSpecialTierMaterial(r.material) && !isSpecialTierMaterial(r.matId)
+      (r) =>
+        r.shortfall > 0 &&
+        !isSpecialTierMaterial(r.material) &&
+        !isSpecialTierMaterial(r.matId)
     );
     const criticalCount = shortfalls.filter((r) => r.urgency === 'critical').length;
 
@@ -156,7 +142,6 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
   const netCashFlow = dashboardStats.totalRevenue - dashboardStats.totalSpent;
   const isSearching = Boolean(ledgerHistorySearch.trim());
 
-  // Unified chronological ledger combining sales & purchases
   const unifiedEntries = useMemo(() => {
     const saleEntries = sales.map((s, idx) => ({
       entryType: 'sale',
@@ -237,7 +222,7 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
                   <button
                     key={row.matId}
                     type="button"
-                    onClick={() => onNavigateTab?.('stock', 'health')}
+                    onClick={() => onNavigateTab?.('stats', 'resources')}
                     className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border tabular-nums cursor-pointer transition-colors ${
                       row.urgency === 'critical'
                         ? 'bg-red-500/15 border-red-500/40 text-red-200 hover:bg-red-500/25'
@@ -251,7 +236,7 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
                 {attention.shortfalls.length > 3 && (
                   <button
                     type="button"
-                    onClick={() => onNavigateTab?.('stock', 'health')}
+                    onClick={() => onNavigateTab?.('stats', 'resources')}
                     className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-zinc-900/90 border border-zinc-700 text-zinc-300 hover:text-amber-200 cursor-pointer"
                   >
                     +{attention.shortfalls.length - 3} more
@@ -264,7 +249,7 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
                   <button
                     key={mat.id}
                     type="button"
-                    onClick={() => onNavigateTab?.('stock', 'health')}
+                    onClick={() => onNavigateTab?.('stats', 'resources')}
                     className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 border border-amber-500/40 text-amber-200 hover:bg-amber-500/25 tabular-nums cursor-pointer transition-colors"
                   >
                     {mat.name} <span className="opacity-80">• {mat.stock} left</span>
@@ -273,7 +258,7 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
                 {attention.lowStockFallback.length > 3 && (
                   <button
                     type="button"
-                    onClick={() => onNavigateTab?.('stock', 'health')}
+                    onClick={() => onNavigateTab?.('stats', 'resources')}
                     className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-zinc-900/90 border border-zinc-700 text-zinc-300 hover:text-amber-200 cursor-pointer"
                   >
                     +{attention.lowStockFallback.length - 3} low
@@ -317,10 +302,10 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
               )}
             <button
               type="button"
-              onClick={() => onNavigateTab?.('stock', 'health')}
+              onClick={() => onNavigateTab?.('stats', 'resources')}
               className="px-2.5 py-1 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-semibold text-xs flex items-center gap-1 cursor-pointer transition-colors"
             >
-              <span>Runway &amp; Forecast</span>
+              <span>Forecast</span>
               <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
             </button>
           </div>
@@ -398,18 +383,7 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
         </div>
       </div>
 
-      {/* Money Flow & Breakdown Charts */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        <SevenDayChart sales={sales} purchases={purchases} />
-        <BreakdownCharts
-          metricMode={pieMetricMode}
-          onChangeMetricMode={setPieMetricMode}
-          data={breakdownChartsData}
-          spendingData={spendingChartsData}
-        />
-      </div>
-
-      {/* Unified Sales & Purchases Ledger */}
+      {/* Focused Unified Transaction Ledger (no chart clutter) */}
       <div className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -418,9 +392,17 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
                 Transaction Ledger
               </h3>
               <p className="text-xs text-zinc-400">
-                Unified log of gold coming in from sales and going out to supplies.
+                Clean log of gold coming in from sales and going out to supplies.
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('stats', 'money')}
+              className="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-amber-500/40 text-[11px] font-semibold text-amber-300 flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <TrendingUp className="w-3 h-3" />
+              <span>Stats &amp; Trends</span>
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -458,7 +440,7 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
         </div>
 
         {unifiedEntries.length === 0 ? (
-          <div className="py-10 text-center text-xs text-zinc-400 border border-dashed border-zinc-800/80 rounded-xl">
+          <div className="py-12 text-center text-xs text-zinc-400 border border-dashed border-zinc-800/80 rounded-xl">
             {isSearching
               ? 'No matching transactions found.'
               : ledgerFilter === 'sales'

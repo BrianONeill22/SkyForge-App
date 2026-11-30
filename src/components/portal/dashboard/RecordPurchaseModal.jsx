@@ -1,8 +1,57 @@
-import React, { useState, useMemo } from 'react';
-import { AlertTriangle, Minus, Plus, Search, Trash2, X } from 'lucide-react';
+import React, { useState, useMemo, useRef } from 'react';
+import { AlertTriangle, Coins, Plus, Search, Trash2, X, Zap } from 'lucide-react';
 import { useForgeLedgerContext, useForgeToast } from '../../../context/ForgeContext';
 import { createId } from '../../../utils/formatters';
+import { isRoutineLowStock } from '../../../utils/rareMaterials';
 import Modal from '../../common/Modal';
+
+const WORKHORSE_PRIORITY_IDS = [
+  'mat_iron_ore',
+  'mat_corundum_ore',
+  'mat_poor_charcoal',
+  'mat_charcoal',
+  'mat_leather',
+  'mat_leather_strips',
+  'mat_malachite_ore',
+  'mat_dwemer_plate',
+  'mat_silver_ore',
+  'mat_quicksilver_ore',
+  'mat_orichalcum_ore',
+  'mat_gold_ore',
+  'mat_moonstone_ore'
+];
+
+/**
+ * Parses fast keyboard shortcuts like:
+ *   "120 iron"  -> { qty: 120, query: "iron" }
+ *   "50x charcoal" -> { qty: 50, query: "charcoal" }
+ *   "iron 120"  -> { qty: 120, query: "iron" }
+ *   "iron"      -> { qty: 1, query: "iron" }
+ */
+function parseQuickSearch(raw) {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return { qty: 1, query: '', hasExplicitQty: false };
+
+  const leadMatch = trimmed.match(/^(\d+)\s*[x×]?\s+(.+)$/i);
+  if (leadMatch) {
+    return {
+      qty: Math.max(1, parseInt(leadMatch[1], 10) || 1),
+      query: leadMatch[2].trim(),
+      hasExplicitQty: true
+    };
+  }
+
+  const trailMatch = trimmed.match(/^(.+?)\s+[x×]?(\d+)$/i);
+  if (trailMatch) {
+    return {
+      qty: Math.max(1, parseInt(trailMatch[2], 10) || 1),
+      query: trailMatch[1].trim(),
+      hasExplicitQty: true
+    };
+  }
+
+  return { qty: 1, query: trimmed, hasExplicitQty: false };
+}
 
 export default function RecordPurchaseModal({
   initialItems = [],
@@ -14,7 +63,7 @@ export default function RecordPurchaseModal({
     useForgeLedgerContext();
   const { showToast } = useForgeToast();
 
-  const [sourceTab, setSourceTab] = useState('materials'); // 'materials' | 'wares' | 'new'
+  const [filterTab, setFilterTab] = useState('materials'); // 'materials' | 'Raw Ore' | 'Fuel' | 'Leather & Pelts' | 'Smelted Ingots' | 'wares' | 'new'
   const [search, setSearch] = useState('');
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [supplier, setSupplier] = useState('');
@@ -32,7 +81,7 @@ export default function RecordPurchaseModal({
           kind: 'mat',
           targetId: mat.id,
           itemName: mat.name,
-          displayKind: 'Resource Vault',
+          displayKind: mat.category || 'Resource Vault',
           isAutoSmeltedCost: Boolean(mat.isAutoSmeltedCost),
           qty,
           unitCost:
@@ -50,9 +99,13 @@ export default function RecordPurchaseModal({
   const [newQty, setNewQty] = useState(1);
   const [newUnitCost, setNewUnitCost] = useState('');
 
+  const listRef = useRef(null);
+  const searchInputRef = useRef(null);
+
+  const parsedSearch = useMemo(() => parseQuickSearch(search), [search]);
+
   const lowStockCount = useMemo(
-    () =>
-      resolvedMaterials.filter((m) => (Number(m.stock) || 0) <= (m.lowThreshold ?? 5)).length,
+    () => resolvedMaterials.filter((m) => isRoutineLowStock(m)).length,
     [resolvedMaterials]
   );
 
@@ -64,36 +117,78 @@ export default function RecordPurchaseModal({
       if (!name || name === 'Traveling Merchant' || seen.has(name.toLowerCase())) continue;
       seen.add(name.toLowerCase());
       list.push(name);
-      if (list.length >= 5) break;
+      if (list.length >= 6) break;
     }
     return list;
   }, [purchases]);
 
   const filteredMaterials = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = parsedSearch.query.toLowerCase();
+    const isCatTab =
+      filterTab !== 'materials' && filterTab !== 'wares' && filterTab !== 'new';
+
     return resolvedMaterials
       .filter((m) => {
-        if (lowStockOnly && (Number(m.stock) || 0) > (m.lowThreshold ?? 5)) return false;
+        if (isCatTab && m.category !== filterTab) return false;
+        if (lowStockOnly && !isRoutineLowStock(m)) return false;
         if (!q) return true;
         return m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q);
       })
       .sort((a, b) => {
-        const aLow = (Number(a.stock) || 0) <= (a.lowThreshold ?? 5) ? 0 : 1;
-        const bLow = (Number(b.stock) || 0) <= (b.lowThreshold ?? 5) ? 0 : 1;
-        return aLow - bLow;
+        // When searching, prioritize starts-with matches first
+        if (q) {
+          const aStarts = a.name.toLowerCase().startsWith(q) ? 0 : 1;
+          const bStarts = b.name.toLowerCase().startsWith(q) ? 0 : 1;
+          if (aStarts !== bStarts) return aStarts - bStarts;
+        }
+        // Otherwise pin common workhorse supplies right to the top
+        const ia = WORKHORSE_PRIORITY_IDS.indexOf(a.id);
+        const ib = WORKHORSE_PRIORITY_IDS.indexOf(b.id);
+        if (ia !== -1 || ib !== -1) {
+          if (ia === -1) return 1;
+          if (ib === -1) return -1;
+          return ia - ib;
+        }
+        return a.name.localeCompare(b.name);
       });
-  }, [resolvedMaterials, search, lowStockOnly]);
+  }, [resolvedMaterials, filterTab, lowStockOnly, parsedSearch.query]);
 
   const filteredWares = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return enrichedCatalog.filter(
-      (c) =>
-        !q ||
-        c.name.toLowerCase().includes(q) ||
-        c.category.toLowerCase().includes(q) ||
-        (c.subCategory || '').toLowerCase().includes(q)
-    );
-  }, [enrichedCatalog, search]);
+    const q = parsedSearch.query.toLowerCase();
+    return enrichedCatalog
+      .filter(
+        (c) =>
+          !q ||
+          c.name.toLowerCase().includes(q) ||
+          c.category.toLowerCase().includes(q) ||
+          (c.subCategory || '').toLowerCase().includes(q)
+      )
+      .sort((a, b) => {
+        if (q) {
+          const aStarts = a.name.toLowerCase().startsWith(q) ? 0 : 1;
+          const bStarts = b.name.toLowerCase().startsWith(q) ? 0 : 1;
+          if (aStarts !== bStarts) return aStarts - bStarts;
+        }
+        return a.name.localeCompare(b.name);
+      });
+  }, [enrichedCatalog, parsedSearch.query]);
+
+  // Unified top search match (checks active tab first, automatically falls back to wares when typing a weapon/armor!)
+  const instantTopMatch = useMemo(() => {
+    if (!parsedSearch.query) return null;
+    if (filterTab === 'wares') {
+      return filteredWares[0] ? { kind: 'cat', item: filteredWares[0] } : null;
+    }
+    if (filteredMaterials[0]) return { kind: 'mat', item: filteredMaterials[0] };
+    if (filteredWares[0]) return { kind: 'cat', item: filteredWares[0] };
+    return null;
+  }, [parsedSearch.query, filterTab, filteredMaterials, filteredWares]);
+
+  // When searching on a materials tab and also matching catalog wares, show top 6 matching wares below so you never have to switch tabs!
+  const crossMatchWares = useMemo(() => {
+    if (!parsedSearch.query || filterTab === 'wares' || filterTab === 'new') return [];
+    return filteredWares.slice(0, 6);
+  }, [parsedSearch.query, filterTab, filteredWares]);
 
   const cartQtyByKey = useMemo(() => {
     const map = {};
@@ -116,52 +211,38 @@ export default function RecordPurchaseModal({
     );
   }, [cart]);
 
-  const handleQuickAddMaterial = (mat, addQty = 1) => {
+  const upsertExistingItem = (kind, item, nextQty, isDelta = false) => {
     setCart((prev) => {
       const existing = prev.find(
-        (l) => l.targetType === 'existing' && l.kind === 'mat' && l.targetId === mat.id
+        (l) => l.targetType === 'existing' && l.kind === kind && l.targetId === item.id
       );
-      if (existing) {
-        return prev.map((l) =>
-          l.lineId === existing.lineId ? { ...l, qty: l.qty + addQty } : l
-        );
-      }
-      return [
-        ...prev,
-        {
-          lineId: createId('pline'),
-          targetType: 'existing',
-          kind: 'mat',
-          targetId: mat.id,
-          itemName: mat.name,
-          displayKind: 'Resource Vault',
-          isAutoSmeltedCost: Boolean(mat.isAutoSmeltedCost),
-          qty: addQty,
-          unitCost: Math.max(0, Number(mat.buyPrice) || 0)
-        }
-      ];
-    });
-  };
+      const finalQty = isDelta
+        ? Math.max(0, (existing?.qty || 0) + nextQty)
+        : Math.max(0, Math.floor(Number(nextQty) || 0));
 
-  const handleQuickAddWare = (ware) => {
-    setCart((prev) => {
-      const existing = prev.find(
-        (l) => l.targetType === 'existing' && l.kind === 'cat' && l.targetId === ware.id
-      );
-      if (existing) {
-        return prev.map((l) => (l.lineId === existing.lineId ? { ...l, qty: l.qty + 1 } : l));
+      if (finalQty <= 0) {
+        return existing ? prev.filter((l) => l.lineId !== existing.lineId) : prev;
       }
+
+      if (existing) {
+        return prev.map((l) => (l.lineId === existing.lineId ? { ...l, qty: finalQty } : l));
+      }
+
       return [
         ...prev,
         {
           lineId: createId('pline'),
           targetType: 'existing',
-          kind: 'cat',
-          targetId: ware.id,
-          itemName: ware.name,
-          displayKind: ware.category,
-          qty: 1,
-          unitCost: Math.max(0, Number(ware.buyFromCustomerPrice) || 0)
+          kind,
+          targetId: item.id,
+          itemName: item.name,
+          displayKind: item.category || (kind === 'mat' ? 'Resource Vault' : 'Catalog Ware'),
+          isAutoSmeltedCost: kind === 'mat' ? Boolean(item.isAutoSmeltedCost) : false,
+          qty: finalQty,
+          unitCost:
+            kind === 'mat'
+              ? Math.max(0, Number(item.buyPrice) || 0)
+              : Math.max(0, Number(item.buyFromCustomerPrice) || 0)
         }
       ];
     });
@@ -193,15 +274,7 @@ export default function RecordPurchaseModal({
     setNewUnitCost('');
   };
 
-  const handleStepQty = (lineId, delta) => {
-    setCart((prev) =>
-      prev
-        .map((l) => (l.lineId === lineId ? { ...l, qty: l.qty + delta } : l))
-        .filter((l) => l.qty > 0)
-    );
-  };
-
-  const handleSetQty = (lineId, rawVal) => {
+  const handleSetQtyByLineId = (lineId, rawVal) => {
     const qty = Math.max(1, Math.floor(Number(rawVal) || 1));
     setCart((prev) => prev.map((l) => (l.lineId === lineId ? { ...l, qty } : l)));
   };
@@ -222,25 +295,11 @@ export default function RecordPurchaseModal({
     );
   };
 
-  const handleSearchKeyDown = (e) => {
-    if (e.key === 'Enter' && search.trim()) {
-      e.preventDefault();
-      if (sourceTab === 'materials' && filteredMaterials.length > 0) {
-        handleQuickAddMaterial(filteredMaterials[0]);
-        setSearch('');
-      } else if (sourceTab === 'wares' && filteredWares.length > 0) {
-        handleQuickAddWare(filteredWares[0]);
-        setSearch('');
-      }
-    }
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const draftNew = sourceTab === 'new' ? buildNewItemLine() : null;
+  const completePurchase = () => {
+    const draftNew = filterTab === 'new' ? buildNewItemLine() : null;
     const lines = draftNew ? [...cart, draftNew] : [...cart];
     if (lines.length === 0) {
-      showToast('Click any resource or ware on the left to add it to this purchase.', 'error');
+      showToast('Enter a quantity or type something like "120 iron" and press Enter.', 'error');
       return;
     }
     const ok = recordPurchaseLines({
@@ -251,219 +310,273 @@ export default function RecordPurchaseModal({
     if (ok) onClose();
   };
 
+  const handleSearchKeyDown = (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      completePurchase();
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (instantTopMatch) {
+        upsertExistingItem(instantTopMatch.kind, instantTopMatch.item, parsedSearch.qty, true);
+        setSearch('');
+        searchInputRef.current?.focus();
+      }
+    }
+  };
+
+  const handleRowQtyKeyDown = (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      completePurchase();
+      return;
+    }
+    if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const container = listRef.current;
+    if (!container) return;
+    const inputs = Array.from(container.querySelectorAll('input[data-buy-qty="true"]'));
+    const idx = inputs.indexOf(e.currentTarget);
+    if (idx === -1) return;
+    const target = inputs[e.key === 'ArrowUp' ? idx - 1 : idx + 1];
+    if (target) {
+      target.focus();
+      target.select();
+    }
+  };
+
+  const handleFormKeyDown = (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      completePurchase();
+    }
+  };
+
+  const renderFastRow = (kind, item) => {
+    const key = `${kind}:${item.id}`;
+    const inCartQty = cartQtyByKey[key] || 0;
+    const isMat = kind === 'mat';
+    const isLow = isMat && isRoutineLowStock(item);
+    const unitPrice = isMat
+      ? Math.max(0, Number(item.buyPrice) || 0)
+      : Math.max(0, Number(item.buyFromCustomerPrice) || 0);
+    const quickSteps = isMat ? [10, 50] : [1, 5];
+
+    return (
+      <div
+        key={key}
+        className={`px-3 py-2 rounded-lg border flex items-center justify-between gap-2 transition-colors ${
+          inCartQty > 0
+            ? 'bg-emerald-500/[0.09] border-emerald-500/50'
+            : 'bg-zinc-950/70 border-zinc-800/85 hover:border-zinc-700'
+        }`}
+      >
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={() => upsertExistingItem(kind, item, 1, true)}
+          className="min-w-0 flex-1 text-left cursor-pointer group"
+        >
+          <div className="flex items-center gap-1.5">
+            {isLow && <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />}
+            <span className="text-xs font-semibold text-zinc-100 group-hover:text-emerald-200 truncate">
+              {item.name}
+            </span>
+          </div>
+          <div className="text-[10px] text-zinc-400 flex items-center gap-1.5 mt-0.5 tabular-nums">
+            <span className="text-emerald-300 font-semibold">{unitPrice}g/ea</span>
+            <span>•</span>
+            <span>Stock {item.stock}</span>
+          </div>
+        </button>
+
+        <div className="flex items-center gap-1 shrink-0">
+          {quickSteps.map((step) => (
+            <button
+              key={step}
+              type="button"
+              tabIndex={-1}
+              onClick={() => upsertExistingItem(kind, item, step, true)}
+              className="px-1.5 py-1 rounded bg-zinc-900 hover:bg-emerald-500/20 border border-zinc-800 hover:border-emerald-500/40 text-[10px] font-semibold text-zinc-300 hover:text-emerald-200 cursor-pointer tabular-nums"
+            >
+              +{step}
+            </button>
+          ))}
+          <input
+            type="number"
+            min="0"
+            data-buy-qty="true"
+            value={inCartQty === 0 ? '' : inCartQty}
+            placeholder="0"
+            onFocus={(e) => e.target.select()}
+            onKeyDown={handleRowQtyKeyDown}
+            onChange={(e) => upsertExistingItem(kind, item, e.target.value, false)}
+            className={`w-14 py-1 px-1.5 rounded border text-center text-xs font-bold tabular-nums focus:outline-none ${
+              inCartQty > 0
+                ? 'bg-emerald-500/15 border-emerald-500/60 text-emerald-200'
+                : 'bg-zinc-900 border-zinc-800 focus:border-emerald-500 text-zinc-100'
+            }`}
+          />
+        </div>
+      </div>
+    );
+  };
+
   return (
     <Modal
-      title={modalTitle || 'Quick Purchase & Restock'}
+      title={modalTitle || 'Quick Buy from Supplier'}
       subtitle={
         modalSubtitle ||
-        'Click ores, materials, or trade-ins to add them — edit qty, unit cost, or total gold paid.'
+        'Type quantities directly (or type "120 iron" + Enter) — press Ctrl+Enter to finish.'
       }
       titleClassName="text-emerald-300"
-      maxWidthClass="max-w-4xl"
+      maxWidthClass="max-w-5xl"
       onClose={onClose}
     >
-      <form
-        onSubmit={handleSubmit}
+      <div
+        onKeyDown={handleFormKeyDown}
         className="grid grid-cols-1 lg:grid-cols-12 overflow-hidden flex-1 min-h-0"
       >
-        {/* LEFT COLUMN: Instant Picker */}
-        <div className="lg:col-span-7 p-4 sm:p-5 border-b lg:border-b-0 lg:border-r border-zinc-800 flex flex-col gap-3 overflow-y-auto max-h-[55vh] lg:max-h-[75vh]">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex p-0.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs">
-              <button
-                type="button"
-                onClick={() => setSourceTab('materials')}
-                className={`px-3 py-1 rounded font-semibold cursor-pointer ${
-                  sourceTab === 'materials'
-                    ? 'bg-emerald-500 text-zinc-950'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                Vault Resources
-              </button>
-              <button
-                type="button"
-                onClick={() => setSourceTab('wares')}
-                className={`px-3 py-1 rounded font-semibold cursor-pointer ${
-                  sourceTab === 'wares'
-                    ? 'bg-emerald-500 text-zinc-950'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                Catalog Wares
-              </button>
-              <button
-                type="button"
-                onClick={() => setSourceTab('new')}
-                className={`px-3 py-1 rounded font-semibold cursor-pointer ${
-                  sourceTab === 'new'
-                    ? 'bg-emerald-500 text-zinc-950'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                + New Item
-              </button>
+        {/* LEFT COLUMN: Fast Direct-Entry Picker */}
+        <div className="lg:col-span-7 p-4 sm:p-5 border-b lg:border-b-0 lg:border-r border-zinc-800 flex flex-col gap-3 overflow-hidden max-h-[58vh] lg:max-h-[76vh]">
+          {/* Smart Command Search Bar */}
+          <div className="space-y-1.5">
+            <div className="relative">
+              <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  if (filterTab === 'new') setFilterTab('materials');
+                }}
+                onKeyDown={handleSearchKeyDown}
+                placeholder='Fast add: type "120 iron", "80 charcoal", or "steel sword" + Enter...'
+                autoFocus={cart.length === 0}
+                className="w-full pl-9 pr-24 py-2.5 rounded-lg bg-zinc-950 border border-zinc-700 focus:border-emerald-500 text-xs text-zinc-100 focus:outline-none"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
 
-            {sourceTab === 'materials' && lowStockCount > 0 ? (
+            {instantTopMatch && (
+              <div className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/35 flex items-center justify-between gap-2 text-[11px]">
+                <span className="text-emerald-200 flex items-center gap-1.5 truncate">
+                  <Zap className="w-3 h-3 text-emerald-400 shrink-0" />
+                  <span className="truncate">
+                    Press <kbd className="px-1 rounded bg-zinc-900 border border-zinc-700 font-mono text-[10px]">Enter</kbd> to add{' '}
+                    <strong>
+                      {parsedSearch.qty}× {instantTopMatch.item.name}
+                    </strong>
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    upsertExistingItem(
+                      instantTopMatch.kind,
+                      instantTopMatch.item,
+                      parsedSearch.qty,
+                      true
+                    );
+                    setSearch('');
+                    searchInputRef.current?.focus();
+                  }}
+                  className="px-2 py-0.5 rounded bg-emerald-500 text-zinc-950 font-bold text-[10px] shrink-0 cursor-pointer"
+                >
+                  + Add
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Fast Category Filter Pills */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <div className="flex flex-wrap items-center gap-1">
+              {[
+                { id: 'materials', label: 'All Ores & Parts' },
+                { id: 'Raw Ore', label: 'Ores' },
+                { id: 'Fuel', label: 'Fuel' },
+                { id: 'Leather & Pelts', label: 'Leather' },
+                { id: 'Smelted Ingots', label: 'Ingots' },
+                { id: 'wares', label: 'Trade-In Wares' },
+                { id: 'new', label: '+ New' }
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilterTab(tab.id)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
+                    filterTab === tab.id
+                      ? 'bg-emerald-500 text-zinc-950'
+                      : 'bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {filterTab !== 'wares' && filterTab !== 'new' && lowStockCount > 0 && (
               <button
                 type="button"
                 onClick={() => setLowStockOnly((prev) => !prev)}
-                className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                className={`px-2 py-1 rounded-md border text-[10px] font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
                   lowStockOnly
                     ? 'bg-amber-500/20 border-amber-500/50 text-amber-200'
                     : 'bg-zinc-950 border-zinc-800 text-amber-300 hover:border-amber-500/40'
                 }`}
               >
                 <AlertTriangle className="w-3 h-3" />
-                <span>Low Stock ({lowStockCount})</span>
+                <span>Low ({lowStockCount})</span>
               </button>
-            ) : sourceTab !== 'new' ? (
-              <span className="text-[11px] text-zinc-500">Click to add • Enter adds top match</span>
-            ) : null}
+            )}
           </div>
 
-          {sourceTab !== 'new' ? (
-            <>
-              <div className="relative">
-                <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  onKeyDown={handleSearchKeyDown}
-                  placeholder={
-                    sourceTab === 'materials'
-                      ? 'Search iron ore, charcoal, leather...'
-                      : 'Search weapons, armor trade-ins...'
-                  }
-                  autoFocus={cart.length === 0}
-                  className="w-full pl-9 pr-8 py-2 rounded-lg bg-zinc-950 border border-zinc-800 focus:border-emerald-500/60 text-xs text-zinc-100 focus:outline-none"
-                />
-                {search && (
-                  <button
-                    type="button"
-                    onClick={() => setSearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              {sourceTab === 'materials' ? (
-                filteredMaterials.length === 0 ? (
+          {/* Direct Quantity Entry List */}
+          {filterTab !== 'new' ? (
+            <div ref={listRef} className="space-y-1.5 overflow-y-auto pr-1 flex-1 min-h-0">
+              {filterTab === 'wares' ? (
+                filteredWares.length === 0 ? (
                   <div className="py-10 text-center text-xs text-zinc-500">
-                    No vault resources match your filter.
+                    No catalog wares match &ldquo;{parsedSearch.query}&rdquo;.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto pr-1">
-                    {filteredMaterials.map((mat) => {
-                      const inCartQty = cartQtyByKey[`mat:${mat.id}`] || 0;
-                      const isLow = (Number(mat.stock) || 0) <= (mat.lowThreshold ?? 5);
-                      return (
-                        <button
-                          key={mat.id}
-                          type="button"
-                          onClick={() => handleQuickAddMaterial(mat, 1)}
-                          className={`p-2.5 rounded-lg border text-left transition-all flex items-center justify-between gap-2 cursor-pointer group ${
-                            inCartQty > 0
-                              ? 'bg-emerald-500/10 border-emerald-500/50 hover:bg-emerald-500/15'
-                              : isLow
-                              ? 'bg-amber-500/[0.04] border-amber-500/30 hover:border-emerald-500/45 hover:bg-zinc-900/90'
-                              : 'bg-zinc-950/75 border-zinc-800/90 hover:border-emerald-500/40 hover:bg-zinc-900/90'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              {isLow && (
-                                <span
-                                  title={`Low stock (≤ ${mat.lowThreshold ?? 5})`}
-                                  className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
-                                />
-                              )}
-                              <span className="text-xs font-semibold text-zinc-100 truncate">
-                                {mat.name}
-                              </span>
-                            </div>
-                            <div className="text-[10px] text-zinc-400 flex items-center gap-1.5 mt-0.5 tabular-nums">
-                              <span>{mat.category}</span>
-                              <span>•</span>
-                              <span className={isLow ? 'text-amber-300 font-semibold' : ''}>
-                                Stock: {mat.stock}
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="text-xs font-bold text-emerald-300 tabular-nums">
-                              {mat.buyPrice}g
-                            </span>
-                            {inCartQty > 0 ? (
-                              <span className="px-1.5 py-0.5 rounded bg-emerald-500 text-zinc-950 font-bold text-[10px] tabular-nums">
-                                ×{inCartQty}
-                              </span>
-                            ) : (
-                              <span className="p-1 rounded bg-zinc-900 group-hover:bg-emerald-500 group-hover:text-zinc-950 text-zinc-400 transition-colors">
-                                <Plus className="w-3 h-3" />
-                              </span>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  filteredWares.map((ware) => renderFastRow('cat', ware))
                 )
-              ) : filteredWares.length === 0 ? (
-                <div className="py-10 text-center text-xs text-zinc-500">
-                  No catalog wares match &ldquo;{search}&rdquo;.
-                </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto pr-1">
-                  {filteredWares.map((ware) => {
-                    const inCartQty = cartQtyByKey[`cat:${ware.id}`] || 0;
-                    return (
-                      <button
-                        key={ware.id}
-                        type="button"
-                        onClick={() => handleQuickAddWare(ware)}
-                        className={`p-2.5 rounded-lg border text-left transition-all flex items-center justify-between gap-2 cursor-pointer group ${
-                          inCartQty > 0
-                            ? 'bg-emerald-500/10 border-emerald-500/50 hover:bg-emerald-500/15'
-                            : 'bg-zinc-950/75 border-zinc-800/90 hover:border-emerald-500/40 hover:bg-zinc-900/90'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold text-zinc-100 truncate">
-                            {ware.name}
+                <>
+                  {filteredMaterials.length === 0 && crossMatchWares.length === 0 ? (
+                    <div className="py-10 text-center text-xs text-zinc-500">
+                      No matching ores, parts, or wares found.
+                    </div>
+                  ) : (
+                    <>
+                      {filteredMaterials.map((mat) => renderFastRow('mat', mat))}
+                      {crossMatchWares.length > 0 && (
+                        <div className="pt-2 space-y-1.5">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 px-1">
+                            Matching Trade-In Wares
                           </div>
-                          <div className="text-[10px] text-zinc-400 flex items-center gap-1.5 mt-0.5">
-                            <span>{ware.category}</span>
-                            <span>•</span>
-                            <span>Stock: {ware.stock}</span>
-                          </div>
+                          {crossMatchWares.map((ware) => renderFastRow('cat', ware))}
                         </div>
-
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-xs font-bold text-emerald-300 tabular-nums">
-                            {ware.buyFromCustomerPrice}g
-                          </span>
-                          {inCartQty > 0 ? (
-                            <span className="px-1.5 py-0.5 rounded bg-emerald-500 text-zinc-950 font-bold text-[10px] tabular-nums">
-                              ×{inCartQty}
-                            </span>
-                          ) : (
-                            <span className="p-1 rounded bg-zinc-900 group-hover:bg-emerald-500 group-hover:text-zinc-950 text-zinc-400 transition-colors">
-                              <Plus className="w-3 h-3" />
-                            </span>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                      )}
+                    </>
+                  )}
+                </>
               )}
-            </>
+            </div>
           ) : (
             <div className="p-4 rounded-xl bg-zinc-950/80 border border-zinc-800 space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -525,7 +638,7 @@ export default function RecordPurchaseModal({
                     }`}
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Add to Ticket</span>
+                    <span>Add</span>
                   </button>
                 </div>
               </div>
@@ -533,178 +646,151 @@ export default function RecordPurchaseModal({
           )}
         </div>
 
-        {/* RIGHT COLUMN: Purchase Ticket */}
-        <div className="lg:col-span-5 p-4 sm:p-5 bg-zinc-950/50 flex flex-col justify-between gap-4 overflow-y-auto max-h-[45vh] lg:max-h-[75vh]">
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                Seller / Supplier (Optional)
-              </label>
-              <input
-                type="text"
-                value={supplier}
-                onChange={(e) => setSupplier(e.target.value)}
-                placeholder="Traveling Merchant"
-                className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-800 focus:border-emerald-500/60 text-xs text-zinc-100 focus:outline-none"
-              />
-              {recentSuppliers.length > 0 && (
-                <div className="flex flex-wrap gap-1">
-                  {recentSuppliers.map((sup) => (
-                    <button
-                      key={sup}
-                      type="button"
-                      onClick={() => setSupplier(sup)}
-                      className={`px-2 py-0.5 rounded text-[10px] border cursor-pointer ${
-                        supplier === sup
-                          ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-200'
-                          : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
-                      }`}
-                    >
-                      {sup}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-[11px] uppercase tracking-wider font-semibold text-zinc-400">
-                <span>
-                  Purchase Ticket ({totals.units} {totals.units === 1 ? 'unit' : 'units'})
-                </span>
-                {cart.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setCart([])}
-                    className="text-zinc-500 hover:text-red-400 normal-case font-medium cursor-pointer"
-                  >
-                    Clear all
-                  </button>
-                )}
+        {/* RIGHT COLUMN: Live Payout & Ticket */}
+        <div className="lg:col-span-5 p-4 sm:p-5 bg-zinc-950/60 flex flex-col justify-between gap-3 overflow-hidden max-h-[42vh] lg:max-h-[76vh]">
+          {/* Big Clear Payout Banner */}
+          <div className="p-3.5 rounded-xl bg-zinc-900/95 border border-amber-500/35 flex items-center justify-between gap-3 shrink-0">
+            <div>
+              <div className="text-[10px] uppercase tracking-wider font-bold text-zinc-400 flex items-center gap-1">
+                <Coins className="w-3 h-3 text-amber-400" />
+                <span>Coin to Pay Seller</span>
               </div>
-
-              {cart.length === 0 ? (
-                <div className="p-6 rounded-lg border border-dashed border-zinc-800 text-center text-xs text-zinc-400">
-                  Click any ore, material, or ware on the left to add it.
-                </div>
-              ) : (
-                <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-                  {cart.map((line) => {
-                    const lineTotal = Math.round(line.qty * line.unitCost);
-                    return (
-                      <div
-                        key={line.lineId}
-                        className="p-2.5 rounded-lg bg-zinc-900/90 border border-zinc-800 space-y-2 text-xs"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="font-semibold text-zinc-100 truncate">
-                              {line.itemName}
-                            </div>
-                            <div className="text-[10px] text-zinc-400">{line.displayKind}</div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setCart((prev) => prev.filter((x) => x.lineId !== line.lineId))
-                            }
-                            title="Remove from ticket"
-                            className="p-1 rounded text-zinc-500 hover:text-red-400 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-
-                        {/* Qty Stepper + Bulk Quick-Add Pills */}
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => handleStepQty(line.lineId, -1)}
-                              className="p-1 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 cursor-pointer"
-                            >
-                              <Minus className="w-3 h-3" />
-                            </button>
-                            <input
-                              type="number"
-                              min="1"
-                              value={line.qty}
-                              onFocus={(e) => e.target.select()}
-                              onChange={(e) => handleSetQty(line.lineId, e.target.value)}
-                              className="w-12 py-0.5 text-center rounded bg-zinc-950 border border-zinc-800 focus:border-emerald-500/60 text-xs font-bold text-zinc-100 tabular-nums focus:outline-none"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleStepQty(line.lineId, 1)}
-                              className="p-1 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 cursor-pointer"
-                            >
-                              <Plus className="w-3 h-3" />
-                            </button>
-                          </div>
-
-                          <div className="flex items-center gap-1">
-                            {[5, 10, 25].map((inc) => (
-                              <button
-                                key={inc}
-                                type="button"
-                                onClick={() => handleStepQty(line.lineId, inc)}
-                                className="px-1.5 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-semibold text-zinc-300 hover:text-emerald-300 cursor-pointer tabular-nums"
-                              >
-                                +{inc}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* Unit Cost OR Total Gold Paid */}
-                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-zinc-800/70">
-                          <div className="flex items-center gap-1">
-                            <span className="text-[10px] text-zinc-400">Each:</span>
-                            <div className="relative">
-                              <input
-                                type="number"
-                                min="0"
-                                step="any"
-                                value={line.unitCost}
-                                onFocus={(e) => e.target.select()}
-                                onChange={(e) => handleSetUnitCost(line.lineId, e.target.value)}
-                                className="w-16 pl-1.5 pr-4 py-0.5 rounded bg-zinc-950 border border-zinc-800 focus:border-emerald-500/60 text-right text-xs font-semibold text-zinc-200 tabular-nums focus:outline-none"
-                              />
-                              <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500">
-                                g
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-1">
-                            <span className="text-[10px] text-zinc-400">Total:</span>
-                            <div className="relative">
-                              <input
-                                type="number"
-                                min="0"
-                                value={lineTotal}
-                                onFocus={(e) => e.target.select()}
-                                onChange={(e) =>
-                                  handleSetLineTotalCost(line.lineId, e.target.value)
-                                }
-                                title="Enter total gold paid — unit cost updates automatically"
-                                className="w-20 pl-1.5 pr-4 py-0.5 rounded bg-zinc-950 border border-red-500/30 focus:border-red-400 text-right text-xs font-bold text-red-300 tabular-nums focus:outline-none"
-                              />
-                              <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500">
-                                g
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              <div className="text-[11px] text-zinc-500 tabular-nums mt-0.5">
+                {totals.units.toLocaleString()} {totals.units === 1 ? 'unit' : 'units'} across{' '}
+                {cart.length} {cart.length === 1 ? 'item' : 'items'}
+              </div>
+            </div>
+            <div className="text-2xl font-serif font-bold text-amber-300 tabular-nums">
+              {totals.spent.toLocaleString()}g
             </div>
           </div>
 
-          <div className="space-y-3 pt-3 border-t border-zinc-800">
+          {/* Seller / Supplier Input */}
+          <div className="space-y-1.5 shrink-0">
+            <input
+              type="text"
+              value={supplier}
+              onChange={(e) => setSupplier(e.target.value)}
+              placeholder="Seller name (optional — defaults to Traveling Merchant)"
+              className="w-full px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 focus:border-emerald-500/60 text-xs text-zinc-100 focus:outline-none"
+            />
+            {recentSuppliers.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {recentSuppliers.map((sup) => (
+                  <button
+                    key={sup}
+                    type="button"
+                    onClick={() => setSupplier(sup)}
+                    className={`px-2 py-0.5 rounded text-[10px] border cursor-pointer ${
+                      supplier === sup
+                        ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-200'
+                        : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    {sup}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Compact Ticket Lines */}
+          <div className="flex flex-col flex-1 min-h-0 space-y-1.5">
+            <div className="flex items-center justify-between text-[10px] uppercase tracking-wider font-bold text-zinc-500">
+              <span>Purchase Ticket</span>
+              {cart.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setCart([])}
+                  className="text-zinc-500 hover:text-red-400 normal-case font-medium cursor-pointer"
+                >
+                  Clear all
+                </button>
+              )}
+            </div>
+
+            {cart.length === 0 ? (
+              <div className="flex-1 flex items-center justify-center p-5 rounded-lg border border-dashed border-zinc-800 text-center text-xs text-zinc-500">
+                Enter quantities on the left or type e.g. &ldquo;120 iron&rdquo; + Enter.
+              </div>
+            ) : (
+              <div className="space-y-1.5 overflow-y-auto pr-1 flex-1 min-h-0">
+                {cart.map((line) => {
+                  const lineTotal = Math.round(line.qty * line.unitCost);
+                  return (
+                    <div
+                      key={line.lineId}
+                      className="p-2.5 rounded-lg bg-zinc-900/90 border border-zinc-800 space-y-1.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-zinc-100 truncate">
+                          {line.itemName}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCart((prev) => prev.filter((x) => x.lineId !== line.lineId))
+                          }
+                          title="Remove"
+                          className="p-0.5 text-zinc-500 hover:text-red-400 cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-1.5 items-center tabular-nums">
+                        <div className="flex items-center gap-1">
+                          <span className="text-[10px] text-zinc-500">Qty</span>
+                          <input
+                            type="number"
+                            min="1"
+                            value={line.qty}
+                            onFocus={(e) => e.target.select()}
+                            onChange={(e) => handleSetQtyByLineId(line.lineId, e.target.value)}
+                            className="w-full py-0.5 px-1.5 text-center rounded bg-zinc-950 border border-zinc-800 focus:border-emerald-500/60 text-xs font-bold text-zinc-100 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="relative">
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={line.unitCost}
+                            onFocus={(e) => e.target.select()}
+                            onChange={(e) => handleSetUnitCost(line.lineId, e.target.value)}
+                            title="Price per unit (g)"
+                            className="w-full pl-1.5 pr-6 py-0.5 rounded bg-zinc-950 border border-zinc-800 focus:border-emerald-500/60 text-right text-xs font-semibold text-zinc-200 focus:outline-none"
+                          />
+                          <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] text-zinc-500 pointer-events-none">
+                            /ea
+                          </span>
+                        </div>
+
+                        <div className="relative">
+                          <input
+                            type="number"
+                            min="0"
+                            value={lineTotal}
+                            onFocus={(e) => e.target.select()}
+                            onChange={(e) => handleSetLineTotalCost(line.lineId, e.target.value)}
+                            title="Total gold paid for this item"
+                            className="w-full pl-1.5 pr-4 py-0.5 rounded bg-zinc-950 border border-amber-500/30 focus:border-amber-400 text-right text-xs font-bold text-amber-300 focus:outline-none"
+                          />
+                          <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] text-zinc-500 pointer-events-none">
+                            g
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Footer Controls */}
+          <div className="space-y-2.5 pt-2.5 border-t border-zinc-800 shrink-0">
             <label className="flex items-center gap-1.5 text-[11px] text-zinc-400 cursor-pointer">
               <input
                 type="checkbox"
@@ -712,17 +798,8 @@ export default function RecordPurchaseModal({
                 onChange={(e) => setUpdateUnitCost(e.target.checked)}
                 className="accent-emerald-500"
               />
-              <span>Update stored material buy price (never overwrites ware sell prices)</span>
+              <span>Update stored material buy price if edited</span>
             </label>
-
-            <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-between">
-              <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold">
-                Total Paid
-              </span>
-              <span className="text-base font-serif font-bold text-red-300 tabular-nums">
-                -{totals.spent.toLocaleString()}g
-              </span>
-            </div>
 
             <div className="flex items-center gap-2">
               <button
@@ -733,8 +810,14 @@ export default function RecordPurchaseModal({
                 Cancel
               </button>
               <button
-                type="submit"
-                className="flex-1 py-2.5 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs cursor-pointer transition-colors"
+                type="button"
+                onClick={completePurchase}
+                disabled={cart.length === 0 && !(filterTab === 'new' && newName.trim())}
+                className={`flex-1 py-2.5 px-4 rounded-lg font-bold text-xs transition-colors ${
+                  cart.length > 0 || (filterTab === 'new' && newName.trim())
+                    ? 'bg-emerald-500 hover:bg-emerald-400 text-zinc-950 cursor-pointer shadow-sm shadow-emerald-500/20'
+                    : 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
+                }`}
               >
                 {cart.length > 0
                   ? `Complete Purchase • ${totals.spent.toLocaleString()}g`
@@ -743,7 +826,7 @@ export default function RecordPurchaseModal({
             </div>
           </div>
         </div>
-      </form>
+      </div>
     </Modal>
   );
 }

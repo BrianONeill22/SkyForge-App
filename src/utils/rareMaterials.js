@@ -92,15 +92,12 @@ export function isRoutineLowStock(mat) {
 }
 
 /**
- * Computes how many units to restock to reach the material's target stock level.
- * For large stock targets (>= 50, e.g. 100 ingots or 500 ore), tops up directly to Min;
- * for small thresholds (< 50), tops up to 2x Min for a comfortable buffer.
+ * Computes how many units to restock to reach the material's configured stock target.
  */
 export function getSuggestedRestockQty(mat, incomingQty = 0) {
   const stock = Math.max(0, Number(mat?.stock) || 0);
   const incoming = Math.max(0, Number(incomingQty) || 0);
-  const min = Math.max(0, Number(mat?.lowThreshold ?? 5));
-  if (min <= 0) return 0;
-  const target = min >= 50 ? min : min * 2;
+  const target = Math.max(0, Number(mat?.lowThreshold ?? 5));
+  if (target <= 0) return 0;
   return Math.max(0, target - stock - incoming);
 }

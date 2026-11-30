@@ -42,17 +42,12 @@ export default function PriceListCartDrawer({
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [onClose]);
+  }, []);
 
   const pendingOrders = useMemo(
     () => orders.filter((o) => o.status === 'pending'),
@@ -155,12 +150,7 @@ export default function PriceListCartDrawer({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-xs"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-xs">
       <div className="w-full max-w-md bg-[#141417] border-l border-zinc-800 h-full flex flex-col shadow-2xl">
         {/* Drawer Header */}
         <div className="p-4 sm:p-5 border-b border-zinc-800 flex items-center justify-between gap-3">

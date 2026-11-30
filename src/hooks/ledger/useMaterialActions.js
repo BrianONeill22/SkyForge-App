@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { INITIAL_MATERIALS } from '../../data/seedData';
 import { findSmeltRecipeForMaterial } from '../../utils/pricing';
 
 export function useMaterialActions({
@@ -99,6 +100,19 @@ export function useMaterialActions({
     },
     [setMaterials]
   );
+
+  const resetMaterialThresholdsToDefaults = useCallback(() => {
+    const defaultById = {};
+    INITIAL_MATERIALS.forEach((m) => {
+      defaultById[m.id] = m.lowThreshold;
+    });
+    setMaterials((prev) =>
+      prev.map((m) =>
+        defaultById[m.id] !== undefined ? { ...m, lowThreshold: defaultById[m.id] } : m
+      )
+    );
+    showToast('Reset stock targets to Skyforge defaults.');
+  }, [setMaterials, showToast]);
 
   const adjustMaterialStock = useCallback(
     (matId, delta) => {
@@ -224,6 +238,7 @@ export function useMaterialActions({
     smeltBatch,
     updateMaterialBuyPrice,
     updateMaterialLowThreshold,
+    resetMaterialThresholdsToDefaults,
     adjustMaterialStock,
     setMaterialStockDirect,
     addMaterial,

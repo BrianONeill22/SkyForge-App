@@ -10,7 +10,8 @@ const SEED_PACK_ORDER = [
   'skyrim_base_pack_v1',
   'skyrim_base_pack_v2',
   'skyrim_base_pack_v3',
-  'skyrim_base_pack_v4'
+  'skyrim_base_pack_v4',
+  'skyrim_base_pack_v5'
 ];
 
 function getSeedPackRank(version) {
@@ -84,6 +85,28 @@ export function mergeMissingSeedPack({
       if (curMin <= 25 && curMin !== seed.lowThreshold) {
         upgradedThresholdsCount += 1;
         return { ...m, lowThreshold: seed.lowThreshold };
+      }
+      return m;
+    });
+  }
+
+  // One-time v5 upgrade: tune Moonstone (40), Quicksilver (60), and Orichalcum (60) defaults
+  if (!isFreshDefault && currentRank < getSeedPackRank('skyrim_base_pack_v5')) {
+    const v5Targets = {
+      mat_moonstone_ore: { oldDefaults: [10, 200], next: 40 },
+      mat_moonstone_ingot: { oldDefaults: [5, 100], next: 40 },
+      mat_quicksilver_ore: { oldDefaults: [10, 200], next: 60 },
+      mat_quicksilver_ingot: { oldDefaults: [5, 100], next: 60 },
+      mat_orichalcum_ore: { oldDefaults: [10, 200], next: 60 },
+      mat_orichalcum_ingot: { oldDefaults: [5, 100], next: 60 }
+    };
+    mergedMaterials = mergedMaterials.map((m) => {
+      const rule = v5Targets[m.id];
+      if (!rule) return m;
+      const curMin = Number(m.lowThreshold ?? 5);
+      if (rule.oldDefaults.includes(curMin) && curMin !== rule.next) {
+        upgradedThresholdsCount += 1;
+        return { ...m, lowThreshold: rule.next };
       }
       return m;
     });
