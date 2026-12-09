@@ -5,6 +5,55 @@ import {
   removeCatalogItemAndCleanSets
 } from '../../utils/armorSets';
 
+function inferCategoryAndTier(name) {
+  const lower = String(name || '').toLowerCase();
+
+  let category = 'Unsorted';
+  if (/\b(ingot|refined malachite|refined moonstone|leather strips?)\b/.test(lower)) {
+    category = 'Ingots & Materials';
+  } else if (
+    /\b(armor|cuirass|helmet|helm|gauntlets?|boots?|greaves|bracers?|shield|plate|mail|pauldron|hood|gloves?)\b/.test(
+      lower
+    )
+  ) {
+    category = 'Armor';
+  } else if (
+    /\b(sword|greatsword|dagger|axe|war axe|battleaxe|mace|warhammer|hammer|bow|crossbow|arrow|arrows|bolt|bolts|spear|halberd|katana|blade|claymore|glaive|scimitar|club|staff)\b/.test(
+      lower
+    )
+  ) {
+    category = 'Weapons';
+  }
+
+  const tierMatchers = [
+    ['Dragonbone', /\bdragonbone\b/],
+    ['Dragonscale', /\bdragonscale\b/],
+    ['Daedric', /\bdaedric\b/],
+    ['Ebony', /\bebony\b/],
+    ['Stalhrim', /\bstalhrim\b/],
+    ['Glass', /\b(glass|malachite)\b/],
+    ['Elven', /\b(elven|moonstone)\b/],
+    ['Orichalcum', /\b(orcish|orichalcum)\b/],
+    ['Dwarven', /\b(dwarven|dwemer)\b/],
+    ['Scaled', /\bscaled\b/],
+    ['Steel', /\bsteel\b/],
+    ['Iron', /\biron\b/],
+    ['Hide', /\b(hide|leather|fur|studded)\b/]
+  ];
+
+  let subCategory = category === 'Ingots & Materials' ? 'Smelted Ingots' : '';
+  if (!subCategory) {
+    for (const [label, regex] of tierMatchers) {
+      if (regex.test(lower)) {
+        subCategory = label;
+        break;
+      }
+    }
+  }
+
+  return { category, subCategory };
+}
+
 export function useCatalogActions({ setCatalogItems, setSubCategories, showToast }) {
   const quickChangeItemSubCategory = useCallback(
     (itemId, nextSubCat) => {
@@ -199,6 +248,84 @@ export function useCatalogActions({ setCatalogItems, setSubCategories, showToast
     [setCatalogItems]
   );
 
+  const batchUpsertScannedRecipes = useCallback(
+    (entries = []) => {
+      const valid = (entries || [])
+        .map((e) => ({
+          name: String(e.name || '').trim(),
+          recipe: Array.isArray(e.recipe)
+            ? e.recipe
+                .map((r) => ({
+                  materialId: r.materialId,
+                  qty: Math.max(1, Math.floor(Number(r.qty) || 1))
+                }))
+                .filter((r) => r.materialId)
+            : [],
+          updateExistingId: e.updateExistingId || ''
+        }))
+        .filter((e) => e.name);
+
+      if (valid.length === 0) {
+        showToast('Select at least one recipe to save.', 'error');
+        return false;
+      }
+
+      let addedCount = 0;
+      let updatedCount = 0;
+      const now = Date.now();
+
+      setCatalogItems((prev) => {
+        let next = [...prev];
+        const armorKeys = new Set();
+
+        valid.forEach((entry, idx) => {
+          const matchIdx = entry.updateExistingId
+            ? next.findIndex((c) => c.id === entry.updateExistingId)
+            : -1;
+
+          if (matchIdx >= 0) {
+            next[matchIdx] = {
+              ...next[matchIdx],
+              name: entry.name,
+              recipe: entry.recipe
+            };
+            updatedCount += 1;
+            const info = extractArmorPieceInfo(next[matchIdx]);
+            if (info) armorKeys.add(info.key);
+          } else {
+            const { category, subCategory } = inferCategoryAndTier(entry.name);
+            const created = {
+              id: `cat_${now}_${idx}`,
+              name: entry.name,
+              category,
+              subCategory,
+              description: '',
+              stock: 0,
+              customPrice: 0,
+              useCustomPrice: false,
+              recipe: entry.recipe,
+              bundleItems: []
+            };
+            next.push(created);
+            addedCount += 1;
+            const info = extractArmorPieceInfo(created);
+            if (info) armorKeys.add(info.key);
+          }
+        });
+
+        if (armorKeys.size === 0) return next;
+        return syncAutoArmorSets(next, { onlyKeys: Array.from(armorKeys) }).items;
+      });
+
+      const parts = [];
+      if (addedCount > 0) parts.push(`${addedCount} added`);
+      if (updatedCount > 0) parts.push(`${updatedCount} updated`);
+      showToast(`Saved ${valid.length} ${valid.length === 1 ? 'recipe' : 'recipes'} (${parts.join(', ')})!`);
+      return true;
+    },
+    [setCatalogItems, showToast]
+  );
+
   return {
     quickChangeItemSubCategory,
     adjustCatalogStock,
@@ -210,6 +337,7 @@ export function useCatalogActions({ setCatalogItems, setSubCategories, showToast
     resetCatalogAutoPrice,
     updateCatalogItem,
     deleteCatalogItem,
-    updateIngotSmeltRecipe
+    updateIngotSmeltRecipe,
+    batchUpsertScannedRecipes
   };
 }

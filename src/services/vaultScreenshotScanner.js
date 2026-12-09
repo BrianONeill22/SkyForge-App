@@ -382,3 +382,160 @@ export async function scanVaultScreenshots({ files, materials, apiKey }) {
     unmatched
   };
 }
+
+function buildRecipeScanPrompt(materials, imageCount) {
+  const catalogLines = materials
+    .map((m) => `- ${m.id} | ${m.name} (${m.category})`)
+    .join('\n');
+
+  return [
+    'You are extracting crafting recipes from one or more game screenshots (such as a Skyrim forge/anvil crafting menu, table, or recipe list).',
+    'Extract ONLY the recipe/item NAME and the REQUIRED MATERIALS (and their integer quantities). Ignore damage, armor rating, weight, gold value, flavor text, perks, or stats.',
+    '',
+    'KNOWN VAULT MATERIALS (format: materialId | Name (Category)):',
+    catalogLines,
+    '',
+    'INSTRUCTIONS:',
+    '1. Identify every crafting recipe shown whose required materials are visible in the screenshot(s).',
+    '2. For each recipe, extract ONLY its item name and the list of required crafting materials with their integer quantity.',
+    '3. Match each required material to the closest materialId from KNOWN VAULT MATERIALS (account for minor aliases like "Refined Malachite" -> mat_malachite_ingot, "Refined Moonstone" -> mat_moonstone_ingot, "Dwarven Metal Ingot" -> mat_dwarven_ingot, "Leather Strips" -> mat_leather_strips, etc.). If a material is not in KNOWN VAULT MATERIALS, set materialId to null and still include detectedName.',
+    imageCount > 1
+      ? '4. Multiple screenshots are attached. Combine all distinct recipes across pages and deduplicate if the same recipe appears twice.'
+      : '4. If multiple recipes are listed in one screenshot (such as a table or spreadsheet), return all of them.',
+    '5. Set confidence to "high" if crisp and unambiguous, "medium" if slightly blurry/fuzzy-matched, or "low" if uncertain.',
+    '',
+    'Return ONLY valid JSON matching this exact schema:',
+    '{',
+    '  "recipes": [',
+    '    {',
+    '      "name": "Steel Greatsword",',
+    '      "materials": [',
+    '        { "materialId": "mat_steel_ingot", "detectedName": "Steel Ingot", "qty": 3 },',
+    '        { "materialId": "mat_iron_ingot", "detectedName": "Iron Ingot", "qty": 2 },',
+    '        { "materialId": "mat_leather_strips", "detectedName": "Leather Strips", "qty": 2 }',
+    '      ],',
+    '      "confidence": "high" | "medium" | "low"',
+    '    }',
+    '  ]',
+    '}'
+  ].join('\n');
+}
+
+/**
+ * Scans 1+ screenshots for crafting recipes (ONLY item name + required materials).
+ */
+export async function scanRecipeScreenshots({ files, materials, apiKey }) {
+  const cleanKey = String(apiKey || '').trim();
+  if (!cleanKey) {
+    throw new Error('Enter your Gemini API key first to scan recipe screenshots.');
+  }
+  if (!Array.isArray(files) || files.length === 0) {
+    throw new Error('Attach or paste at least one screenshot first.');
+  }
+
+  const preparedImages = await Promise.all(files.map((f) => prepareImageForVision(f)));
+  const promptText = buildRecipeScanPrompt(materials, preparedImages.length);
+
+  const parts = [
+    { text: promptText },
+    ...preparedImages.map((img) => ({
+      inlineData: {
+        mimeType: img.mimeType,
+        data: img.base64
+      }
+    }))
+  ];
+
+  let parsed = null;
+  let usedModel = GEMINI_MODEL_CANDIDATES[0];
+  let lastError = null;
+  const tried = [];
+
+  for (const model of GEMINI_MODEL_CANDIDATES) {
+    tried.push(model);
+    try {
+      usedModel = model;
+      parsed = await callGeminiVision({ apiKey: cleanKey, model, parts });
+      lastError = null;
+      break;
+    } catch (err) {
+      lastError = err;
+      if (isModelUnavailableError(err)) {
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  if ((lastError || !parsed) && isModelUnavailableError(lastError)) {
+    const discovered = await discoverFallbackFlashModel(cleanKey, tried);
+    if (discovered) {
+      usedModel = discovered;
+      parsed = await callGeminiVision({ apiKey: cleanKey, model: discovered, parts });
+      lastError = null;
+    }
+  }
+
+  if (lastError || !parsed) {
+    throw lastError || new Error('Failed to scan recipe screenshot.');
+  }
+
+  const matById = {};
+  materials.forEach((m) => {
+    matById[m.id] = m;
+  });
+
+  const rawRecipes = Array.isArray(parsed.recipes) ? parsed.recipes : [];
+  const deduped = new Map();
+
+  rawRecipes.forEach((entry) => {
+    if (!entry || typeof entry !== 'object') return;
+    const name = String(entry.name || '').trim();
+    if (!name) return;
+
+    const confidence = ['high', 'medium', 'low'].includes(entry.confidence)
+      ? entry.confidence
+      : 'medium';
+
+    const rawMats = Array.isArray(entry.materials) ? entry.materials : [];
+    const mergedMatched = new Map();
+    const unmatchedMats = [];
+
+    rawMats.forEach((req) => {
+      if (!req || typeof req !== 'object') return;
+      const detectedName = String(req.detectedName || '').trim();
+      const qty = Math.max(1, Math.round(Number(req.qty) || 1));
+
+      let mat = req.materialId && matById[req.materialId] ? matById[req.materialId] : null;
+      if (!mat && detectedName) {
+        mat = fallbackMatchMaterial(detectedName, materials);
+      }
+
+      if (mat) {
+        mergedMatched.set(mat.id, (mergedMatched.get(mat.id) || 0) + qty);
+      } else if (detectedName) {
+        unmatchedMats.push({ detectedName, qty });
+      }
+    });
+
+    const recipeList = Array.from(mergedMatched.entries()).map(([materialId, qty]) => ({
+      materialId,
+      qty
+    }));
+
+    const key = name.toLowerCase();
+    if (!deduped.has(key) || recipeList.length > (deduped.get(key).recipe?.length || 0)) {
+      deduped.set(key, {
+        name,
+        recipe: recipeList,
+        unmatchedMaterials: unmatchedMats,
+        confidence
+      });
+    }
+  });
+
+  return {
+    model: usedModel,
+    recipes: Array.from(deduped.values())
+  };
+}

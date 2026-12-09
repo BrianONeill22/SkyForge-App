@@ -50,27 +50,27 @@ export function findSmeltRecipeForMaterial(mat, catalogList, matList) {
   return null;
 }
 
-const METAL_TIER_ORDER = [
-  'iron',
-  'corundum',
-  'steel',
-  'silver',
-  'gold',
-  'dwarven',
-  'orichalcum',
-  'moonstone',
-  'quicksilver',
-  'malachite',
-  'ebony',
-  'stalhrim'
+const METAL_TIER_PATTERNS = [
+  ['iron'],
+  ['corundum'],
+  ['steel'],
+  ['silver'],
+  ['gold'],
+  ['dwarven', 'dwemer'],
+  ['orichalcum'],
+  ['moonstone'],
+  ['quicksilver'],
+  ['malachite'],
+  ['ebony'],
+  ['stalhrim']
 ];
 
 export function getMetalTierRank(item) {
   const haystack = `${item?.id || ''} ${item?.name || ''}`.toLowerCase();
-  for (let i = 0; i < METAL_TIER_ORDER.length; i += 1) {
-    if (haystack.includes(METAL_TIER_ORDER[i])) return i;
+  for (let i = 0; i < METAL_TIER_PATTERNS.length; i += 1) {
+    if (METAL_TIER_PATTERNS[i].some((token) => haystack.includes(token))) return i;
   }
-  return METAL_TIER_ORDER.length;
+  return METAL_TIER_PATTERNS.length;
 }
 
 export function resolveMaterialsWithSmeltCost(materials, catalogItems) {

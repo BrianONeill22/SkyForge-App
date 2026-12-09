@@ -9,17 +9,21 @@ import EditableNumberInput from '../../common/EditableNumberInput';
 const WORKHORSE_PRIORITY_IDS = [
   'mat_iron_ore',
   'mat_corundum_ore',
+  'mat_silver_ore',
+  'mat_gold_ore',
+  'mat_dwemer_plate',
+  'mat_orichalcum_ore',
+  'mat_moonstone_ore',
+  'mat_quicksilver_ore',
+  'mat_malachite_ore',
+  'mat_ebony_ore',
+  'mat_stalhrim_ore',
   'mat_poor_charcoal',
   'mat_charcoal',
+  'mat_briquettes',
+  'mat_coke',
   'mat_leather',
-  'mat_leather_strips',
-  'mat_malachite_ore',
-  'mat_dwemer_plate',
-  'mat_silver_ore',
-  'mat_quicksilver_ore',
-  'mat_orichalcum_ore',
-  'mat_gold_ore',
-  'mat_moonstone_ore'
+  'mat_leather_strips'
 ];
 
 /**

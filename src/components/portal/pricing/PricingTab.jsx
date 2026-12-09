@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Flame, Layers, Plus } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Camera, Flame, Layers, Plus } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
 import { ROUND_TO_FIVE_THRESHOLD } from '../../../utils/formatters';
 import ActionMenu from '../../common/ActionMenu';
@@ -7,6 +7,7 @@ import EditableNumberInput from '../../common/EditableNumberInput';
 import CatalogRecipeBoard from './CatalogRecipeBoard';
 import NewCatalogItemForm from './NewCatalogItemForm';
 import EditCatalogItemModal from './EditCatalogItemModal';
+import RecipeScreenshotScanModal from './RecipeScreenshotScanModal';
 
 export default function PricingTab({ onOpenSmeltRecipes }) {
   const { profitMarginPct, setProfitMarginPct, buyBackRatePct, setBuyBackRatePct } =
@@ -14,6 +15,24 @@ export default function PricingTab({ onOpenSmeltRecipes }) {
   const { canEditRecipes } = useForgeAuth();
   const [editingItem, setEditingItem] = useState(null);
   const [builderMode, setBuilderMode] = useState(null); // null | 'item' | 'set'
+  const [scanModalState, setScanModalState] = useState(null); // null | { initialFiles: File[] }
+
+  useEffect(() => {
+    if (!canEditRecipes || scanModalState) return undefined;
+    const handlePricingPaste = (e) => {
+      const items = Array.from(e.clipboardData?.items || []);
+      const imageFiles = items
+        .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+        .map((item) => item.getAsFile())
+        .filter(Boolean);
+      if (imageFiles.length > 0) {
+        e.preventDefault();
+        setScanModalState({ initialFiles: imageFiles });
+      }
+    };
+    window.addEventListener('paste', handlePricingPaste);
+    return () => window.removeEventListener('paste', handlePricingPaste);
+  }, [canEditRecipes, scanModalState]);
 
   const toggleBuilder = (mode) => {
     setBuilderMode((prev) => (prev === mode ? null : mode));
@@ -82,36 +101,47 @@ export default function PricingTab({ onOpenSmeltRecipes }) {
 
         <div className="lg:col-span-4 flex flex-wrap items-center justify-end gap-2">
           {canEditRecipes ? (
-            <ActionMenu
-              label={builderMode ? 'Close Builder' : 'Add / Recipes'}
-              icon={Plus}
-              buttonClassName="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
-              items={[
-                {
-                  id: 'new-item',
-                  label: builderMode === 'item' ? 'Close Item Builder' : 'New Catalog Item',
-                  description: 'Add a weapon, armor piece, or ware with recipe costing',
-                  icon: Plus,
-                  active: builderMode === 'item',
-                  onClick: () => toggleBuilder('item')
-                },
-                {
-                  id: 'new-set',
-                  label: builderMode === 'set' ? 'Close Set Builder' : 'New Armor Set / Kit',
-                  description: 'Bundle multiple wares into one combined set',
-                  icon: Layers,
-                  active: builderMode === 'set',
-                  onClick: () => toggleBuilder('set')
-                },
-                {
-                  id: 'smelt-recipes',
-                  label: 'Smelting Recipes',
-                  description: 'View or edit ore & fuel smelting formulas',
-                  icon: Flame,
-                  onClick: onOpenSmeltRecipes
-                }
-              ]}
-            />
+            <>
+              <button
+                type="button"
+                onClick={() => setScanModalState({ initialFiles: [] })}
+                title="Scan crafting recipe screenshots (or press Ctrl+V anywhere on this tab)"
+                className="px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/45 text-amber-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Camera className="w-3.5 h-3.5 text-amber-400" />
+                <span>Scan Recipes</span>
+              </button>
+              <ActionMenu
+                label={builderMode ? 'Close Builder' : 'Add / Recipes'}
+                icon={Plus}
+                buttonClassName="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                items={[
+                  {
+                    id: 'new-item',
+                    label: builderMode === 'item' ? 'Close Item Builder' : 'New Catalog Item',
+                    description: 'Add a weapon, armor piece, or ware with recipe costing',
+                    icon: Plus,
+                    active: builderMode === 'item',
+                    onClick: () => toggleBuilder('item')
+                  },
+                  {
+                    id: 'new-set',
+                    label: builderMode === 'set' ? 'Close Set Builder' : 'New Armor Set / Kit',
+                    description: 'Bundle multiple wares into one combined set',
+                    icon: Layers,
+                    active: builderMode === 'set',
+                    onClick: () => toggleBuilder('set')
+                  },
+                  {
+                    id: 'smelt-recipes',
+                    label: 'Smelting Recipes',
+                    description: 'View or edit ore & fuel smelting formulas',
+                    icon: Flame,
+                    onClick: onOpenSmeltRecipes
+                  }
+                ]}
+              />
+            </>
           ) : (
             <button
               type="button"
@@ -140,6 +170,13 @@ export default function PricingTab({ onOpenSmeltRecipes }) {
 
       {editingItem && canEditRecipes && (
         <EditCatalogItemModal item={editingItem} onClose={() => setEditingItem(null)} />
+      )}
+
+      {scanModalState && canEditRecipes && (
+        <RecipeScreenshotScanModal
+          initialFiles={scanModalState.initialFiles}
+          onClose={() => setScanModalState(null)}
+        />
       )}
     </div>
   );
