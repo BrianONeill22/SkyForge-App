@@ -4,7 +4,7 @@ import { ROLE_PRESETS } from '../../data/roles';
 import { useForgeAuth, useForgeCloud } from '../../context/ForgeContext';
 import WuuthradBannerIcon from '../common/WuuthradBannerIcon';
 
-export default function Header({ onOpenAdminSidebar, onSignOut }) {
+export default function Header({ onOpenAdmin, onSignOut }) {
   const {
     workerProfile,
     viewMode,
@@ -138,7 +138,8 @@ export default function Header({ onOpenAdminSidebar, onSignOut }) {
               {effectiveAdminUnlocked && (
                 <button
                   type="button"
-                  onClick={onOpenAdminSidebar}
+                  onClick={onOpenAdmin}
+                  title="Jump to Guild & Admin tools"
                   className="px-3 py-1.5 rounded-lg bg-red-950/70 hover:bg-red-900/80 border border-red-500/40 text-xs font-semibold text-amber-200 flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Crown className="w-3.5 h-3.5 text-amber-400" />

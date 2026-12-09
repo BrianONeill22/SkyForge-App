@@ -8,7 +8,6 @@ import {
   PackagePlus,
   Scroll,
   ScrollText,
-  TrendingUp,
   Users
 } from 'lucide-react';
 import {
@@ -25,7 +24,6 @@ import { isRoutineLowStock } from '../../utils/rareMaterials';
 import DashboardTab from './dashboard/DashboardTab';
 import OrdersTab from './orders/OrdersTab';
 import StockTab from './stock/StockTab';
-import StatsTab from './StatsTab';
 import PricingTab from './pricing/PricingTab';
 import ProfilesTab from './profiles/ProfilesTab';
 import SmeltRecipesModal from './stock/SmeltRecipesModal';
@@ -37,10 +35,9 @@ import RecordPurchaseModal from './dashboard/RecordPurchaseModal';
 const WORKER_TABS = [
   { id: 'dashboard', label: 'Sales & Ledger', shortLabel: 'Ledger', icon: Coins },
   { id: 'orders', label: 'Customer Orders', shortLabel: 'Orders', icon: Scroll },
-  { id: 'stock', label: 'Vault & Stock', shortLabel: 'Vault', icon: Package },
-  { id: 'stats', label: 'Sales Charts', shortLabel: 'Stats', icon: TrendingUp },
-  { id: 'pricing', label: 'Recipes & Margin', shortLabel: 'Pricing', icon: Hammer },
-  { id: 'profiles', label: 'Profiles & Access', shortLabel: 'Guild', icon: Users }
+  { id: 'stock', label: 'Vault & Materials', shortLabel: 'Vault', icon: Package },
+  { id: 'pricing', label: 'Armory & Recipes', shortLabel: 'Armory', icon: Hammer },
+  { id: 'profiles', label: 'Guild & Admin', shortLabel: 'Guild', icon: Users }
 ];
 
 const VALID_TAB_IDS = new Set(WORKER_TABS.map((t) => t.id));
@@ -58,7 +55,7 @@ function getInitialPortalTab() {
   return 'dashboard';
 }
 
-export default function WorkerPortal({ onOpenAdminSidebar }) {
+export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
   const {
     workerProfile,
     canLogSalesPurchases,
@@ -77,7 +74,7 @@ export default function WorkerPortal({ onOpenAdminSidebar }) {
   const [activeTab, setActiveTabState] = useState(getInitialPortalTab);
   const [showSmeltRecipesModal, setShowSmeltRecipesModal] = useState(false);
   const [showRecordSaleModal, setShowRecordSaleModal] = useState(false);
-  const [purchaseDraft, setPurchaseDraft] = useState(null); // null | { items?: [], title?, subtitle? }
+  const [purchaseDraft, setPurchaseDraft] = useState(null);
   const [smeltModalIngotId, setSmeltModalIngotId] = useState(null);
   const [parchmentModalOpts, setParchmentModalOpts] = useState(null);
 
@@ -115,6 +112,12 @@ export default function WorkerPortal({ onOpenAdminSidebar }) {
       // ignore
     }
   }, []);
+
+  useEffect(() => {
+    if (requestedTab?.tab && VALID_TAB_IDS.has(requestedTab.tab)) {
+      setActiveTab(requestedTab.tab);
+    }
+  }, [requestedTab, setActiveTab]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -333,22 +336,21 @@ export default function WorkerPortal({ onOpenAdminSidebar }) {
               onGenerateParchment={handleGenerateParchment}
             />
           )}
-          {activeTab === 'stats' && <StatsTab />}
           {activeTab === 'pricing' && (
             <PricingTab onOpenSmeltRecipes={() => setShowSmeltRecipesModal(true)} />
           )}
           {activeTab === 'profiles' && (
-            <ProfilesTab onOpenAdminSidebar={onOpenAdminSidebar} />
+            <ProfilesTab onOpenResetModal={onOpenResetModal} />
           )}
         </div>
       </div>
 
-      {/* Mobile & Tablet Sticky Bottom Tab Bar */}
+      {/* Mobile & Tablet Sticky Bottom Tab Bar (5 crisp tabs) */}
       <nav
         aria-label="Mobile portal navigation"
         className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#111114]/95 backdrop-blur-md border-t border-zinc-800/90 px-2 py-1.5 shadow-2xl shadow-black/60"
       >
-        <div className="grid grid-cols-6 gap-1 max-w-2xl mx-auto">
+        <div className="grid grid-cols-5 gap-1 max-w-2xl mx-auto">
           {WORKER_TABS.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;

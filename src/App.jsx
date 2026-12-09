@@ -7,25 +7,22 @@ import Header from './components/layout/Header';
 import PublicPriceList from './components/public/PublicPriceList';
 import LoginView from './components/auth/LoginView';
 import WorkerPortal from './components/portal/WorkerPortal';
-import AdminSidebarDrawer from './components/admin/AdminSidebarDrawer';
-import ManageUsersModal from './components/admin/ManageUsersModal';
-import ExportCsvModal from './components/admin/ExportCsvModal';
 import ResetConfirmModal from './components/admin/ResetConfirmModal';
 
 function SkyforgeShell() {
   useDocumentBranding();
 
-  const { viewMode, workerProfile, effectiveAdminUnlocked, signOut } = useForgeAuth();
+  const { viewMode, setViewMode, workerProfile, effectiveAdminUnlocked, signOut } = useForgeAuth();
 
-  const [showAdminSidebar, setShowAdminSidebar] = useState(false);
-  const [showUsersModal, setShowUsersModal] = useState(false);
-  const [showExportModal, setShowExportModal] = useState(false);
   const [showResetModal, setShowResetModal] = useState(false);
+  const [requestedTab, setRequestedTab] = useState(null);
+
+  const handleOpenAdmin = () => {
+    setViewMode('worker');
+    setRequestedTab({ tab: 'profiles', nonce: Date.now() });
+  };
 
   const handleSignOut = () => {
-    setShowAdminSidebar(false);
-    setShowUsersModal(false);
-    setShowExportModal(false);
     setShowResetModal(false);
     signOut();
   };
@@ -34,39 +31,19 @@ function SkyforgeShell() {
     <div className="min-h-screen bg-[#0c0c0e] text-zinc-100 font-sans selection:bg-amber-500/30 selection:text-amber-200">
       <Toast />
 
-      <Header
-        onOpenAdminSidebar={() => setShowAdminSidebar(true)}
-        onSignOut={handleSignOut}
-      />
+      <Header onOpenAdmin={handleOpenAdmin} onSignOut={handleSignOut} />
 
       {viewMode === 'public' && <PublicPriceList />}
       {viewMode === 'login' && <LoginView />}
       {viewMode === 'worker' && workerProfile && (
-        <WorkerPortal onOpenAdminSidebar={() => setShowAdminSidebar(true)} />
-      )}
-
-      {showAdminSidebar && effectiveAdminUnlocked && (
-        <AdminSidebarDrawer
-          onClose={() => setShowAdminSidebar(false)}
-          onOpenUsersModal={() => setShowUsersModal(true)}
-          onOpenExportModal={() => setShowExportModal(true)}
+        <WorkerPortal
+          requestedTab={requestedTab}
           onOpenResetModal={() => setShowResetModal(true)}
         />
       )}
 
-      {showUsersModal && effectiveAdminUnlocked && (
-        <ManageUsersModal onClose={() => setShowUsersModal(false)} />
-      )}
-
-      {showExportModal && effectiveAdminUnlocked && (
-        <ExportCsvModal onClose={() => setShowExportModal(false)} />
-      )}
-
       {showResetModal && effectiveAdminUnlocked && (
-        <ResetConfirmModal
-          onClose={() => setShowResetModal(false)}
-          onAfterReset={() => setShowAdminSidebar(false)}
-        />
+        <ResetConfirmModal onClose={() => setShowResetModal(false)} />
       )}
     </div>
   );
