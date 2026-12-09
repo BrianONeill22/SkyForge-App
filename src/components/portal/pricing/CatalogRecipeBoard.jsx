@@ -25,12 +25,18 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
   const [sectionTab, setSectionTab] = useState('all'); // 'all' | 'sets'
   const [catFilter, setCatFilter] = useState('All');
   const [subFilter, setSubFilter] = useState('All');
+  const [inStockOnly, setInStockOnly] = useState(false);
   const [manualOnly, setManualOnly] = useState(false);
   const [search, setSearch] = useState('');
   const [inlineNewSubCat, setInlineNewSubCat] = useState('');
 
   const setsCount = useMemo(
     () => enrichedCatalog.filter((item) => (item.bundleItems || []).length > 0).length,
+    [enrichedCatalog]
+  );
+
+  const readyWaresUnits = useMemo(
+    () => enrichedCatalog.reduce((s, c) => s + (Number(c.stock) || 0), 0),
     [enrichedCatalog]
   );
 
@@ -47,6 +53,7 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
       if (sectionTab === 'all' && subFilter !== 'All' && (item.subCategory || '') !== subFilter) {
         return false;
       }
+      if (inStockOnly && (Number(item.stock) || 0) <= 0) return false;
       if (manualOnly && !item.useCustomPrice) return false;
       if (search.trim()) {
         const q = search.toLowerCase();
@@ -56,7 +63,7 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
       }
       return true;
     });
-  }, [enrichedCatalog, sectionTab, catFilter, subFilter, manualOnly, search]);
+  }, [enrichedCatalog, sectionTab, catFilter, subFilter, inStockOnly, manualOnly, search]);
 
   const handleAddTier = (e) => {
     e.preventDefault();
@@ -103,6 +110,15 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <label className="flex items-center gap-1.5 text-[11px] text-emerald-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={inStockOnly}
+              onChange={(e) => setInStockOnly(e.target.checked)}
+              className="accent-emerald-500"
+            />
+            <span>In stock ({readyWaresUnits})</span>
+          </label>
           {manualCount > 0 && (
             <label className="flex items-center gap-1.5 text-[11px] text-amber-300 cursor-pointer">
               <input
