@@ -1,5 +1,9 @@
 const GEMINI_KEY_STORAGE = 'skyforge_gemini_api_key';
-const GEMINI_MODEL_CANDIDATES = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+const GEMINI_MODEL_CANDIDATES = [
+  'gemini-3.8-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-2.5-flash'
+];
 const MAX_IMAGE_DIMENSION = 2048;
 
 function cleanEnvValue(value) {
@@ -223,6 +227,45 @@ async function callGeminiVision({ apiKey, model, parts }) {
   return parseJsonResponseText(text);
 }
 
+function isModelUnavailableError(err) {
+  if (!err) return false;
+  if (err.status === 404 || err.status === 503) return true;
+  const msg = String(err.message || '').toLowerCase();
+  return (
+    msg.includes('no longer available') ||
+    msg.includes('not found') ||
+    msg.includes('not supported for generatecontent') ||
+    msg.includes('deprecated')
+  );
+}
+
+async function discoverFallbackFlashModel(apiKey, triedModels) {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const models = Array.isArray(data?.models) ? data.models : [];
+    const tried = new Set(triedModels);
+    const eligible = models
+      .filter(
+        (m) =>
+          Array.isArray(m.supportedGenerationMethods) &&
+          m.supportedGenerationMethods.includes('generateContent') &&
+          typeof m.name === 'string'
+      )
+      .map((m) => m.name.replace(/^models\//, ''))
+      .filter((id) => !tried.has(id) && /gemini/i.test(id) && /flash/i.test(id) && !/image|tts|audio/i.test(id));
+
+    // Prefer highest version number first
+    eligible.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+    return eligible[0] || null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Scans 1+ screenshots with Gemini Vision and returns matched + unmatched items
  * ready for user review before updating the Vault.
@@ -252,8 +295,10 @@ export async function scanVaultScreenshots({ files, materials, apiKey }) {
   let parsed = null;
   let usedModel = GEMINI_MODEL_CANDIDATES[0];
   let lastError = null;
+  const tried = [];
 
   for (const model of GEMINI_MODEL_CANDIDATES) {
+    tried.push(model);
     try {
       usedModel = model;
       parsed = await callGeminiVision({ apiKey: cleanKey, model, parts });
@@ -261,11 +306,20 @@ export async function scanVaultScreenshots({ files, materials, apiKey }) {
       break;
     } catch (err) {
       lastError = err;
-      // Only fall back to next model if model was not found / unavailable
-      if (err?.status === 404 || err?.status === 503) {
+      if (isModelUnavailableError(err)) {
         continue;
       }
       throw err;
+    }
+  }
+
+  // Auto-discover latest active Flash model if all preset IDs were deprecated
+  if ((lastError || !parsed) && isModelUnavailableError(lastError)) {
+    const discovered = await discoverFallbackFlashModel(cleanKey, tried);
+    if (discovered) {
+      usedModel = discovered;
+      parsed = await callGeminiVision({ apiKey: cleanKey, model: discovered, parts });
+      lastError = null;
     }
   }
 
