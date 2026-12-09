@@ -1,17 +1,11 @@
-import React, { useState, useMemo } from 'react';
-import { Anvil, Lock, Unlock, Users } from 'lucide-react';
-import { normalizeMemberProfessions } from '../../../data/professions';
+import React, { useState } from 'react';
+import { Lock, Unlock } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
 import SmithRosterPanel from './SmithRosterPanel';
 import UserAccountsManager from './UserAccountsManager';
-import ProfessionsPanel from './ProfessionsPanel';
 
-export default function ProfilesTab({
-  onOpenUsersModal,
-  onOpenAdminSidebar,
-  onOpenCollectionHaul
-}) {
-  const { managedUsers, smithProfiles } = useForgeLedgerContext();
+export default function ProfilesTab({ onOpenAdminSidebar }) {
+  const { managedUsers } = useForgeLedgerContext();
   const {
     workerProfile,
     activeUserRecord,
@@ -21,17 +15,8 @@ export default function ProfilesTab({
     unlockAdmin
   } = useForgeAuth();
 
-  const [subTab, setSubTab] = useState('overview'); // 'overview' | 'professions'
   const [adminPasscodeInput, setAdminPasscodeInput] = useState('');
   const [adminError, setAdminError] = useState('');
-
-  const assignedProfessionsCount = useMemo(() => {
-    const members = [...(managedUsers || []), ...(smithProfiles || [])];
-    return members.reduce(
-      (sum, m) => sum + Object.keys(normalizeMemberProfessions(m.professions).held).length,
-      0
-    );
-  }, [managedUsers, smithProfiles]);
 
   const handleUnlockSubmit = (e) => {
     e.preventDefault();
@@ -46,58 +31,7 @@ export default function ProfilesTab({
 
   return (
     <div className="space-y-4">
-      {/* Profiles Section Switcher: Overview & Access | Professions */}
-      <div className="bg-[#18181b] border border-zinc-800/90 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex p-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs">
-          <button
-            type="button"
-            onClick={() => setSubTab('overview')}
-            className={`px-3.5 py-1.5 rounded font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
-              subTab === 'overview'
-                ? 'bg-amber-500 text-zinc-950'
-                : 'text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>Overview &amp; Access</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubTab('professions')}
-            className={`px-3.5 py-1.5 rounded font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
-              subTab === 'professions'
-                ? 'bg-amber-500 text-zinc-950'
-                : 'text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            <Anvil className="w-3.5 h-3.5" />
-            <span>Professions</span>
-            {assignedProfessionsCount > 0 && (
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
-                  subTab === 'professions'
-                    ? 'bg-zinc-950/20 text-zinc-950'
-                    : 'bg-amber-500/20 text-amber-300'
-                }`}
-              >
-                {assignedProfessionsCount}
-              </span>
-            )}
-          </button>
-        </div>
-
-        <span className="text-xs text-zinc-400 hidden sm:inline">
-          {subTab === 'professions'
-            ? 'Assign Combat Skills & held Professions (Ranks 1–5) to guild members'
-            : 'Manage online presence, Smith Roster, and guild access'}
-        </span>
-      </div>
-
-      {subTab === 'professions' ? (
-        <ProfessionsPanel onOpenCollectionHaul={onOpenCollectionHaul} />
-      ) : (
-        <>
-          <div className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span
             className={`w-3 h-3 rounded-full shrink-0 ${
@@ -205,22 +139,19 @@ export default function ProfilesTab({
         <SmithRosterPanel />
       </div>
 
-          {effectiveAdminUnlocked && (
-            <div className="bg-[#18181b] border border-amber-500/30 rounded-xl p-5 space-y-4">
-              <div>
-                <h3 className="text-sm font-serif font-bold text-amber-200">
-                  User Accounts &amp; Role Permissions
-                </h3>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  Create login accounts and customize each member&apos;s role and permissions
-                  anytime.
-                </p>
-              </div>
+      {effectiveAdminUnlocked && (
+        <div className="bg-[#18181b] border border-amber-500/30 rounded-xl p-5 space-y-4">
+          <div>
+            <h3 className="text-sm font-serif font-bold text-amber-200">
+              User Accounts &amp; Role Permissions
+            </h3>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Create login accounts and customize each member&apos;s role and permissions anytime.
+            </p>
+          </div>
 
-              <UserAccountsManager showSearch />
-            </div>
-          )}
-        </>
+          <UserAccountsManager showSearch />
+        </div>
       )}
     </div>
   );

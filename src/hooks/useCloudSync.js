@@ -24,6 +24,7 @@ export function useCloudSync({
   const isApplyingRemoteRef = useRef(false);
   const hasHydratedFromCloudRef = useRef(false);
   const saveTimeoutRef = useRef(null);
+  const writeSeqRef = useRef(0);
   const applyRemoteRef = useRef(applyRemoteSnapshot);
   applyRemoteRef.current = applyRemoteSnapshot;
 
@@ -40,8 +41,19 @@ export function useCloudSync({
           onPresenceUpdate: (active) => {
             if (!cancelled) setPresenceList(active);
           },
-          onRemoteState: (data) => {
+          onRemoteState: (data, metadata) => {
             if (cancelled) return;
+            // Ignore local optimistic echoes and echoes of our own recent writes so inline edits never bounce back
+            if (hasHydratedFromCloudRef.current) {
+              if (metadata?.hasPendingWrites) return;
+              if (
+                data?.lastWriteSessionId === sessionId &&
+                (Number(data?.lastWriteSeq) || 0) <= writeSeqRef.current
+              ) {
+                return;
+              }
+            }
+
             isApplyingRemoteRef.current = true;
             applyRemoteRef.current(data);
             setTimeout(() => {
@@ -84,7 +96,7 @@ export function useCloudSync({
       activeConnection?.disconnect();
       if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     };
-  }, []);
+  }, [sessionId]);
 
   useEffect(() => {
     if (!cloudUser || !presenceColRef.current) return undefined;
@@ -102,15 +114,21 @@ export function useCloudSync({
 
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     saveTimeoutRef.current = setTimeout(async () => {
+      saveTimeoutRef.current = null;
+      const nextSeq = writeSeqRef.current + 1;
+      writeSeqRef.current = nextSeq;
       try {
-        await pushLedgerStateToCloud(sharedDocRef.current, ledgerSnapshot);
+        await pushLedgerStateToCloud(sharedDocRef.current, ledgerSnapshot, {
+          sessionId,
+          writeSeq: nextSeq
+        });
         setCloudStatus('synced');
       } catch (err) {
         setCloudStatus('offline');
         setCloudErrorMsg(err?.message || 'Failed to sync changes to cloud.');
       }
-    }, 250);
-  }, [cloudUser, ledgerSnapshot]);
+    }, 400);
+  }, [cloudUser, ledgerSnapshot, sessionId]);
 
   const presenceStats = useMemo(() => {
     const activeSessions =

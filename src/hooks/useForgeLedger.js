@@ -7,7 +7,6 @@ import {
   INITIAL_MATERIALS,
   INITIAL_CATALOG_ITEMS_RAW
 } from '../data/seedData';
-import { getLocalDateString } from '../utils/formatters';
 import {
   sanitizeCatalogArray,
   sanitizeMaterialsArray,
@@ -84,12 +83,8 @@ export function useForgeLedger({ showToast }) {
   const [sales, setSales] = useState(() => readLocalLedger('sales', []));
   const [purchases, setPurchases] = useState(() => readLocalLedger('purchases', []));
   const [orders, setOrders] = useState(() => readLocalLedger('orders', []));
-  const [supplyRecords, setSupplyRecords] = useState(() => readLocalLedger('supplyRecords', []));
   const [smithProfiles, setSmithProfiles] = useState(() => readLocalLedger('smithProfiles', []));
   const [managedUsers, setManagedUsers] = useState(() => readLocalLedger('managedUsers', []));
-  const [materialTrendHistory, setMaterialTrendHistory] = useState(() =>
-    readLocalLedger('materialTrendHistory', [])
-  );
 
   const ledgerSnapshot = useMemo(
     () => ({
@@ -103,10 +98,8 @@ export function useForgeLedger({ showToast }) {
       sales,
       purchases,
       orders,
-      supplyRecords,
       smithProfiles,
       managedUsers,
-      materialTrendHistory,
       seedCatalogPackVersion
     }),
     [
@@ -120,10 +113,8 @@ export function useForgeLedger({ showToast }) {
       sales,
       purchases,
       orders,
-      supplyRecords,
       smithProfiles,
       managedUsers,
-      materialTrendHistory,
       seedCatalogPackVersion
     ]
   );
@@ -178,25 +169,6 @@ export function useForgeLedger({ showToast }) {
   const sevenDayChartData = useMemo(() => buildSevenDayChartData(sales), [sales]);
 
   // --- SHARED STATE HELPERS ---
-  const recordStockSnapshot = useCallback((nextMaterialsList) => {
-    const today = getLocalDateString(0);
-    const byMaterial = {};
-    let totalUnits = 0;
-    nextMaterialsList.forEach((m) => {
-      const st = Number(m.stock) || 0;
-      byMaterial[m.id] = st;
-      totalUnits += st;
-    });
-
-    setMaterialTrendHistory((prev) => {
-      const filtered = prev.filter((entry) => entry.date !== today);
-      const updated = [...filtered, { date: today, totalUnits, byMaterial }].sort((a, b) =>
-        a.date.localeCompare(b.date)
-      );
-      return updated.slice(-30);
-    });
-  }, []);
-
   const applySaleInventoryDeductions = useCallback(
     ({ stockDeductions = {}, materialDeductions = {}, newCatalogEntries = [] }) => {
       if (newCatalogEntries.length > 0 || Object.keys(stockDeductions).length > 0) {
@@ -217,19 +189,17 @@ export function useForgeLedger({ showToast }) {
 
       const deductedMatIds = Object.keys(materialDeductions);
       if (deductedMatIds.length > 0) {
-        setMaterials((prev) => {
-          const nextMats = prev.map((m) =>
+        setMaterials((prev) =>
+          prev.map((m) =>
             materialDeductions[m.id]
               ? { ...m, stock: Math.max(0, (Number(m.stock) || 0) - materialDeductions[m.id]) }
               : m
-          );
-          recordStockSnapshot(nextMats);
-          return nextMats;
-        });
+          )
+        );
       }
       return deductedMatIds.length > 0;
     },
-    [recordStockSnapshot]
+    []
   );
 
   const applyLedgerData = useCallback((data) => {
@@ -256,7 +226,6 @@ export function useForgeLedger({ showToast }) {
       setSeedCatalogPackVersion(
         typeof data.seedCatalogPackVersion === 'string' ? data.seedCatalogPackVersion : ''
       );
-      // Persist merged pack version after cloud hydration lock clears so it saves once
       if (seedPersistTimerRef.current) clearTimeout(seedPersistTimerRef.current);
       seedPersistTimerRef.current = setTimeout(() => {
         setSeedCatalogPackVersion(SEED_CATALOG_PACK_VERSION);
@@ -279,12 +248,8 @@ export function useForgeLedger({ showToast }) {
     if (Array.isArray(data.sales)) setSales(data.sales);
     if (Array.isArray(data.purchases)) setPurchases(data.purchases);
     if (Array.isArray(data.orders)) setOrders(data.orders);
-    if (Array.isArray(data.supplyRecords)) setSupplyRecords(data.supplyRecords);
     if (Array.isArray(data.smithProfiles)) setSmithProfiles(data.smithProfiles);
     if (Array.isArray(data.managedUsers)) setManagedUsers(data.managedUsers);
-    if (Array.isArray(data.materialTrendHistory)) {
-      setMaterialTrendHistory(data.materialTrendHistory);
-    }
   }, []);
 
   const resetForgeToCleanSlate = useCallback(() => {
@@ -299,10 +264,8 @@ export function useForgeLedger({ showToast }) {
     setSales([]);
     setPurchases([]);
     setOrders([]);
-    setSupplyRecords([]);
     setSmithProfiles([]);
     setManagedUsers([]);
-    setMaterialTrendHistory([]);
     showToast('Forge wiped to a clean slate!');
   }, [showToast]);
 
@@ -315,7 +278,6 @@ export function useForgeLedger({ showToast }) {
     catalogItems,
     setCatalogItems,
     smeltableVaultIngots,
-    recordStockSnapshot,
     showToast
   });
 
@@ -336,20 +298,14 @@ export function useForgeLedger({ showToast }) {
     setSales,
     setPurchases,
     applySaleInventoryDeductions,
-    recordStockSnapshot,
     showToast
   });
 
   const orderActions = useOrderActions({
     enrichedCatalog,
-    resolvedMaterials,
     setOrders,
-    setSupplyRecords,
-    setMaterials,
     setSales,
-    setPurchases,
     applySaleInventoryDeductions,
-    recordStockSnapshot,
     showToast
   });
 
@@ -373,10 +329,8 @@ export function useForgeLedger({ showToast }) {
     sales,
     purchases,
     orders,
-    supplyRecords,
     smithProfiles,
     managedUsers,
-    materialTrendHistory,
     ledgerSnapshot,
     resolvedMaterials,
     materialMap,
@@ -384,7 +338,6 @@ export function useForgeLedger({ showToast }) {
     enrichedCatalog,
     dashboardStats,
     sevenDayChartData,
-    recordStockSnapshot,
     applyLedgerData,
     resetForgeToCleanSlate,
     ...materialActions,

@@ -4,6 +4,7 @@ import { useForgeLedgerContext } from '../../../context/ForgeContext';
 import { isOpenBountyMaterial, isRareMaterial } from '../../../utils/rareMaterials';
 import Modal from '../../common/Modal';
 import SearchInput from '../../common/SearchInput';
+import EditableNumberInput from '../../common/EditableNumberInput';
 
 const QUICK_PRESETS = [0, 40, 60, 100, 200, 500];
 
@@ -132,12 +133,10 @@ export default function StockThresholdsModal({ onClose }) {
                           ))}
                         </div>
 
-                        <input
-                          type="number"
-                          min="0"
+                        <EditableNumberInput
                           value={curVal}
-                          onFocus={(e) => e.target.select()}
-                          onChange={(e) => updateMaterialLowThreshold(mat.id, e.target.value)}
+                          min={0}
+                          onCommit={(val) => updateMaterialLowThreshold(mat.id, val)}
                           className="w-16 py-1 px-2 rounded-md bg-zinc-900 border border-zinc-700 focus:border-amber-500 focus:bg-zinc-950 text-center text-xs font-bold text-amber-200 tabular-nums focus:outline-none"
                         />
                       </div>

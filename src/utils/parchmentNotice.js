@@ -1,10 +1,8 @@
-import { buildSalesResourceForecast } from './forecasting.js';
 import { SMELTED_MAT_TO_CATALOG_ID } from '../data/seedData.js';
 import {
   isCommonSmeltedIngot,
   isOpenBountyMaterial,
   isRoutineLowStock,
-  isSpecialTierMaterial,
   getSuggestedRestockQty,
   RARE_MATERIALS_CALLOUT_TITLE,
   RARE_MATERIALS_CALLOUT_TEXT
@@ -82,25 +80,10 @@ function truncateText(ctx, text, maxWidth) {
  * - Never exposes internal vault stock counts or target levels.
  */
 export function buildTopNeededSupplies({
-  sales = [],
   enrichedCatalog = [],
-  catalogItems = [],
   resolvedMaterials = [],
-  orders = [],
-  supplyRecords = [],
-  lookbackDays = 14,
-  horizonDays = 7,
-  expandSmeltedToRaw = true,
-  sourceMode = 'auto', // 'auto' | 'forecast' | 'low_stock'
   maxItems = 12
 }) {
-  const incomingByMatId = {};
-  (supplyRecords || []).forEach((rec) => {
-    if (rec?.status !== 'pending' || !rec.materialId) return;
-    incomingByMatId[rec.materialId] =
-      (incomingByMatId[rec.materialId] || 0) + Math.max(0, Number(rec.qty) || 0);
-  });
-
   // Lookup catalog fallback prices in case a material's Vault buyPrice is 0 but its Catalog price was set
   const catalogById = {};
   const catalogByName = {};
@@ -127,49 +110,12 @@ export function buildTopNeededSupplies({
     return 0;
   };
 
-  const forecast = buildSalesResourceForecast({
-    sales,
-    enrichedCatalog,
-    catalogItems,
-    resolvedMaterials,
-    orders,
-    supplyRecords,
-    lookbackDays,
-    horizonDays,
-    includePendingOrders: true,
-    expandSmeltedToRaw,
-    subtractIncomingDeliveries: true
-  });
-
-  const forecastShortfalls = forecast.resourceForecast
-    .filter(
-      (row) =>
-        row.shortfall > 0 &&
-        !isSpecialTierMaterial(row.material) &&
-        !isSpecialTierMaterial(row.matId) &&
-        !isCommonSmeltedIngot(row.material) &&
-        !isCommonSmeltedIngot(row.matId)
-    )
-    .map((row) => {
-      const unitPrice = resolveMyUnitPrice(row.material, row.unitCost);
-      return {
-        matId: row.matId,
-        name: row.material.name,
-        category: row.material.category || '',
-        needQty: row.shortfall,
-        unitPrice,
-        estGold: Math.round(row.shortfall * unitPrice),
-        priority: row.urgency === 'critical' ? 'urgent' : 'high'
-      };
-    });
-
   const lowStockRows = resolvedMaterials
     .filter((m) => isRoutineLowStock(m) && !isCommonSmeltedIngot(m))
     .map((m) => {
       const stock = Number(m.stock) || 0;
-      const incoming = incomingByMatId[m.id] || 0;
       const min = Math.max(1, Number(m.lowThreshold ?? 5));
-      const needQty = getSuggestedRestockQty(m, incoming);
+      const needQty = getSuggestedRestockQty(m, 0);
       const unitPrice = resolveMyUnitPrice(m);
       return {
         matId: m.id,
@@ -214,29 +160,8 @@ export function buildTopNeededSupplies({
       return ia - ib;
     });
 
-  let combined = [];
-  let sourceLabel = '';
-
-  if (sourceMode === 'forecast') {
-    combined = forecastShortfalls;
-    sourceLabel = `${horizonDays}-Day Demand`;
-  } else if (sourceMode === 'low_stock') {
-    combined = lowStockRows;
-    sourceLabel = 'Forge Restock';
-  } else {
-    const seen = new Set();
-    forecastShortfalls.forEach((item) => {
-      seen.add(item.matId);
-      combined.push(item);
-    });
-    lowStockRows.forEach((item) => {
-      if (!seen.has(item.matId)) {
-        seen.add(item.matId);
-        combined.push(item);
-      }
-    });
-    sourceLabel = forecastShortfalls.length > 0 ? 'Priority Requisition' : 'Forge Requisition';
-  }
+  const combined = lowStockRows;
+  const sourceLabel = 'Forge Requisition';
 
   const totalFound = combined.length;
   const sliced = maxItems > 0 ? combined.slice(0, maxItems) : combined;
@@ -257,7 +182,6 @@ export function buildTopNeededSupplies({
     totalEstGold,
     unpricedCount,
     sourceLabel,
-    hasForecastShortfalls: forecastShortfalls.length > 0,
     hasLowStock: lowStockRows.length > 0
   };
 }

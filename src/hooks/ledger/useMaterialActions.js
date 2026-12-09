@@ -10,7 +10,6 @@ export function useMaterialActions({
   catalogItems,
   setCatalogItems,
   smeltableVaultIngots,
-  recordStockSnapshot,
   showToast
 }) {
   const recalculateIngotCosts = useCallback(() => {
@@ -62,8 +61,8 @@ export function useMaterialActions({
         deductions[req.materialId] = (deductions[req.materialId] || 0) + req.qty * barsCount;
       });
 
-      setMaterials((prev) => {
-        const nextMats = prev.map((m) => {
+      setMaterials((prev) =>
+        prev.map((m) => {
           let nextStock = Number(m.stock) || 0;
           if (deductions[m.id]) {
             nextStock = Math.max(0, nextStock - deductions[m.id]);
@@ -72,15 +71,13 @@ export function useMaterialActions({
             nextStock += barsCount;
           }
           return { ...m, stock: nextStock };
-        });
-        recordStockSnapshot(nextMats);
-        return nextMats;
-      });
+        })
+      );
 
       showToast(`Smelted ${barsCount}x ${targetIngot.name} & deducted ores/fuel!`);
       return true;
     },
-    [smeltableVaultIngots, materials, setMaterials, recordStockSnapshot, showToast]
+    [smeltableVaultIngots, materials, setMaterials, showToast]
   );
 
   const updateMaterialBuyPrice = useCallback(
@@ -116,27 +113,62 @@ export function useMaterialActions({
 
   const adjustMaterialStock = useCallback(
     (matId, delta) => {
-      setMaterials((prev) => {
-        const nextMats = prev.map((m) =>
+      setMaterials((prev) =>
+        prev.map((m) =>
           m.id === matId ? { ...m, stock: Math.max(0, (Number(m.stock) || 0) + delta) } : m
-        );
-        recordStockSnapshot(nextMats);
-        return nextMats;
-      });
+        )
+      );
     },
-    [setMaterials, recordStockSnapshot]
+    [setMaterials]
   );
 
   const setMaterialStockDirect = useCallback(
     (matId, rawVal) => {
-      const val = Math.max(0, Number(rawVal) || 0);
-      setMaterials((prev) => {
-        const nextMats = prev.map((m) => (m.id === matId ? { ...m, stock: val } : m));
-        recordStockSnapshot(nextMats);
-        return nextMats;
-      });
+      const val = Math.max(0, Math.floor(Number(rawVal) || 0));
+      setMaterials((prev) => prev.map((m) => (m.id === matId ? { ...m, stock: val } : m)));
     },
-    [setMaterials, recordStockSnapshot]
+    [setMaterials]
+  );
+
+  const batchUpdateMaterialStock = useCallback(
+    (updates = []) => {
+      const valid = (updates || []).filter((u) => u && u.matId);
+      if (valid.length === 0) return false;
+
+      setMaterials((prev) => {
+        const next = prev.map((m) => ({ ...m }));
+        const byId = {};
+        next.forEach((m) => {
+          byId[m.id] = m;
+        });
+
+        valid.forEach((u) => {
+          const target = byId[u.matId];
+          if (!target) return;
+          if (u.mode === 'set') {
+            target.stock = Math.max(0, Math.floor(Number(u.amount) || 0));
+          } else {
+            target.stock = Math.max(
+              0,
+              (Number(target.stock) || 0) + Math.trunc(Number(u.amount) || 0)
+            );
+          }
+        });
+        return next;
+      });
+
+      const summary =
+        valid.length === 1
+          ? `${valid[0].name}: ${
+              valid[0].mode === 'set'
+                ? `set to ${valid[0].amount}`
+                : `${valid[0].amount >= 0 ? '+' : ''}${valid[0].amount}`
+            }`
+          : `Updated stock for ${valid.length} vault materials!`;
+      showToast(summary);
+      return true;
+    },
+    [setMaterials, showToast]
   );
 
   const addMaterial = useCallback(
@@ -151,24 +183,16 @@ export function useMaterialActions({
         stock: Math.max(0, Number(stock) || 0),
         lowThreshold: 5
       };
-      setMaterials((prev) => {
-        const nextMats = [...prev, newMat];
-        recordStockSnapshot(nextMats);
-        return nextMats;
-      });
+      setMaterials((prev) => [...prev, newMat]);
       showToast(`Added ${newMat.name} to ${newMat.category}`);
       return true;
     },
-    [setMaterials, recordStockSnapshot, showToast]
+    [setMaterials, showToast]
   );
 
   const deleteMaterial = useCallback(
     (matId) => {
-      setMaterials((prev) => {
-        const nextMats = prev.filter((m) => m.id !== matId);
-        recordStockSnapshot(nextMats);
-        return nextMats;
-      });
+      setMaterials((prev) => prev.filter((m) => m.id !== matId));
       setCatalogItems((prev) =>
         prev.map((item) => ({
           ...item,
@@ -177,47 +201,7 @@ export function useMaterialActions({
       );
       showToast('Material removed from vault.');
     },
-    [setMaterials, setCatalogItems, recordStockSnapshot, showToast]
-  );
-
-  const depositCollectionBatch = useCallback(
-    ({ entries = [], collectorName = '', professionLabel = '' }) => {
-      const valid = (entries || [])
-        .map((e) => ({
-          matId: e.matId,
-          qty: Math.max(0, Math.floor(Number(e.qty) || 0))
-        }))
-        .filter((e) => e.matId && e.qty > 0);
-
-      if (valid.length === 0) {
-        showToast('Enter at least one resource quantity to deposit.', 'error');
-        return false;
-      }
-
-      const addMap = {};
-      valid.forEach((e) => {
-        addMap[e.matId] = (addMap[e.matId] || 0) + e.qty;
-      });
-
-      setMaterials((prev) => {
-        const nextMats = prev.map((m) =>
-          addMap[m.id] ? { ...m, stock: (Number(m.stock) || 0) + addMap[m.id] } : m
-        );
-        recordStockSnapshot(nextMats);
-        return nextMats;
-      });
-
-      const totalUnits = valid.reduce((s, e) => s + e.qty, 0);
-      const whoPart = collectorName ? ` (${collectorName})` : '';
-      const profPart = professionLabel ? ` ${professionLabel}` : '';
-      showToast(
-        `Deposited +${totalUnits.toLocaleString()} units across ${valid.length} ${
-          valid.length === 1 ? 'resource' : 'resources'
-        } from${profPart} haul${whoPart}!`
-      );
-      return true;
-    },
-    [setMaterials, recordStockSnapshot, showToast]
+    [setMaterials, setCatalogItems, showToast]
   );
 
   const addResourceCategory = useCallback(
@@ -241,9 +225,9 @@ export function useMaterialActions({
     resetMaterialThresholdsToDefaults,
     adjustMaterialStock,
     setMaterialStockDirect,
+    batchUpdateMaterialStock,
     addMaterial,
     deleteMaterial,
-    depositCollectionBatch,
     addResourceCategory
   };
 }

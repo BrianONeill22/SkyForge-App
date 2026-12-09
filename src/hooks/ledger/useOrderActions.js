@@ -63,14 +63,9 @@ function mergeOrderLines(existingLines, incomingLines) {
 
 export function useOrderActions({
   enrichedCatalog,
-  resolvedMaterials,
   setOrders,
-  setSupplyRecords,
-  setMaterials,
   setSales,
-  setPurchases,
   applySaleInventoryDeductions,
-  recordStockSnapshot,
   showToast
 }) {
   const resolveIncomingLines = useCallback(
@@ -166,6 +161,24 @@ export function useOrderActions({
     [addItemsToOrder]
   );
 
+  const stepOrderLineQty = useCallback(
+    (orderId, itemId, delta) => {
+      setOrders((prev) =>
+        prev
+          .map((ord) => {
+            if (ord.id !== orderId) return ord;
+            const updated = getOrderItems(ord)
+              .map((l) => (l.itemId === itemId ? { ...l, qty: l.qty + delta } : l))
+              .filter((l) => l.qty > 0);
+            if (updated.length === 0) return null;
+            return { ...ord, ...summarizeOrderLines(updated) };
+          })
+          .filter(Boolean)
+      );
+    },
+    [setOrders]
+  );
+
   const removeOrderLine = useCallback(
     (orderId, itemId) => {
       setOrders((prev) =>
@@ -256,198 +269,12 @@ export function useOrderActions({
     [setOrders]
   );
 
-  const addSupplyRecord = useCallback(
-    ({ supplierName, materialId, qty: rawQty, totalCost: rawCost, status, logExpense = true }) => {
-      if (!materialId) return false;
-      const mat = resolvedMaterials.find((m) => m.id === materialId);
-      if (!mat) return false;
-      const qty = Math.max(1, Number(rawQty) || 1);
-      const totalCost = Math.max(0, Number(rawCost) || 0);
-      const supplier = (supplierName || '').trim() || 'Mining Caravan';
-      const todayStr = getLocalDateString(0);
-      const rec = {
-        id: `sup_${Date.now()}`,
-        supplierName: supplier,
-        materialId: mat.id,
-        materialName: mat.name,
-        qty,
-        totalCost,
-        status,
-        date: todayStr
-      };
-      setSupplyRecords((prev) => [rec, ...prev]);
-      if (status === 'delivered') {
-        setMaterials((prev) => {
-          const nextMats = prev.map((m) =>
-            m.id === mat.id ? { ...m, stock: (Number(m.stock) || 0) + qty } : m
-          );
-          recordStockSnapshot(nextMats);
-          return nextMats;
-        });
-        if (logExpense && totalCost > 0 && setPurchases) {
-          setPurchases((prev) => [
-            {
-              id: `pur_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-              date: todayStr,
-              itemName: mat.name,
-              kind: 'Delivery',
-              qty,
-              unitCost: Math.round((totalCost / qty) * 100) / 100,
-              totalCost,
-              supplier
-            },
-            ...prev
-          ]);
-        }
-      }
-      showToast(`Logged material delivery for ${mat.name}!`);
-      return true;
-    },
-    [resolvedMaterials, setSupplyRecords, setMaterials, setPurchases, recordStockSnapshot, showToast]
-  );
-
-  const addBulkSupplyRecords = useCallback(
-    (items = [], { supplierName = 'Restock Caravan', status = 'pending' } = {}) => {
-      const todayStr = getLocalDateString(0);
-      const supplier = (supplierName || '').trim() || 'Restock Caravan';
-      const created = [];
-      (items || []).forEach((entry, idx) => {
-        const mat = resolvedMaterials.find((m) => m.id === entry.materialId);
-        if (!mat) return;
-        const qty = Math.max(1, Math.ceil(Number(entry.qty) || 0));
-        if (qty <= 0) return;
-        const totalCost =
-          entry.totalCost !== undefined
-            ? Math.max(0, Math.round(Number(entry.totalCost) || 0))
-            : Math.round((Number(mat.buyPrice) || 0) * qty);
-        created.push({
-          id: `sup_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
-          supplierName: supplier,
-          materialId: mat.id,
-          materialName: mat.name,
-          qty,
-          totalCost,
-          status,
-          date: todayStr
-        });
-      });
-      if (created.length === 0) return 0;
-      setSupplyRecords((prev) => [...created, ...prev]);
-      showToast(
-        `Added ${created.length} pending ${created.length === 1 ? 'delivery' : 'deliveries'} to Orders & Deliveries!`
-      );
-      return created.length;
-    },
-    [resolvedMaterials, setSupplyRecords, showToast]
-  );
-
-  const markSupplyDelivered = useCallback(
-    (rec, { logExpense = true } = {}) => {
-      const qty = Math.max(1, Number(rec.qty) || 1);
-      const totalCost = Math.max(0, Number(rec.totalCost) || 0);
-      setSupplyRecords((prev) =>
-        prev.map((r) => (r.id === rec.id ? { ...r, status: 'delivered' } : r))
-      );
-      setMaterials((prev) => {
-        const nextMats = prev.map((m) =>
-          m.id === rec.materialId ? { ...m, stock: (Number(m.stock) || 0) + qty } : m
-        );
-        recordStockSnapshot(nextMats);
-        return nextMats;
-      });
-      if (logExpense && totalCost > 0 && setPurchases) {
-        setPurchases((prev) => [
-          {
-            id: `pur_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-            date: getLocalDateString(0),
-            itemName: rec.materialName,
-            kind: 'Delivery',
-            qty,
-            unitCost: Math.round((totalCost / qty) * 100) / 100,
-            totalCost,
-            supplier: rec.supplierName || 'Mining Caravan'
-          },
-          ...prev
-        ]);
-      }
-      showToast(
-        `Received ${qty}× ${rec.materialName} into vault${
-          logExpense && totalCost > 0 ? ` (-${totalCost}g logged)` : ''
-        }!`
-      );
-    },
-    [setSupplyRecords, setMaterials, setPurchases, recordStockSnapshot, showToast]
-  );
-
-  const markAllPendingSuppliesDelivered = useCallback(
-    (pendingList = [], { logExpense = true } = {}) => {
-      const targets = pendingList.filter((r) => r && r.status === 'pending');
-      if (targets.length === 0) return 0;
-      const targetIds = new Set(targets.map((r) => r.id));
-      const addByMatId = {};
-      const todayStr = getLocalDateString(0);
-      const purchaseEntries = [];
-
-      targets.forEach((rec, idx) => {
-        const qty = Math.max(1, Number(rec.qty) || 1);
-        const totalCost = Math.max(0, Number(rec.totalCost) || 0);
-        addByMatId[rec.materialId] = (addByMatId[rec.materialId] || 0) + qty;
-        if (logExpense && totalCost > 0) {
-          purchaseEntries.push({
-            id: `pur_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
-            date: todayStr,
-            itemName: rec.materialName,
-            kind: 'Delivery',
-            qty,
-            unitCost: Math.round((totalCost / qty) * 100) / 100,
-            totalCost,
-            supplier: rec.supplierName || 'Mining Caravan'
-          });
-        }
-      });
-
-      setSupplyRecords((prev) =>
-        prev.map((r) => (targetIds.has(r.id) ? { ...r, status: 'delivered' } : r))
-      );
-      setMaterials((prev) => {
-        const nextMats = prev.map((m) =>
-          addByMatId[m.id] ? { ...m, stock: (Number(m.stock) || 0) + addByMatId[m.id] } : m
-        );
-        recordStockSnapshot(nextMats);
-        return nextMats;
-      });
-      if (purchaseEntries.length > 0 && setPurchases) {
-        setPurchases((prev) => [...purchaseEntries, ...prev]);
-      }
-
-      const totalSpent = purchaseEntries.reduce((s, p) => s + p.totalCost, 0);
-      showToast(
-        `Received all ${targets.length} pending deliveries into vault${
-          totalSpent > 0 ? ` (-${totalSpent.toLocaleString()}g logged)` : ''
-        }!`
-      );
-      return targets.length;
-    },
-    [setSupplyRecords, setMaterials, setPurchases, recordStockSnapshot, showToast]
-  );
-
-  const deleteSupplyRecord = useCallback(
-    (recId) => {
-      setSupplyRecords((prev) => prev.filter((r) => r.id !== recId));
-    },
-    [setSupplyRecords]
-  );
-
   return {
     addOrder,
     addItemsToOrder,
+    stepOrderLineQty,
     removeOrderLine,
     completeOrder,
-    deleteOrder,
-    addSupplyRecord,
-    addBulkSupplyRecords,
-    markSupplyDelivered,
-    markAllPendingSuppliesDelivered,
-    deleteSupplyRecord
+    deleteOrder
   };
 }

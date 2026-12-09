@@ -10,9 +10,7 @@ import {
   TrendingUp
 } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
-import { buildSalesResourceForecast } from '../../../utils/forecasting';
 import {
-  isSpecialTierMaterial,
   isRoutineLowStock,
   getSuggestedRestockQty
 } from '../../../utils/rareMaterials';
@@ -22,13 +20,6 @@ import EditSaleModal from './EditSaleModal';
 import EditPurchaseModal from './EditPurchaseModal';
 
 const PAGE_STEP = 15;
-
-function fmtRunwayShort(days) {
-  if (!Number.isFinite(days)) return '—';
-  if (days <= 0) return 'Out';
-  if (days < 1) return '<1d';
-  return `${days.toFixed(1)}d`;
-}
 
 function fmtCompactGold(val) {
   const num = Number(val) || 0;
@@ -40,11 +31,8 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
   const {
     sales,
     purchases,
-    catalogItems,
-    enrichedCatalog,
     resolvedMaterials,
     orders,
-    supplyRecords,
     dashboardStats,
     deleteSale,
     deletePurchase
@@ -66,72 +54,38 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
     [resolvedMaterials]
   );
 
-  // Lightweight 7-day attention check (only renders when something needs action)
+  // Simple low-stock + pending orders attention check
   const attention = useMemo(() => {
-    const forecast = buildSalesResourceForecast({
-      sales,
-      enrichedCatalog,
-      catalogItems,
-      resolvedMaterials,
-      orders,
-      supplyRecords,
-      lookbackDays: 14,
-      horizonDays: 7,
-      includePendingOrders: true,
-      subtractIncomingDeliveries: true
-    });
+    const lowMaterials = resolvedMaterials
+      .filter((m) => isRoutineLowStock(m))
+      .sort((a, b) => (Number(a.stock) || 0) - (Number(b.stock) || 0));
 
-    const shortfalls = forecast.resourceForecast.filter(
-      (r) =>
-        r.shortfall > 0 &&
-        !isSpecialTierMaterial(r.material) &&
-        !isSpecialTierMaterial(r.matId)
+    const outCount = lowMaterials.filter((m) => (Number(m.stock) || 0) <= 0).length;
+    const totalRestockCost = lowMaterials.reduce(
+      (sum, m) => sum + getSuggestedRestockQty(m) * (Number(m.buyPrice) || 0),
+      0
     );
-    const criticalCount = shortfalls.filter((r) => r.urgency === 'critical').length;
-
-    const lowStockFallback =
-      shortfalls.length === 0
-        ? resolvedMaterials
-            .filter((m) => isRoutineLowStock(m))
-            .sort((a, b) => (Number(a.stock) || 0) - (Number(b.stock) || 0))
-        : [];
-
     const pendingOrdersCount = orders.filter((o) => o.status === 'pending').length;
-    const totalRestockCost = shortfalls.reduce((s, r) => s + (r.estimatedRestockCost || 0), 0);
 
     return {
-      shortfalls,
-      criticalCount,
-      lowStockFallback,
-      pendingOrdersCount,
+      lowMaterials,
+      outCount,
       totalRestockCost,
-      hasAny:
-        shortfalls.length > 0 || lowStockFallback.length > 0 || pendingOrdersCount > 0
+      pendingOrdersCount,
+      hasAny: lowMaterials.length > 0 || pendingOrdersCount > 0
     };
-  }, [sales, enrichedCatalog, catalogItems, resolvedMaterials, orders, supplyRecords]);
+  }, [resolvedMaterials, orders]);
 
   const handleQuickRestockAttention = () => {
-    if (!onOpenRestockPurchase) return;
-    if (attention.shortfalls.length > 0) {
-      onOpenRestockPurchase(
-        attention.shortfalls.map((r) => ({ matId: r.matId, qty: r.shortfall })),
-        {
-          title: `Restock ${attention.shortfalls.length} 7-Day Shortfalls`,
-          subtitle: 'Pre-filled from your current sales pace & pending orders.'
-        }
-      );
-      return;
-    }
-    if (attention.lowStockFallback.length > 0) {
-      const items = attention.lowStockFallback
-        .map((m) => ({ matId: m.id, qty: getSuggestedRestockQty(m) }))
-        .filter((i) => i.qty > 0);
-      if (items.length === 0) return;
-      onOpenRestockPurchase(items, {
-        title: `Restock ${items.length} Low-Stock Materials`,
-        subtitle: 'Pre-filled to top up low materials to their Min target.'
-      });
-    }
+    if (!onOpenRestockPurchase || attention.lowMaterials.length === 0) return;
+    const items = attention.lowMaterials
+      .map((m) => ({ matId: m.id, qty: getSuggestedRestockQty(m) }))
+      .filter((i) => i.qty > 0);
+    if (items.length === 0) return;
+    onOpenRestockPurchase(items, {
+      title: `Restock ${items.length} Low-Stock Materials`,
+      subtitle: 'Pre-filled to top up low materials to their target stock.'
+    });
   };
 
   const marginRatio =
@@ -195,11 +149,11 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
 
   return (
     <div className="space-y-4">
-      {/* Compact "Needs Attention" Strip — only renders when resources or orders need action */}
+      {/* Compact Low-Stock & Pending Orders Strip */}
       {attention.hasAny && (
         <div
           className={`rounded-xl px-4 py-3 border flex flex-wrap items-center justify-between gap-3 ${
-            attention.criticalCount > 0
+            attention.outCount > 0
               ? 'bg-red-950/30 border-red-500/40'
               : 'bg-amber-950/25 border-amber-500/35'
           }`}
@@ -207,65 +161,43 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <span
               className={`inline-flex items-center gap-1.5 text-xs font-bold shrink-0 ${
-                attention.criticalCount > 0 ? 'text-red-300' : 'text-amber-300'
+                attention.outCount > 0 ? 'text-red-300' : 'text-amber-300'
               }`}
             >
               <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>
-                {attention.criticalCount > 0 ? 'Running Low Soon:' : 'Needs Attention:'}
-              </span>
+              <span>{attention.outCount > 0 ? 'Out / Low Stock:' : 'Low Stock:'}</span>
             </span>
 
-            {attention.shortfalls.length > 0 ? (
+            {attention.lowMaterials.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
-                {attention.shortfalls.slice(0, 3).map((row) => (
+                {attention.lowMaterials.slice(0, 4).map((mat) => {
+                  const isOut = (Number(mat.stock) || 0) <= 0;
+                  return (
+                    <button
+                      key={mat.id}
+                      type="button"
+                      onClick={() => onNavigateTab?.('stock')}
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border tabular-nums cursor-pointer transition-colors ${
+                        isOut
+                          ? 'bg-red-500/15 border-red-500/40 text-red-200 hover:bg-red-500/25'
+                          : 'bg-amber-500/15 border-amber-500/40 text-amber-200 hover:bg-amber-500/25'
+                      }`}
+                    >
+                      {mat.name} <span className="opacity-80">• {mat.stock} left</span>
+                    </button>
+                  );
+                })}
+                {attention.lowMaterials.length > 4 && (
                   <button
-                    key={row.matId}
                     type="button"
-                    onClick={() => onNavigateTab?.('stats', 'resources')}
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border tabular-nums cursor-pointer transition-colors ${
-                      row.urgency === 'critical'
-                        ? 'bg-red-500/15 border-red-500/40 text-red-200 hover:bg-red-500/25'
-                        : 'bg-amber-500/15 border-amber-500/40 text-amber-200 hover:bg-amber-500/25'
-                    }`}
-                  >
-                    {row.material.name}{' '}
-                    <span className="opacity-80">• {fmtRunwayShort(row.daysOfCover)}</span>
-                  </button>
-                ))}
-                {attention.shortfalls.length > 3 && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigateTab?.('stats', 'resources')}
+                    onClick={() => onNavigateTab?.('stock')}
                     className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-zinc-900/90 border border-zinc-700 text-zinc-300 hover:text-amber-200 cursor-pointer"
                   >
-                    +{attention.shortfalls.length - 3} more
+                    +{attention.lowMaterials.length - 4} more
                   </button>
                 )}
               </div>
-            ) : attention.lowStockFallback.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {attention.lowStockFallback.slice(0, 3).map((mat) => (
-                  <button
-                    key={mat.id}
-                    type="button"
-                    onClick={() => onNavigateTab?.('stats', 'resources')}
-                    className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 border border-amber-500/40 text-amber-200 hover:bg-amber-500/25 tabular-nums cursor-pointer transition-colors"
-                  >
-                    {mat.name} <span className="opacity-80">• {mat.stock} left</span>
-                  </button>
-                ))}
-                {attention.lowStockFallback.length > 3 && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigateTab?.('stats', 'resources')}
-                    className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-zinc-900/90 border border-zinc-700 text-zinc-300 hover:text-amber-200 cursor-pointer"
-                  >
-                    +{attention.lowStockFallback.length - 3} low
-                  </button>
-                )}
-              </div>
-            ) : null}
+            )}
 
             {attention.pendingOrdersCount > 0 && (
               <button
@@ -285,7 +217,7 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
           <div className="flex items-center gap-2 shrink-0">
             {canLogSalesPurchases &&
               onOpenRestockPurchase &&
-              (attention.shortfalls.length > 0 || attention.lowStockFallback.length > 0) && (
+              attention.lowMaterials.length > 0 && (
                 <button
                   type="button"
                   onClick={handleQuickRestockAttention}
@@ -293,19 +225,19 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
                 >
                   <PackagePlus className="w-3.5 h-3.5" />
                   <span>
-                    Restock{' '}
-                    {attention.shortfalls.length > 0 && attention.totalRestockCost > 0
+                    Restock Low{' '}
+                    {attention.totalRestockCost > 0
                       ? `(~${fmtCompactGold(attention.totalRestockCost)})`
-                      : `(${attention.shortfalls.length || attention.lowStockFallback.length})`}
+                      : `(${attention.lowMaterials.length})`}
                   </span>
                 </button>
               )}
             <button
               type="button"
-              onClick={() => onNavigateTab?.('stats', 'resources')}
+              onClick={() => onNavigateTab?.('stock')}
               className="px-2.5 py-1 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-semibold text-xs flex items-center gap-1 cursor-pointer transition-colors"
             >
-              <span>Forecast</span>
+              <span>Vault</span>
               <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
             </button>
           </div>
@@ -383,7 +315,7 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
         </div>
       </div>
 
-      {/* Focused Unified Transaction Ledger (no chart clutter) */}
+      {/* Focused Unified Transaction Ledger */}
       <div className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -397,11 +329,11 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
             </div>
             <button
               type="button"
-              onClick={() => onNavigateTab?.('stats', 'money')}
+              onClick={() => onNavigateTab?.('stats')}
               className="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-amber-500/40 text-[11px] font-semibold text-amber-300 flex items-center gap-1 cursor-pointer transition-colors"
             >
               <TrendingUp className="w-3 h-3" />
-              <span>Stats &amp; Trends</span>
+              <span>Sales Charts</span>
             </button>
           </div>
 

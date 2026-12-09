@@ -11,6 +11,7 @@ export default function CustomerOrdersPanel() {
     sales,
     enrichedCatalog,
     addOrder,
+    stepOrderLineQty,
     removeOrderLine,
     completeOrder,
     deleteOrder
@@ -440,7 +441,28 @@ export default function CustomerOrdersPanel() {
                         {line.itemName}
                       </span>
                       <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                        <span className="text-[11px] text-zinc-400">
+                        {canManageOrders && ord.status === 'pending' && (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => stepOrderLineQty(ord.id, line.itemId, -1)}
+                              disabled={line.qty <= 1 && lines.length <= 1}
+                              title="Decrease quantity"
+                              className="p-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-100 disabled:opacity-40 cursor-pointer"
+                            >
+                              <Minus className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => stepOrderLineQty(ord.id, line.itemId, 1)}
+                              title="Increase quantity"
+                              className="p-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
+                        )}
+                        <span className="text-[11px] text-zinc-400 min-w-[44px] text-right">
                           {(line.agreedUnitPrice * line.qty).toLocaleString()}g
                         </span>
                         {canManageOrders && ord.status === 'pending' && lines.length > 1 && (

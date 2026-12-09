@@ -42,10 +42,7 @@ function SkyforgeShell() {
       {viewMode === 'public' && <PublicPriceList />}
       {viewMode === 'login' && <LoginView />}
       {viewMode === 'worker' && workerProfile && (
-        <WorkerPortal
-          onOpenUsersModal={() => setShowUsersModal(true)}
-          onOpenAdminSidebar={() => setShowAdminSidebar(true)}
-        />
+        <WorkerPortal onOpenAdminSidebar={() => setShowAdminSidebar(true)} />
       )}
 
       {showAdminSidebar && effectiveAdminUnlocked && (

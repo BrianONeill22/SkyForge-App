@@ -73,7 +73,7 @@ export async function connectCloudLedger({
       stateDocRef,
       (snap) => {
         if (snap.exists()) {
-          onRemoteState(snap.data() || {});
+          onRemoteState(snap.data() || {}, snap.metadata);
         }
         onStatusChange('synced', '');
       },
@@ -94,11 +94,13 @@ export async function connectCloudLedger({
   };
 }
 
-export async function pushLedgerStateToCloud(stateDocRef, snapshot) {
+export async function pushLedgerStateToCloud(stateDocRef, snapshot, meta = {}) {
   await setDoc(
     stateDocRef,
     {
       ...snapshot,
+      ...(meta.sessionId ? { lastWriteSessionId: meta.sessionId } : {}),
+      ...(meta.writeSeq ? { lastWriteSeq: meta.writeSeq } : {}),
       updatedAt: new Date().toISOString()
     },
     { merge: true }

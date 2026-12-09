@@ -1,19 +1,13 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
-  Anvil,
-  Axe,
   Coins,
-  Crosshair,
   Flame,
   Hammer,
   Lock,
   Package,
   PackagePlus,
-  Pickaxe,
-  Scissors,
   Scroll,
   ScrollText,
-  Shield,
   TrendingUp,
   Users
 } from 'lucide-react';
@@ -22,7 +16,6 @@ import {
   useForgeLedgerContext,
   useForgeToast
 } from '../../context/ForgeContext';
-import { getHeldCollectionProfessions } from '../../data/professions';
 import {
   buildTopNeededSupplies,
   renderParchmentNoticeCanvas,
@@ -37,25 +30,15 @@ import PricingTab from './pricing/PricingTab';
 import ProfilesTab from './profiles/ProfilesTab';
 import SmeltRecipesModal from './stock/SmeltRecipesModal';
 import SmeltBatchModal from './stock/SmeltBatchModal';
-import CollectionDepositModal from './stock/CollectionDepositModal';
 import ParchmentNoticeModal from './stock/ParchmentNoticeModal';
 import RecordSaleModal from './dashboard/RecordSaleModal';
 import RecordPurchaseModal from './dashboard/RecordPurchaseModal';
 
-const COLLECTION_ICON_MAP = {
-  Pickaxe,
-  Axe,
-  Crosshair,
-  Anvil,
-  Scissors,
-  Shield
-};
-
 const WORKER_TABS = [
   { id: 'dashboard', label: 'Sales & Ledger', shortLabel: 'Ledger', icon: Coins },
-  { id: 'orders', label: 'Orders & Deliveries', shortLabel: 'Orders', icon: Scroll },
+  { id: 'orders', label: 'Customer Orders', shortLabel: 'Orders', icon: Scroll },
   { id: 'stock', label: 'Vault & Stock', shortLabel: 'Vault', icon: Package },
-  { id: 'stats', label: 'Stats & Trends', shortLabel: 'Stats', icon: TrendingUp },
+  { id: 'stats', label: 'Sales Charts', shortLabel: 'Stats', icon: TrendingUp },
   { id: 'pricing', label: 'Recipes & Margin', shortLabel: 'Pricing', icon: Hammer },
   { id: 'profiles', label: 'Profiles & Access', shortLabel: 'Guild', icon: Users }
 ];
@@ -75,80 +58,28 @@ function getInitialPortalTab() {
   return 'dashboard';
 }
 
-export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
+export default function WorkerPortal({ onOpenAdminSidebar }) {
   const {
     workerProfile,
-    activeUserRecord,
     canLogSalesPurchases,
     canManageOrders,
     canEditStock,
     canEditRecipes
   } = useForgeAuth();
   const {
-    sales,
     enrichedCatalog,
-    catalogItems,
     orders,
-    supplyRecords,
     resolvedMaterials,
-    smeltableVaultIngots,
-    managedUsers,
-    smithProfiles
+    smeltableVaultIngots
   } = useForgeLedgerContext();
   const { showToast } = useForgeToast();
 
   const [activeTab, setActiveTabState] = useState(getInitialPortalTab);
-  const [statsViewRequest, setStatsViewRequest] = useState(null); // { view: 'money' | 'resources', nonce: number }
   const [showSmeltRecipesModal, setShowSmeltRecipesModal] = useState(false);
   const [showRecordSaleModal, setShowRecordSaleModal] = useState(false);
   const [purchaseDraft, setPurchaseDraft] = useState(null); // null | { items?: [], title?, subtitle? }
   const [smeltModalIngotId, setSmeltModalIngotId] = useState(null);
-  const [collectionModalOpts, setCollectionModalOpts] = useState(null); // null | { memberKey?, professionId? }
   const [parchmentModalOpts, setParchmentModalOpts] = useState(null);
-
-  // Determine profession-based collection button (personal account first, or guild roster for passcode sessions)
-  const collectionQuickAction = useMemo(() => {
-    if (!canEditStock) return null;
-
-    if (activeUserRecord) {
-      const ownHeld = getHeldCollectionProfessions(activeUserRecord.professions);
-      if (ownHeld.length === 0) return null;
-      const primary = ownHeld[0];
-      return {
-        memberKey: `user:${activeUserRecord.id}`,
-        icon: COLLECTION_ICON_MAP[primary.icon] || Pickaxe,
-        label: ownHeld.length === 1 ? `${primary.name} Haul` : 'Log Haul',
-        shortLabel: ownHeld.length === 1 ? primary.name : 'Haul',
-        tooltip: ownHeld.map((p) => `${p.name} (${p.collection.shortLabel})`).join(' • ')
-      };
-    }
-
-    // Passcode session fallback: use first guild member with held collection professions
-    const allWithProfs = [
-      ...(managedUsers || []).map((u) => ({
-        key: `user:${u.id}`,
-        held: getHeldCollectionProfessions(u.professions)
-      })),
-      ...(smithProfiles || []).map((p) => ({
-        key: `roster:${p.id}`,
-        held: getHeldCollectionProfessions(p.professions)
-      }))
-    ].filter((m) => m.held.length > 0);
-
-    if (allWithProfs.length === 0) return null;
-    const first = allWithProfs[0];
-    const primary = first.held[0];
-    return {
-      memberKey: first.key,
-      icon: COLLECTION_ICON_MAP[primary.icon] || Pickaxe,
-      label:
-        allWithProfs.length === 1 && first.held.length === 1
-          ? `${primary.name} Haul`
-          : 'Log Haul',
-      shortLabel: 'Haul',
-      tooltip: first.held.map((p) => `${p.name} (${p.collection.shortLabel})`).join(' • ')
-    };
-  }, [canEditStock, activeUserRecord, managedUsers, smithProfiles]);
 
   const handleOpenRestockPurchase = useCallback((items = [], opts = {}) => {
     setPurchaseDraft({
@@ -158,58 +89,31 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
     });
   }, []);
 
-  const handleGenerateParchment = useCallback(
-    async (opts = {}) => {
-      const sourceMode = opts.sourceMode || 'auto';
-      const expandSmeltedToRaw =
-        opts.expandSmeltedToRaw !== undefined ? opts.expandSmeltedToRaw : true;
-      const horizonDays = opts.horizonDays || 7;
-      const lookbackDays = opts.lookbackDays !== undefined ? opts.lookbackDays : 14;
+  const handleGenerateParchment = useCallback(async () => {
+    const needed = buildTopNeededSupplies({
+      enrichedCatalog,
+      resolvedMaterials,
+      maxItems: 10
+    });
+    const canvas = renderParchmentNoticeCanvas({
+      items: needed.items,
+      openBountyItems: needed.openBountyItems,
+      hiddenCount: needed.hiddenCount,
+      totalUnits: needed.totalUnits,
+      totalEstGold: needed.totalEstGold,
+      sourceLabel: needed.sourceLabel,
+      showPrices: true
+    });
+    const copyRes = await copyParchmentCanvasToClipboard(canvas);
+    if (copyRes.ok) {
+      showToast('Parchment notice copied to clipboard! Paste anywhere with Ctrl+V.');
+    }
+    setParchmentModalOpts({ initialCopied: copyRes.ok });
+  }, [enrichedCatalog, resolvedMaterials, showToast]);
 
-      // Render synchronously during the click gesture and copy immediately to clipboard
-      const needed = buildTopNeededSupplies({
-        sales,
-        enrichedCatalog,
-        catalogItems,
-        resolvedMaterials,
-        orders,
-        supplyRecords,
-        lookbackDays,
-        horizonDays,
-        expandSmeltedToRaw,
-        sourceMode,
-        maxItems: 10
-      });
-      const canvas = renderParchmentNoticeCanvas({
-        items: needed.items,
-        openBountyItems: needed.openBountyItems,
-        hiddenCount: needed.hiddenCount,
-        totalUnits: needed.totalUnits,
-        totalEstGold: needed.totalEstGold,
-        sourceLabel: needed.sourceLabel,
-        showPrices: true
-      });
-      const copyRes = await copyParchmentCanvasToClipboard(canvas);
-      if (copyRes.ok) {
-        showToast('Parchment notice copied to clipboard! Paste anywhere with Ctrl+V.');
-      }
-      setParchmentModalOpts({
-        initialSourceMode: sourceMode,
-        initialExpandRaw: expandSmeltedToRaw,
-        initialHorizonDays: horizonDays,
-        initialLookbackDays: lookbackDays,
-        initialCopied: copyRes.ok
-      });
-    },
-    [sales, enrichedCatalog, catalogItems, resolvedMaterials, orders, supplyRecords, showToast]
-  );
-
-  const setActiveTab = useCallback((tabId, subView) => {
+  const setActiveTab = useCallback((tabId) => {
     if (!VALID_TAB_IDS.has(tabId)) return;
     setActiveTabState(tabId);
-    if (tabId === 'stats' && subView) {
-      setStatsViewRequest({ view: subView, nonce: Date.now() });
-    }
     try {
       window.sessionStorage.setItem(TAB_STORAGE_KEY, tabId);
       if (window.location.hash !== `#${tabId}`) {
@@ -232,15 +136,13 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
   }, []);
 
   const tabBadges = useMemo(() => {
-    const pendingOrdersCount =
-      orders.filter((o) => o.status === 'pending').length +
-      supplyRecords.filter((s) => s.status === 'pending').length;
+    const pendingOrdersCount = orders.filter((o) => o.status === 'pending').length;
     const lowStockCount = resolvedMaterials.filter((m) => isRoutineLowStock(m)).length;
     return {
       orders: pendingOrdersCount,
       stock: lowStockCount
     };
-  }, [orders, supplyRecords, resolvedMaterials]);
+  }, [orders, resolvedMaterials]);
 
   const handleOpenSmeltBatch = useCallback(
     (ingotId) => {
@@ -303,7 +205,7 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
             })}
           </nav>
 
-          {/* Persistent Quick Actions — clear visual hierarchy */}
+          {/* Persistent Quick Actions */}
           {hasQuickActions && (
             <div className="bg-[#141418] border border-zinc-800/90 rounded-xl p-2.5 space-y-2 shadow-lg shadow-black/20">
               <div className="px-1 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
@@ -349,36 +251,15 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
                 </div>
               )}
 
-              <div className={collectionQuickAction ? 'grid grid-cols-2 gap-1.5' : ''}>
-                {collectionQuickAction && (() => {
-                  const HaulIcon = collectionQuickAction.icon;
-                  return (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCollectionModalOpts({ memberKey: collectionQuickAction.memberKey })
-                      }
-                      title={`Deposit collected resources to vault: ${collectionQuickAction.tooltip}`}
-                      className="py-1.5 px-2 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-200 font-semibold text-[11px] flex items-center justify-center gap-1 cursor-pointer transition-colors"
-                    >
-                      <HaulIcon className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                      <span className="truncate">{collectionQuickAction.shortLabel}</span>
-                    </button>
-                  );
-                })()}
-
-                <button
-                  type="button"
-                  onClick={() => handleGenerateParchment()}
-                  title="Generate & copy Jorrvaskr Restock Parchment"
-                  className={`${
-                    collectionQuickAction ? '' : 'w-full'
-                  } py-1.5 px-2 rounded-lg bg-zinc-950/70 hover:bg-zinc-900 border border-zinc-800 hover:border-amber-500/35 text-zinc-300 hover:text-amber-200 font-medium text-[11px] flex items-center justify-center gap-1 cursor-pointer transition-colors`}
-                >
-                  <ScrollText className="w-3.5 h-3.5 text-amber-400/80 shrink-0" />
-                  <span className="truncate">Parchment</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleGenerateParchment}
+                title="Generate & copy Jorrvaskr Restock Parchment"
+                className="w-full py-1.5 px-2 rounded-lg bg-zinc-950/70 hover:bg-zinc-900 border border-zinc-800 hover:border-amber-500/35 text-zinc-300 hover:text-amber-200 font-medium text-[11px] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <ScrollText className="w-3.5 h-3.5 text-amber-400/80 shrink-0" />
+                <span>Restock Parchment</span>
+              </button>
             </div>
           )}
 
@@ -413,7 +294,7 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
                         className="flex-1 sm:flex-none py-2 px-3 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <PackagePlus className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>Purchase</span>
+                        <span>Buy</span>
                       </button>
                     </>
                   )}
@@ -427,24 +308,9 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
                       <span>Smelt</span>
                     </button>
                   )}
-                  {collectionQuickAction && (() => {
-                    const HaulIcon = collectionQuickAction.icon;
-                    return (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setCollectionModalOpts({ memberKey: collectionQuickAction.memberKey })
-                        }
-                        className="flex-1 sm:flex-none py-2 px-3 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-200 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <HaulIcon className="w-3.5 h-3.5 text-sky-300" />
-                        <span>{collectionQuickAction.shortLabel}</span>
-                      </button>
-                    );
-                  })()}
                   <button
                     type="button"
-                    onClick={() => handleGenerateParchment()}
+                    onClick={handleGenerateParchment}
                     className="flex-1 sm:flex-none py-2 px-3 rounded-lg bg-amber-950/60 hover:bg-amber-900/60 border border-amber-500/35 text-amber-200 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <ScrollText className="w-3.5 h-3.5 text-amber-400" />
@@ -463,10 +329,7 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
 
           {activeTab === 'dashboard' && (
             <DashboardTab
-              onOpenQuickSale={() => setShowRecordSaleModal(true)}
               onOpenRestockPurchase={handleOpenRestockPurchase}
-              onOpenSmeltBatch={handleOpenSmeltBatch}
-              onGenerateParchment={handleGenerateParchment}
               onNavigateTab={setActiveTab}
             />
           )}
@@ -476,26 +339,14 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
               onOpenSmeltRecipes={() => setShowSmeltRecipesModal(true)}
               onOpenSmeltBatch={handleOpenSmeltBatch}
               onOpenRestockPurchase={handleOpenRestockPurchase}
-              onNavigateTab={setActiveTab}
             />
           )}
-          {activeTab === 'stats' && (
-            <StatsTab
-              requestedSubTab={statsViewRequest}
-              onOpenRestockPurchase={handleOpenRestockPurchase}
-              onOpenSmeltBatch={handleOpenSmeltBatch}
-              onGenerateParchment={handleGenerateParchment}
-            />
-          )}
+          {activeTab === 'stats' && <StatsTab />}
           {activeTab === 'pricing' && (
             <PricingTab onOpenSmeltRecipes={() => setShowSmeltRecipesModal(true)} />
           )}
           {activeTab === 'profiles' && (
-            <ProfilesTab
-              onOpenUsersModal={onOpenUsersModal}
-              onOpenAdminSidebar={onOpenAdminSidebar}
-              onOpenCollectionHaul={(opts) => setCollectionModalOpts(opts || {})}
-            />
+            <ProfilesTab onOpenAdminSidebar={onOpenAdminSidebar} />
           )}
         </div>
       </div>
@@ -552,13 +403,6 @@ export default function WorkerPortal({ onOpenUsersModal, onOpenAdminSidebar }) {
         <SmeltBatchModal
           initialIngotId={smeltModalIngotId}
           onClose={() => setSmeltModalIngotId(null)}
-        />
-      )}
-      {collectionModalOpts && canEditStock && (
-        <CollectionDepositModal
-          initialMemberKey={collectionModalOpts.memberKey}
-          initialProfessionId={collectionModalOpts.professionId}
-          onClose={() => setCollectionModalOpts(null)}
         />
       )}
       {showSmeltRecipesModal && (

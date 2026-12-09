@@ -104,8 +104,8 @@ export default function AdminSidebarDrawer({
               Full Forge Backup &amp; Restore
             </h4>
             <p className="text-xs text-zinc-500">
-              Save all prices, recipes, stock, orders, deliveries, user accounts, and trend history
-              to a single .json file.
+              Save all prices, recipes, stock, orders, sales, purchases, and user accounts to a
+              single .json file.
             </p>
             <button
               type="button"

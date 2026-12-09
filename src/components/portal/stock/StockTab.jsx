@@ -1,46 +1,126 @@
 import React, { useState, useMemo, useRef } from 'react';
 import {
   AlertTriangle,
-  Compass,
+  Edit3,
   Flame,
   Layers,
   Minus,
   PackagePlus,
   Plus,
   RefreshCw,
+  RotateCcw,
   SlidersHorizontal,
   Target,
-  X
+  X,
+  Zap
 } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
-import { buildSalesResourceForecast } from '../../../utils/forecasting';
 import {
   isRareMaterial,
   isOpenBountyMaterial,
-  isSpecialTierMaterial,
   isRoutineLowStock,
   getSuggestedRestockQty
 } from '../../../utils/rareMaterials';
 import ActionMenu from '../../common/ActionMenu';
 import SearchInput from '../../common/SearchInput';
 import ConfirmDeleteButton from '../../common/ConfirmDeleteButton';
+import EditableNumberInput from '../../common/EditableNumberInput';
 import VaultQuickAdd from './VaultQuickAdd';
 import StockThresholdsModal from './StockThresholdsModal';
+import EditCatalogItemModal from '../pricing/EditCatalogItemModal';
 
 const HIDE_TIP_STORAGE_KEY = 'skyforge_hide_vault_fast_entry_tip';
 
-function fmtRunwayBadge(days) {
-  if (!Number.isFinite(days)) return null;
-  if (days <= 0) return 'Out';
-  if (days < 1) return '<1d';
-  return `${days.toFixed(1)}d`;
+/**
+ * Parses fast vault stock commands separated by commas or semicolons:
+ *   "+120 iron, -20 charcoal, =50 leather"
+ *   "120 iron"   -> add 120 to best-matching material
+ *   "-15 coke"   -> subtract 15
+ *   "=200 steel" -> set exact stock to 200
+ *   "iron +50"   -> add 50
+ */
+function parseVaultBatchCommand(rawInput, materials) {
+  const trimmed = String(rawInput || '').trim();
+  if (!trimmed) return { valid: [], unmatched: [] };
+
+  const segments = trimmed
+    .split(/[,;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const valid = [];
+  const unmatched = [];
+
+  const findBestMaterial = (queryRaw) => {
+    const q = queryRaw.trim().toLowerCase();
+    if (!q) return null;
+    const exact = materials.find((m) => m.name.toLowerCase() === q);
+    if (exact) return exact;
+    const starts = materials.find((m) => m.name.toLowerCase().startsWith(q));
+    if (starts) return starts;
+    const includes = materials.find((m) => m.name.toLowerCase().includes(q));
+    if (includes) return includes;
+    const words = q.split(/\s+/).filter(Boolean);
+    if (words.length > 1) {
+      return (
+        materials.find((m) => words.every((w) => m.name.toLowerCase().includes(w))) || null
+      );
+    }
+    return null;
+  };
+
+  segments.forEach((seg) => {
+    let mode = 'delta';
+    let amount = 0;
+    let query = '';
+
+    // Leading number: "+120 iron", "-20 charcoal", "=50 leather", "120 iron"
+    const lead = seg.match(/^([+=-])?\s*(\d+)\s*[x×]?\s+(.+)$/i);
+    // Trailing number: "iron +120", "iron -20", "iron =50", "iron 120"
+    const trail = !lead ? seg.match(/^(.+?)\s+([+=-])?\s*[x×]?(\d+)$/i) : null;
+
+    if (lead) {
+      const sign = lead[1] || '+';
+      const num = parseInt(lead[2], 10);
+      query = lead[3].trim();
+      mode = sign === '=' ? 'set' : 'delta';
+      amount = sign === '-' ? -num : num;
+    } else if (trail) {
+      const sign = trail[2] || '+';
+      const num = parseInt(trail[3], 10);
+      query = trail[1].trim();
+      mode = sign === '=' ? 'set' : 'delta';
+      amount = sign === '-' ? -num : num;
+    } else {
+      unmatched.push(seg);
+      return;
+    }
+
+    const mat = findBestMaterial(query);
+    if (!mat || !Number.isFinite(amount)) {
+      unmatched.push(seg);
+      return;
+    }
+
+    const currentStock = Number(mat.stock) || 0;
+    const nextStock = mode === 'set' ? Math.max(0, amount) : Math.max(0, currentStock + amount);
+    valid.push({
+      matId: mat.id,
+      name: mat.name,
+      mode,
+      amount,
+      currentStock,
+      nextStock
+    });
+  });
+
+  return { valid, unmatched };
 }
 
 export default function StockTab({
   onOpenSmeltRecipes,
   onOpenSmeltBatch,
-  onOpenRestockPurchase,
-  onNavigateTab
+  onOpenRestockPurchase
 }) {
   const {
     materialCategories,
@@ -48,20 +128,19 @@ export default function StockTab({
     resolvedMaterials,
     smeltableVaultIngots,
     enrichedCatalog,
-    catalogItems,
-    sales,
-    orders,
-    supplyRecords,
     recalculateIngotCosts,
     updateMaterialBuyPrice,
     updateMaterialLowThreshold,
     adjustMaterialStock,
     setMaterialStockDirect,
+    batchUpdateMaterialStock,
     deleteMaterial,
     adjustCatalogStock,
-    setCatalogStockDirect
+    setCatalogStockDirect,
+    setCatalogManualPrice,
+    resetCatalogAutoPrice
   } = useForgeLedgerContext();
-  const { canEditStock, canLogSalesPurchases } = useForgeAuth();
+  const { canEditStock, canEditRecipes, canLogSalesPurchases } = useForgeAuth();
 
   const [stockSubTab, setStockSubTab] = useState('materials');
   const [materialCatFilter, setMaterialCatFilter] = useState('All');
@@ -69,8 +148,10 @@ export default function StockTab({
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [inStockWaresOnly, setInStockWaresOnly] = useState(false);
   const [search, setSearch] = useState('');
+  const [quickCmd, setQuickCmd] = useState('');
   const [showAddPanel, setShowAddPanel] = useState(false);
   const [showThresholdsModal, setShowThresholdsModal] = useState(false);
+  const [editingWare, setEditingWare] = useState(null);
   const [hideFastEntryTip, setHideFastEntryTip] = useState(() => {
     try {
       return window.localStorage.getItem(HIDE_TIP_STORAGE_KEY) === 'true';
@@ -78,6 +159,8 @@ export default function StockTab({
       return false;
     }
   });
+
+  const tableContainerRef = useRef(null);
 
   const dismissFastEntryTip = () => {
     setHideFastEntryTip(true);
@@ -88,52 +171,24 @@ export default function StockTab({
     }
   };
 
-  const incomingByMatId = useMemo(() => {
-    const map = {};
-    (supplyRecords || []).forEach((rec) => {
-      if (rec?.status !== 'pending' || !rec.materialId) return;
-      map[rec.materialId] = (map[rec.materialId] || 0) + Math.max(0, Number(rec.qty) || 0);
-    });
-    return map;
-  }, [supplyRecords]);
+  const parsedQuickCmd = useMemo(
+    () => parseVaultBatchCommand(quickCmd, resolvedMaterials),
+    [quickCmd, resolvedMaterials]
+  );
 
-  // Lightweight 7-day forecast for subtle inline runway badges
-  const runwayByMatId = useMemo(() => {
-    if (sales.length === 0 && orders.every((o) => o.status !== 'pending')) return {};
-    const res = buildSalesResourceForecast({
-      sales,
-      enrichedCatalog,
-      catalogItems,
-      resolvedMaterials,
-      orders,
-      supplyRecords,
-      lookbackDays: 14,
-      horizonDays: 7,
-      includePendingOrders: true,
-      subtractIncomingDeliveries: true
-    });
-    const map = {};
-    res.resourceForecast.forEach((row) => {
-      if (isSpecialTierMaterial(row.material) || isSpecialTierMaterial(row.matId)) return;
-      if (row.shortfall > 0 || (Number.isFinite(row.daysOfCover) && row.daysOfCover < 7)) {
-        map[row.matId] = {
-          daysOfCover: row.daysOfCover,
-          urgency: row.urgency
-        };
-      }
-    });
-    return map;
-  }, [sales, enrichedCatalog, catalogItems, resolvedMaterials, orders, supplyRecords]);
+  const handleApplyQuickCmd = (e) => {
+    e.preventDefault();
+    if (!canEditStock || parsedQuickCmd.valid.length === 0) return;
+    if (batchUpdateMaterialStock(parsedQuickCmd.valid)) {
+      setQuickCmd('');
+    }
+  };
 
   const handleRestockLowStock = () => {
     if (!onOpenRestockPurchase) return;
     const lowItems = resolvedMaterials
       .filter((m) => isRoutineLowStock(m))
-      .map((m) => {
-        const incoming = incomingByMatId[m.id] || 0;
-        const suggestedQty = getSuggestedRestockQty(m, incoming);
-        return { matId: m.id, qty: suggestedQty };
-      })
+      .map((m) => ({ matId: m.id, qty: getSuggestedRestockQty(m) }))
       .filter((item) => item.qty > 0);
     if (lowItems.length === 0) return;
     onOpenRestockPurchase(lowItems, {
@@ -141,8 +196,6 @@ export default function StockTab({
       subtitle: 'Pre-filled to top up every low material to its Min target (adjust any qty).'
     });
   };
-
-  const tableContainerRef = useRef(null);
 
   const smeltableIdSet = useMemo(
     () => new Set(smeltableVaultIngots.map((m) => m.id)),
@@ -217,24 +270,16 @@ export default function StockTab({
     });
   }, [enrichedCatalog, finishedCatFilter, inStockWaresOnly, search]);
 
-  const handleCellKeyDown = (e, colName) => {
-    if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    e.preventDefault();
+  const navigateColumn = (e, colName, direction) => {
     const container = tableContainerRef.current;
     if (!container) return;
     const inputs = Array.from(container.querySelectorAll(`input[data-vault-col="${colName}"]`));
     const currentIdx = inputs.indexOf(e.currentTarget);
     if (currentIdx === -1) return;
-    const nextIdx = e.key === 'ArrowUp' ? currentIdx - 1 : currentIdx + 1;
-    const target = inputs[nextIdx];
+    const target = inputs[currentIdx + direction];
     if (target) {
       target.focus();
-      target.select();
     }
-  };
-
-  const handleSelectOnFocus = (e) => {
-    e.target.select();
   };
 
   return (
@@ -313,8 +358,8 @@ export default function StockTab({
                 items={[
                   {
                     id: 'edit-thresholds',
-                    label: 'Edit Stock Targets',
-                    description: 'Adjust low-stock thresholds & restock targets for all materials',
+                    label: 'Bulk Stock Targets',
+                    description: 'Preset buttons & defaults for low-stock targets',
                     icon: Target,
                     onClick: () => setShowThresholdsModal(true)
                   },
@@ -349,13 +394,80 @@ export default function StockTab({
               onChange={setSearch}
               placeholder={
                 stockSubTab === 'materials'
-                  ? 'Search ores, ingots, fuel...'
-                  : 'Search finished wares...'
+                  ? 'Filter ores, ingots, fuel...'
+                  : 'Filter finished wares...'
               }
-              className="w-full sm:w-56"
+              className="w-full sm:w-52"
             />
           </div>
         </div>
+
+        {/* Fast Batch Stock Command Bar (Materials) */}
+        {stockSubTab === 'materials' && canEditStock && (
+          <form onSubmit={handleApplyQuickCmd} className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Zap className="w-3.5 h-3.5 text-amber-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={quickCmd}
+                  onChange={(e) => setQuickCmd(e.target.value)}
+                  placeholder='Quick stock update: e.g. "+120 iron ore, -30 poor charcoal, =200 steel ingot" + Enter'
+                  className="w-full pl-8 pr-8 py-2 rounded-lg bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 text-xs text-zinc-100 focus:outline-none"
+                />
+                {quickCmd && (
+                  <button
+                    type="button"
+                    onClick={() => setQuickCmd('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="submit"
+                disabled={parsedQuickCmd.valid.length === 0}
+                className={`px-3.5 py-2 rounded-lg text-xs font-bold shrink-0 transition-colors ${
+                  parsedQuickCmd.valid.length > 0
+                    ? 'bg-amber-500 hover:bg-amber-400 text-zinc-950 cursor-pointer'
+                    : 'bg-zinc-900 border border-zinc-800 text-zinc-600 cursor-not-allowed'
+                }`}
+              >
+                Apply{parsedQuickCmd.valid.length > 0 ? ` (${parsedQuickCmd.valid.length})` : ''}
+              </button>
+            </div>
+
+            {quickCmd.trim() && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums">
+                {parsedQuickCmd.valid.map((u, idx) => (
+                  <span
+                    key={`${u.matId}_${idx}`}
+                    className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-emerald-200 font-medium"
+                  >
+                    {u.name}: {u.currentStock} →{' '}
+                    <strong className="text-emerald-100">{u.nextStock}</strong>{' '}
+                    <span className="opacity-75">
+                      (
+                      {u.mode === 'set'
+                        ? `set ${u.amount}`
+                        : `${u.amount >= 0 ? '+' : ''}${u.amount}`}
+                      )
+                    </span>
+                  </span>
+                ))}
+                {parsedQuickCmd.unmatched.map((seg, idx) => (
+                  <span
+                    key={`un_${idx}`}
+                    className="px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-700 text-zinc-400"
+                  >
+                    No match for &ldquo;{seg}&rdquo;
+                  </span>
+                ))}
+              </div>
+            )}
+          </form>
+        )}
 
         {/* Category Pills + Totals */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-800">
@@ -456,8 +568,9 @@ export default function StockTab({
         {canEditStock && !hideFastEntryTip && (
           <div className="px-3 py-1.5 rounded-lg bg-zinc-950/70 border border-zinc-800/70 text-[11px] text-zinc-400 flex items-center justify-between gap-2">
             <span>
-              <strong className="text-amber-300">Fast Entry:</strong> Click any price or stock box
-              to replace it — press{' '}
+              <strong className="text-amber-300">Fast Entry:</strong> Type exact numbers OR relative
+              changes like <code className="text-amber-200">+50</code> /{' '}
+              <code className="text-amber-200">-15</code> directly in any Stock box — press{' '}
               <kbd className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] text-zinc-200 font-mono">
                 Enter
               </kbd>{' '}
@@ -465,7 +578,7 @@ export default function StockTab({
               <kbd className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] text-zinc-200 font-mono">
                 ↑ / ↓
               </kbd>{' '}
-              to move down the column.
+              to step rows, <kbd className="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] text-zinc-200 font-mono">Esc</kbd> to cancel.
             </span>
             <button
               type="button"
@@ -505,12 +618,12 @@ export default function StockTab({
                         {cat === 'Smelted Ingots' ? 'Smelt Cost' : 'Buy Price'}
                       </div>
                       <div
-                        className="col-span-2 text-center"
-                        title="Stock threshold & restock target — click any box to edit directly"
+                        className="col-span-1 text-center"
+                        title="Low-stock alert threshold — click any box to edit directly"
                       >
                         Target
                       </div>
-                      <div className="col-span-4 text-right pr-7">Vault Stock</div>
+                      <div className="col-span-5 text-right pr-7">Vault Stock</div>
                     </div>
 
                     <div className="divide-y divide-zinc-800/60">
@@ -519,25 +632,20 @@ export default function StockTab({
                         const isOpenBounty = !isRare && isOpenBountyMaterial(mat);
                         const isLow = isRoutineLowStock(mat);
                         const isSmeltable = smeltableIdSet.has(mat.id);
-                        const incomingQty = incomingByMatId[mat.id] || 0;
-                        const runwayInfo = runwayByMatId[mat.id] || null;
-                        const runwayBadge = runwayInfo
-                          ? fmtRunwayBadge(runwayInfo.daysOfCover)
-                          : null;
 
                         return (
                           <div
                             key={mat.id}
                             className="px-3.5 py-2 grid grid-cols-12 gap-2 items-center hover:bg-zinc-900/60 transition-colors"
                           >
-                            {/* Name + Status + Rare/Open-Buy/Runway Pill + Incoming + Smelt Shortcut */}
+                            {/* Name + Status + Badges + Smelt Shortcut */}
                             <div className="col-span-4 flex items-center gap-2 min-w-0">
                               <span
                                 title={
                                   isRare
                                     ? 'Extremely rare — always wanted, excluded from routine restock lists'
                                     : isOpenBounty
-                                    ? 'Open bounty — buying any quantity available (no fixed restock amount)'
+                                    ? 'Open bounty — buying any quantity available'
                                     : isLow
                                     ? `Low stock (< ${mat.lowThreshold ?? 5})`
                                     : 'Stock level healthy'
@@ -547,10 +655,10 @@ export default function StockTab({
                                     ? 'bg-violet-400'
                                     : isOpenBounty
                                     ? 'bg-teal-400'
-                                    : runwayInfo?.urgency === 'critical'
-                                    ? 'bg-red-400'
                                     : isLow
-                                    ? 'bg-amber-400'
+                                    ? (Number(mat.stock) || 0) <= 0
+                                      ? 'bg-red-400'
+                                      : 'bg-amber-400'
                                     : 'bg-emerald-400'
                                 }`}
                               />
@@ -571,29 +679,6 @@ export default function StockTab({
                                   className="px-1.5 py-0.5 rounded bg-teal-500/15 border border-teal-500/35 text-[9px] font-bold uppercase tracking-wider text-teal-300 shrink-0"
                                 >
                                   Any Qty
-                                </span>
-                              )}
-                              {runwayBadge && (
-                                <button
-                                  type="button"
-                                  tabIndex={-1}
-                                  onClick={() => onNavigateTab?.('stats', 'resources')}
-                                  title={`Estimated ${runwayBadge} of runway — click to open Stats & Trends`}
-                                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 tabular-nums cursor-pointer transition-colors ${
-                                    runwayInfo.urgency === 'critical'
-                                      ? 'bg-red-500/15 border border-red-500/40 text-red-300 hover:bg-red-500/25'
-                                      : 'bg-amber-500/15 border border-amber-500/35 text-amber-300 hover:bg-amber-500/25'
-                                  }`}
-                                >
-                                  {runwayBadge}
-                                </button>
-                              )}
-                              {incomingQty > 0 && (
-                                <span
-                                  title={`${incomingQty} units pending in Material Deliveries`}
-                                  className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/35 text-[10px] font-semibold text-sky-300 hidden md:inline-flex items-center gap-0.5 shrink-0 tabular-nums"
-                                >
-                                  <Compass className="w-2.5 h-2.5" />+{incomingQty}
                                 </span>
                               )}
                               {isSmeltable && canEditStock && (
@@ -624,16 +709,13 @@ export default function StockTab({
                                 </span>
                               ) : canEditStock ? (
                                 <div className="relative w-20">
-                                  <input
-                                    type="number"
-                                    min="0"
+                                  <EditableNumberInput
                                     data-vault-col="price"
                                     value={mat.buyPrice}
-                                    onFocus={handleSelectOnFocus}
-                                    onKeyDown={(e) => handleCellKeyDown(e, 'price')}
-                                    onChange={(e) =>
-                                      updateMaterialBuyPrice(mat.id, e.target.value)
-                                    }
+                                    integer={false}
+                                    min={0}
+                                    onCommit={(val) => updateMaterialBuyPrice(mat.id, val)}
+                                    onNavigate={(e, dir) => navigateColumn(e, 'price', dir)}
                                     className="w-full pl-2 pr-5 py-1 rounded-md bg-zinc-900 border border-zinc-800 focus:border-amber-500 focus:bg-zinc-950 text-zinc-100 font-semibold text-xs text-right tabular-nums focus:outline-none transition-colors"
                                   />
                                   <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500 pointer-events-none">
@@ -647,20 +729,16 @@ export default function StockTab({
                               )}
                             </div>
 
-                            {/* Min Low-Stock Threshold Column */}
-                            <div className="col-span-2 flex justify-center">
+                            {/* Target Column */}
+                            <div className="col-span-1 flex justify-center">
                               {canEditStock ? (
-                                <input
-                                  type="number"
-                                  min="0"
+                                <EditableNumberInput
                                   data-vault-col="low-threshold"
                                   value={mat.lowThreshold ?? 5}
-                                  onFocus={handleSelectOnFocus}
-                                  onKeyDown={(e) => handleCellKeyDown(e, 'low-threshold')}
-                                  onChange={(e) =>
-                                    updateMaterialLowThreshold(mat.id, e.target.value)
-                                  }
-                                  title="Low-stock alert threshold"
+                                  min={0}
+                                  onCommit={(val) => updateMaterialLowThreshold(mat.id, val)}
+                                  onNavigate={(e, dir) => navigateColumn(e, 'low-threshold', dir)}
+                                  title="Low-stock alert target"
                                   className="w-14 py-1 px-1.5 rounded-md bg-zinc-900/80 border border-zinc-800 focus:border-amber-500 focus:bg-zinc-950 text-center text-xs font-medium text-zinc-300 tabular-nums focus:outline-none transition-colors"
                                 />
                               ) : (
@@ -670,27 +748,38 @@ export default function StockTab({
                               )}
                             </div>
 
-                            {/* Vault Stock Column */}
-                            <div className="col-span-4 flex items-center justify-end gap-1">
+                            {/* Vault Stock Column (with +/- delta math + fast steppers) */}
+                            <div className="col-span-5 flex items-center justify-end gap-1">
                               {canEditStock && (
-                                <button
-                                  type="button"
-                                  tabIndex={-1}
-                                  onClick={() => adjustMaterialStock(mat.id, -1)}
-                                  className="p-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 cursor-pointer"
-                                >
-                                  <Minus className="w-3 h-3" />
-                                </button>
+                                <>
+                                  <button
+                                    type="button"
+                                    tabIndex={-1}
+                                    onClick={() => adjustMaterialStock(mat.id, -10)}
+                                    title="Subtract 10"
+                                    className="hidden md:inline-flex px-1.5 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-semibold text-zinc-400 hover:text-red-300 cursor-pointer tabular-nums"
+                                  >
+                                    -10
+                                  </button>
+                                  <button
+                                    type="button"
+                                    tabIndex={-1}
+                                    onClick={() => adjustMaterialStock(mat.id, -1)}
+                                    className="p-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 cursor-pointer"
+                                  >
+                                    <Minus className="w-3 h-3" />
+                                  </button>
+                                </>
                               )}
-                              <input
-                                type="number"
-                                min="0"
+                              <EditableNumberInput
                                 data-vault-col="mat-stock"
                                 disabled={!canEditStock}
+                                allowDelta
                                 value={mat.stock}
-                                onFocus={handleSelectOnFocus}
-                                onKeyDown={(e) => handleCellKeyDown(e, 'mat-stock')}
-                                onChange={(e) => setMaterialStockDirect(mat.id, e.target.value)}
+                                min={0}
+                                onCommit={(val) => setMaterialStockDirect(mat.id, val)}
+                                onNavigate={(e, dir) => navigateColumn(e, 'mat-stock', dir)}
+                                title="Type exact stock or +N / -N to adjust"
                                 className={`w-16 py-1 px-2 rounded-md border text-center text-xs font-bold tabular-nums focus:outline-none transition-colors ${
                                   isLow
                                     ? 'bg-amber-500/10 border-amber-500/40 focus:border-amber-400 text-amber-200'
@@ -712,15 +801,24 @@ export default function StockTab({
                                     tabIndex={-1}
                                     onClick={() => adjustMaterialStock(mat.id, 10)}
                                     title="Add 10"
-                                    className="hidden sm:inline-flex px-1.5 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-semibold text-zinc-400 hover:text-amber-200 cursor-pointer"
+                                    className="hidden sm:inline-flex px-1.5 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-semibold text-zinc-400 hover:text-amber-200 cursor-pointer tabular-nums"
                                   >
                                     +10
+                                  </button>
+                                  <button
+                                    type="button"
+                                    tabIndex={-1}
+                                    onClick={() => adjustMaterialStock(mat.id, 50)}
+                                    title="Add 50"
+                                    className="hidden xl:inline-flex px-1.5 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-semibold text-zinc-400 hover:text-emerald-300 cursor-pointer tabular-nums"
+                                  >
+                                    +50
                                   </button>
                                   <ConfirmDeleteButton
                                     tabIndex={-1}
                                     onConfirm={() => deleteMaterial(mat.id)}
                                     title={`Remove ${mat.name}`}
-                                    className="p-1.5 rounded-md text-zinc-500 hover:text-red-400 hover:bg-red-950/50 ml-1.5 transition-colors cursor-pointer"
+                                    className="p-1.5 rounded-md text-zinc-500 hover:text-red-400 hover:bg-red-950/50 ml-1 transition-colors cursor-pointer"
                                   />
                                 </>
                               )}
@@ -739,11 +837,11 @@ export default function StockTab({
             No finished wares match your current filter.
           </div>
         ) : (
-          /* FINISHED WARES SPREADSHEET VIEW */
+          /* FINISHED WARES UNIFIED FAST-EDIT SHEET (Inline Price + Stock + Recipe Drawer) */
           <div className="rounded-xl border border-zinc-800/90 bg-zinc-950/40 overflow-hidden">
             <div className="px-3.5 py-2 bg-zinc-900/70 border-b border-zinc-800/90 grid grid-cols-12 gap-2 items-center text-[10px] uppercase tracking-wider font-bold text-zinc-400">
-              <div className="col-span-6">Finished Ware</div>
-              <div className="col-span-2 text-right">Sell Price</div>
+              <div className="col-span-5">Finished Ware</div>
+              <div className="col-span-3 text-right pr-1">Sell Price</div>
               <div className="col-span-4 text-right pr-2">Ready in Armory</div>
             </div>
 
@@ -753,20 +851,67 @@ export default function StockTab({
                   key={item.id}
                   className="px-3.5 py-2 grid grid-cols-12 gap-2 items-center hover:bg-zinc-900/60 transition-colors"
                 >
-                  <div className="col-span-6 min-w-0">
+                  <div className="col-span-5 min-w-0">
                     <div className="text-xs font-semibold text-zinc-100 truncate">
                       {item.name}
                     </div>
                     <div className="text-[10px] text-zinc-500">
                       {item.category}
                       {item.subCategory ? ` • ${item.subCategory}` : ''}
+                      {' • '}Cost {item.materialCost}g
                     </div>
                   </div>
 
-                  <div className="col-span-2 text-right text-xs font-bold text-amber-300 tabular-nums">
-                    {item.sellPrice}g
+                  {/* Inline Sell Price Edit */}
+                  <div className="col-span-3 flex items-center justify-end gap-1">
+                    {canEditRecipes ? (
+                      <>
+                        {item.useCustomPrice ? (
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            onClick={() => resetCatalogAutoPrice(item.id)}
+                            title={`Manual price — click to reset to auto (${item.calculatedPrice}g)`}
+                            className="p-1 rounded text-amber-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                          </button>
+                        ) : (
+                          <span className="text-[9px] uppercase font-bold text-zinc-500 hidden sm:inline">
+                            Auto
+                          </span>
+                        )}
+                        <div className="relative w-20">
+                          <EditableNumberInput
+                            data-vault-col="ware-price"
+                            value={item.sellPrice}
+                            min={0}
+                            onCommit={(val) => setCatalogManualPrice(item.id, val)}
+                            onNavigate={(e, dir) => navigateColumn(e, 'ware-price', dir)}
+                            title={
+                              item.useCustomPrice
+                                ? `Manual sell price (Auto: ${item.calculatedPrice}g)`
+                                : 'Type to set manual sell price'
+                            }
+                            className={`w-full pl-2 pr-5 py-1 rounded-md border text-right text-xs font-bold tabular-nums focus:outline-none transition-colors ${
+                              item.useCustomPrice
+                                ? 'bg-amber-500/15 border-amber-500/60 text-amber-200'
+                                : 'bg-zinc-900 border-zinc-800 focus:border-amber-500 text-amber-300'
+                            }`}
+                          />
+                          <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500 pointer-events-none">
+                            g
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <span className="text-xs font-bold text-amber-300 tabular-nums">
+                        {item.sellPrice}g
+                      </span>
+                    )}
                   </div>
 
+                  {/* Ready Stock + Edit Drawer Trigger */}
                   <div className="col-span-4 flex items-center justify-end gap-1">
                     {canEditStock && (
                       <button
@@ -778,15 +923,15 @@ export default function StockTab({
                         <Minus className="w-3 h-3" />
                       </button>
                     )}
-                    <input
-                      type="number"
-                      min="0"
+                    <EditableNumberInput
                       data-vault-col="ware-stock"
                       disabled={!canEditStock}
+                      allowDelta
                       value={item.stock}
-                      onFocus={handleSelectOnFocus}
-                      onKeyDown={(e) => handleCellKeyDown(e, 'ware-stock')}
-                      onChange={(e) => setCatalogStockDirect(item.id, e.target.value)}
+                      min={0}
+                      onCommit={(val) => setCatalogStockDirect(item.id, val)}
+                      onNavigate={(e, dir) => navigateColumn(e, 'ware-stock', dir)}
+                      title="Type exact stock or +N / -N to adjust"
                       className={`w-16 py-1 px-2 rounded-md border text-center text-xs font-bold tabular-nums focus:outline-none transition-colors ${
                         item.stock > 0
                           ? 'bg-emerald-500/10 border-emerald-500/40 focus:border-emerald-400 text-emerald-200'
@@ -808,11 +953,22 @@ export default function StockTab({
                           tabIndex={-1}
                           onClick={() => adjustCatalogStock(item.id, 5)}
                           title="Add 5"
-                          className="hidden sm:inline-flex px-1.5 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-semibold text-zinc-400 hover:text-emerald-200 cursor-pointer"
+                          className="hidden sm:inline-flex px-1.5 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-semibold text-zinc-400 hover:text-emerald-300 cursor-pointer tabular-nums"
                         >
                           +5
                         </button>
                       </>
+                    )}
+                    {canEditRecipes && (
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        onClick={() => setEditingWare({ ...item })}
+                        title="Edit recipe, price & details"
+                        className="p-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-amber-300 ml-1 cursor-pointer transition-colors"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
                     )}
                   </div>
                 </div>
@@ -824,6 +980,10 @@ export default function StockTab({
 
       {showThresholdsModal && canEditStock && (
         <StockThresholdsModal onClose={() => setShowThresholdsModal(false)} />
+      )}
+
+      {editingWare && canEditRecipes && (
+        <EditCatalogItemModal item={editingWare} onClose={() => setEditingWare(null)} />
       )}
     </div>
   );

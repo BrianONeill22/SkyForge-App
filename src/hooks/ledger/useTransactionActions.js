@@ -12,7 +12,6 @@ export function useTransactionActions({
   setSales,
   setPurchases,
   applySaleInventoryDeductions,
-  recordStockSnapshot,
   showToast
 }) {
   const recordSaleLines = useCallback(
@@ -294,7 +293,6 @@ export function useTransactionActions({
 
       if (matsChanged) {
         setMaterials(nextMats);
-        recordStockSnapshot(nextMats);
       }
       if (needsUnsorted && !categories.includes('Unsorted')) {
         setCategories((prev) => [...prev, 'Unsorted']);
@@ -319,7 +317,6 @@ export function useTransactionActions({
       setCategories,
       setCatalogItems,
       setPurchases,
-      recordStockSnapshot,
       showToast
     ]
   );

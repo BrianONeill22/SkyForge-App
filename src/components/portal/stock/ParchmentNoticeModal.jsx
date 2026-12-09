@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Check, Copy, Download, Flame, ScrollText } from 'lucide-react';
+import { Check, Copy, Download, ScrollText } from 'lucide-react';
 import { useForgeLedgerContext, useForgeToast } from '../../../context/ForgeContext';
 import {
   buildTopNeededSupplies,
@@ -9,20 +9,10 @@ import {
 } from '../../../utils/parchmentNotice';
 import Modal from '../../common/Modal';
 
-export default function ParchmentNoticeModal({
-  initialSourceMode = 'auto',
-  initialExpandRaw = true,
-  initialHorizonDays = 7,
-  initialLookbackDays = 14,
-  initialCopied = false,
-  onClose
-}) {
-  const { sales, enrichedCatalog, catalogItems, resolvedMaterials, orders, supplyRecords } =
-    useForgeLedgerContext();
+export default function ParchmentNoticeModal({ initialCopied = false, onClose }) {
+  const { enrichedCatalog, resolvedMaterials } = useForgeLedgerContext();
   const { showToast } = useForgeToast();
 
-  const [sourceMode, setSourceMode] = useState(initialSourceMode); // 'auto' | 'forecast' | 'low_stock'
-  const [expandSmeltedToRaw, setExpandSmeltedToRaw] = useState(initialExpandRaw);
   const [showPrices, setShowPrices] = useState(true);
   const [maxItems, setMaxItems] = useState(10);
   const [workerNote, setWorkerNote] = useState('');
@@ -33,31 +23,11 @@ export default function ParchmentNoticeModal({
   const neededData = useMemo(
     () =>
       buildTopNeededSupplies({
-        sales,
         enrichedCatalog,
-        catalogItems,
         resolvedMaterials,
-        orders,
-        supplyRecords,
-        lookbackDays: initialLookbackDays,
-        horizonDays: initialHorizonDays,
-        expandSmeltedToRaw,
-        sourceMode,
         maxItems
       }),
-    [
-      sales,
-      enrichedCatalog,
-      catalogItems,
-      resolvedMaterials,
-      orders,
-      supplyRecords,
-      initialLookbackDays,
-      initialHorizonDays,
-      expandSmeltedToRaw,
-      sourceMode,
-      maxItems
-    ]
+    [enrichedCatalog, resolvedMaterials, maxItems]
   );
 
   useEffect(() => {
@@ -103,7 +73,7 @@ export default function ParchmentNoticeModal({
   return (
     <Modal
       title="Skyforge Supply Notice"
-      subtitle="Parchment notice of what The Skyforge needs most — paste into Discord or tavern boards."
+      subtitle="Parchment notice of low-stock supplies — paste into Discord or tavern boards."
       icon={<ScrollText className="w-4 h-4 text-amber-400" />}
       maxWidthClass="max-w-3xl"
       onClose={onClose}
@@ -112,49 +82,12 @@ export default function ParchmentNoticeModal({
         {/* Controls */}
         <div className="p-3 rounded-xl bg-zinc-950/85 border border-zinc-800 space-y-2.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex p-0.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px]">
-              {[
-                { id: 'auto', label: 'Top Priority' },
-                { id: 'forecast', label: 'Forecast Only' },
-                { id: 'low_stock', label: 'Low Vault Stock' }
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => {
-                    setSourceMode(opt.id);
-                    setJustCopied(false);
-                  }}
-                  className={`px-2.5 py-1 rounded font-semibold cursor-pointer transition-colors ${
-                    sourceMode === opt.id
-                      ? 'bg-amber-500 text-zinc-950'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            <span className="text-[11px] text-zinc-400">
+              Showing <strong className="text-zinc-200">{neededData.items.length}</strong> of{' '}
+              <strong className="text-zinc-200">{neededData.totalFound}</strong> low-stock supplies
+            </span>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {sourceMode !== 'low_stock' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setExpandSmeltedToRaw((prev) => !prev);
-                    setJustCopied(false);
-                  }}
-                  className={`px-2 py-1 rounded-md border text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
-                    expandSmeltedToRaw
-                      ? 'bg-amber-500/20 border-amber-500/50 text-amber-200'
-                      : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  <Flame className="w-3 h-3" />
-                  <span>{expandSmeltedToRaw ? 'Raw Ore & Fuel' : 'Ingots & Parts'}</span>
-                </button>
-              )}
-
+            <div className="flex flex-wrap items-center gap-2.5">
               <select
                 value={maxItems}
                 onChange={(e) => {
@@ -199,8 +132,8 @@ export default function ParchmentNoticeModal({
             <div className="px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200/90">
               {neededData.unpricedCount}{' '}
               {neededData.unpricedCount === 1 ? 'material has' : 'materials have'} a Buy Price of{' '}
-              <strong>0g</strong> — set their Buy Price in <strong>Vault → Inventory Sheet</strong>{' '}
-              to display your exact coin payouts instead of &ldquo;Ask at Forge&rdquo;.
+              <strong>0g</strong> — set their Buy Price in <strong>Vault</strong> to display your
+              exact coin payouts instead of &ldquo;Ask at Forge&rdquo;.
             </div>
           )}
         </div>

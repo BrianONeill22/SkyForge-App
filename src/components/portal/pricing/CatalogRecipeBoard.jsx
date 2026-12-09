@@ -3,6 +3,7 @@ import { Edit3, Layers, Plus, RotateCcw } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
 import SearchInput from '../../common/SearchInput';
 import ConfirmDeleteButton from '../../common/ConfirmDeleteButton';
+import EditableNumberInput from '../../common/EditableNumberInput';
 
 export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
   const {
@@ -14,11 +15,12 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
     addSubTier,
     removeSubTier,
     quickChangeItemSubCategory,
+    setCatalogStockDirect,
     setCatalogManualPrice,
     resetCatalogAutoPrice,
     deleteCatalogItem
   } = useForgeLedgerContext();
-  const { canEditRecipes } = useForgeAuth();
+  const { canEditRecipes, canEditStock } = useForgeAuth();
 
   const [sectionTab, setSectionTab] = useState('all'); // 'all' | 'sets'
   const [catFilter, setCatFilter] = useState('All');
@@ -330,8 +332,26 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
                   )}
                 </div>
 
-                {/* Cost + Inline Manual Price Control + Actions */}
+                {/* Cost + Inline Stock + Inline Manual Price Control + Actions */}
                 <div className="flex items-center gap-2.5 ml-auto shrink-0">
+                  {canEditStock && (
+                    <div className="text-center text-[10px] tabular-nums">
+                      <div className="text-zinc-500 mb-0.5">Stock</div>
+                      <EditableNumberInput
+                        allowDelta
+                        value={item.stock}
+                        min={0}
+                        onCommit={(val) => setCatalogStockDirect(item.id, val)}
+                        title="Ready in armory — type exact count or +N / -N"
+                        className={`w-12 py-0.5 px-1 rounded border text-center text-xs font-bold focus:outline-none ${
+                          item.stock > 0
+                            ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-200'
+                            : 'bg-zinc-900 border-zinc-800 focus:border-amber-500 text-zinc-300'
+                        }`}
+                      />
+                    </div>
+                  )}
+
                   <div className="text-right text-[11px] tabular-nums">
                     <div className="text-zinc-500">
                       Cost: <strong className="text-zinc-300">{item.materialCost}g</strong>
@@ -351,11 +371,10 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
                           <span className="text-[9px] uppercase font-bold text-zinc-500">Auto</span>
                         )}
                         <div className="relative">
-                          <input
-                            type="number"
-                            min="0"
+                          <EditableNumberInput
                             value={item.sellPrice}
-                            onChange={(e) => setCatalogManualPrice(item.id, e.target.value)}
+                            min={0}
+                            onCommit={(val) => setCatalogManualPrice(item.id, val)}
                             title={
                               item.useCustomPrice
                                 ? `Manual price (Auto would be ${item.calculatedPrice}g)`
@@ -367,7 +386,7 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
                                 : 'bg-zinc-900 border border-zinc-800 focus:border-amber-500/60 text-amber-300'
                             }`}
                           />
-                          <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500">
+                          <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500 pointer-events-none">
                             g
                           </span>
                         </div>

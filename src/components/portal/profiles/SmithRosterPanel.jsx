@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react';
 import { Trash2 } from 'lucide-react';
-import { PROFESSION_BY_ID, normalizeMemberProfessions } from '../../../data/professions';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
 import SearchInput from '../../common/SearchInput';
 
@@ -83,7 +82,6 @@ export default function SmithRosterPanel() {
         <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
           {filteredProfiles.map((prof) => {
             const isProfOnline = prof.isOnline !== false;
-            const heldEntries = Object.entries(normalizeMemberProfessions(prof.professions).held);
             return (
               <div
                 key={prof.id}
@@ -96,21 +94,7 @@ export default function SmithRosterPanel() {
                     }`}
                   />
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-zinc-100 truncate">{prof.name}</span>
-                      {heldEntries.map(([id, rank]) => {
-                        const meta = PROFESSION_BY_ID[id];
-                        if (!meta) return null;
-                        return (
-                          <span
-                            key={id}
-                            className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-[10px] font-semibold text-amber-200 tabular-nums"
-                          >
-                            {meta.name} R{rank}
-                          </span>
-                        );
-                      })}
-                    </div>
+                    <div className="font-bold text-zinc-100 truncate">{prof.name}</div>
                     <div className="text-[11px] text-zinc-500">{prof.title}</div>
                   </div>
                 </div>

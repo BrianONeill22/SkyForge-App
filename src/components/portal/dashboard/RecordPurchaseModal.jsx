@@ -2,8 +2,9 @@ import React, { useState, useMemo, useRef } from 'react';
 import { AlertTriangle, Coins, Plus, Search, Trash2, X, Zap } from 'lucide-react';
 import { useForgeLedgerContext, useForgeToast } from '../../../context/ForgeContext';
 import { createId } from '../../../utils/formatters';
-import { isRoutineLowStock } from '../../../utils/rareMaterials';
+import { isRoutineLowStock, getSuggestedRestockQty } from '../../../utils/rareMaterials';
 import Modal from '../../common/Modal';
+import EditableNumberInput from '../../common/EditableNumberInput';
 
 const WORKHORSE_PRIORITY_IDS = [
   'mat_iron_ore',
@@ -63,7 +64,7 @@ export default function RecordPurchaseModal({
     useForgeLedgerContext();
   const { showToast } = useForgeToast();
 
-  const [filterTab, setFilterTab] = useState('materials'); // 'materials' | 'Raw Ore' | 'Fuel' | 'Leather & Pelts' | 'Smelted Ingots' | 'wares' | 'new'
+  const [filterTab, setFilterTab] = useState('materials');
   const [search, setSearch] = useState('');
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [supplier, setSupplier] = useState('');
@@ -97,15 +98,15 @@ export default function RecordPurchaseModal({
   const [newName, setNewName] = useState('');
   const [newDest, setNewDest] = useState('material');
   const [newQty, setNewQty] = useState(1);
-  const [newUnitCost, setNewUnitCost] = useState('');
+  const [newUnitCost, setNewUnitCost] = useState(0);
 
   const listRef = useRef(null);
   const searchInputRef = useRef(null);
 
   const parsedSearch = useMemo(() => parseQuickSearch(search), [search]);
 
-  const lowStockCount = useMemo(
-    () => resolvedMaterials.filter((m) => isRoutineLowStock(m)).length,
+  const lowStockMaterials = useMemo(
+    () => resolvedMaterials.filter((m) => isRoutineLowStock(m)),
     [resolvedMaterials]
   );
 
@@ -135,13 +136,11 @@ export default function RecordPurchaseModal({
         return m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q);
       })
       .sort((a, b) => {
-        // When searching, prioritize starts-with matches first
         if (q) {
           const aStarts = a.name.toLowerCase().startsWith(q) ? 0 : 1;
           const bStarts = b.name.toLowerCase().startsWith(q) ? 0 : 1;
           if (aStarts !== bStarts) return aStarts - bStarts;
         }
-        // Otherwise pin common workhorse supplies right to the top
         const ia = WORKHORSE_PRIORITY_IDS.indexOf(a.id);
         const ib = WORKHORSE_PRIORITY_IDS.indexOf(b.id);
         if (ia !== -1 || ib !== -1) {
@@ -173,7 +172,6 @@ export default function RecordPurchaseModal({
       });
   }, [enrichedCatalog, parsedSearch.query]);
 
-  // Unified top search match (checks active tab first, automatically falls back to wares when typing a weapon/armor!)
   const instantTopMatch = useMemo(() => {
     if (!parsedSearch.query) return null;
     if (filterTab === 'wares') {
@@ -184,7 +182,6 @@ export default function RecordPurchaseModal({
     return null;
   }, [parsedSearch.query, filterTab, filteredMaterials, filteredWares]);
 
-  // When searching on a materials tab and also matching catalog wares, show top 6 matching wares below so you never have to switch tabs!
   const crossMatchWares = useMemo(() => {
     if (!parsedSearch.query || filterTab === 'wares' || filterTab === 'new') return [];
     return filteredWares.slice(0, 6);
@@ -248,6 +245,38 @@ export default function RecordPurchaseModal({
     });
   };
 
+  const handleFillLowStock = () => {
+    const additions = lowStockMaterials
+      .map((mat) => ({ mat, qty: getSuggestedRestockQty(mat) }))
+      .filter((entry) => entry.qty > 0);
+    if (additions.length === 0) return;
+
+    setCart((prev) => {
+      const next = [...prev];
+      additions.forEach(({ mat, qty }) => {
+        const idx = next.findIndex(
+          (l) => l.targetType === 'existing' && l.kind === 'mat' && l.targetId === mat.id
+        );
+        if (idx >= 0) {
+          next[idx] = { ...next[idx], qty: Math.max(next[idx].qty, qty) };
+        } else {
+          next.push({
+            lineId: createId('pline'),
+            targetType: 'existing',
+            kind: 'mat',
+            targetId: mat.id,
+            itemName: mat.name,
+            displayKind: mat.category || 'Resource Vault',
+            isAutoSmeltedCost: Boolean(mat.isAutoSmeltedCost),
+            qty,
+            unitCost: Math.max(0, Number(mat.buyPrice) || 0)
+          });
+        }
+      });
+      return next;
+    });
+  };
+
   const buildNewItemLine = () => {
     const cleanName = newName.trim();
     if (!cleanName) return null;
@@ -271,7 +300,7 @@ export default function RecordPurchaseModal({
     setCart((prev) => [...prev, line]);
     setNewName('');
     setNewQty(1);
-    setNewUnitCost('');
+    setNewUnitCost(0);
   };
 
   const handleSetQtyByLineId = (lineId, rawVal) => {
@@ -328,24 +357,14 @@ export default function RecordPurchaseModal({
     }
   };
 
-  const handleRowQtyKeyDown = (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-      e.preventDefault();
-      completePurchase();
-      return;
-    }
-    if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    e.preventDefault();
+  const navigateRowQty = (e, direction) => {
     const container = listRef.current;
     if (!container) return;
     const inputs = Array.from(container.querySelectorAll('input[data-buy-qty="true"]'));
     const idx = inputs.indexOf(e.currentTarget);
     if (idx === -1) return;
-    const target = inputs[e.key === 'ArrowUp' ? idx - 1 : idx + 1];
-    if (target) {
-      target.focus();
-      target.select();
-    }
+    const target = inputs[idx + direction];
+    if (target) target.focus();
   };
 
   const handleFormKeyDown = (e) => {
@@ -405,15 +424,16 @@ export default function RecordPurchaseModal({
               +{step}
             </button>
           ))}
-          <input
-            type="number"
-            min="0"
+          <EditableNumberInput
             data-buy-qty="true"
-            value={inCartQty === 0 ? '' : inCartQty}
+            value={inCartQty}
+            min={0}
+            commitOnChange
+            emptyDisplaysBlank
+            revertOnEmpty={false}
             placeholder="0"
-            onFocus={(e) => e.target.select()}
-            onKeyDown={handleRowQtyKeyDown}
-            onChange={(e) => upsertExistingItem(kind, item, e.target.value, false)}
+            onCommit={(val) => upsertExistingItem(kind, item, val, false)}
+            onNavigate={navigateRowQty}
             className={`w-14 py-1 px-1.5 rounded border text-center text-xs font-bold tabular-nums focus:outline-none ${
               inCartQty > 0
                 ? 'bg-emerald-500/15 border-emerald-500/60 text-emerald-200'
@@ -457,7 +477,7 @@ export default function RecordPurchaseModal({
                 onKeyDown={handleSearchKeyDown}
                 placeholder='Fast add: type "120 iron", "80 charcoal", or "steel sword" + Enter...'
                 autoFocus={cart.length === 0}
-                className="w-full pl-9 pr-24 py-2.5 rounded-lg bg-zinc-950 border border-zinc-700 focus:border-emerald-500 text-xs text-zinc-100 focus:outline-none"
+                className="w-full pl-9 pr-8 py-2.5 rounded-lg bg-zinc-950 border border-zinc-700 focus:border-emerald-500 text-xs text-zinc-100 focus:outline-none"
               />
               {search && (
                 <button
@@ -475,7 +495,11 @@ export default function RecordPurchaseModal({
                 <span className="text-emerald-200 flex items-center gap-1.5 truncate">
                   <Zap className="w-3 h-3 text-emerald-400 shrink-0" />
                   <span className="truncate">
-                    Press <kbd className="px-1 rounded bg-zinc-900 border border-zinc-700 font-mono text-[10px]">Enter</kbd> to add{' '}
+                    Press{' '}
+                    <kbd className="px-1 rounded bg-zinc-900 border border-zinc-700 font-mono text-[10px]">
+                      Enter
+                    </kbd>{' '}
+                    to add{' '}
                     <strong>
                       {parsedSearch.qty}× {instantTopMatch.item.name}
                     </strong>
@@ -501,7 +525,7 @@ export default function RecordPurchaseModal({
             )}
           </div>
 
-          {/* Fast Category Filter Pills */}
+          {/* Fast Category Filter Pills + Fill Low Stock */}
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <div className="flex flex-wrap items-center gap-1">
               {[
@@ -528,19 +552,29 @@ export default function RecordPurchaseModal({
               ))}
             </div>
 
-            {filterTab !== 'wares' && filterTab !== 'new' && lowStockCount > 0 && (
-              <button
-                type="button"
-                onClick={() => setLowStockOnly((prev) => !prev)}
-                className={`px-2 py-1 rounded-md border text-[10px] font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
-                  lowStockOnly
-                    ? 'bg-amber-500/20 border-amber-500/50 text-amber-200'
-                    : 'bg-zinc-950 border-zinc-800 text-amber-300 hover:border-amber-500/40'
-                }`}
-              >
-                <AlertTriangle className="w-3 h-3" />
-                <span>Low ({lowStockCount})</span>
-              </button>
+            {filterTab !== 'wares' && filterTab !== 'new' && lowStockMaterials.length > 0 && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setLowStockOnly((prev) => !prev)}
+                  className={`px-2 py-1 rounded-md border text-[10px] font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                    lowStockOnly
+                      ? 'bg-amber-500/20 border-amber-500/50 text-amber-200'
+                      : 'bg-zinc-950 border-zinc-800 text-amber-300 hover:border-amber-500/40'
+                  }`}
+                >
+                  <AlertTriangle className="w-3 h-3" />
+                  <span>Low ({lowStockMaterials.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleFillLowStock}
+                  title="Add all low-stock materials to ticket up to their Min target"
+                  className="px-2 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-[10px] font-bold text-emerald-200 cursor-pointer transition-colors"
+                >
+                  + Fill Low
+                </button>
+              </div>
             )}
           </div>
 
@@ -607,21 +641,22 @@ export default function RecordPurchaseModal({
               <div className="grid grid-cols-12 gap-2.5 items-end">
                 <div className="col-span-4">
                   <label className="block text-[11px] text-zinc-400 mb-1">Qty</label>
-                  <input
-                    type="number"
-                    min="1"
+                  <EditableNumberInput
                     value={newQty}
-                    onChange={(e) => setNewQty(e.target.value)}
+                    min={1}
+                    commitOnChange
+                    onCommit={setNewQty}
                     className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 focus:outline-none"
                   />
                 </div>
                 <div className="col-span-4">
                   <label className="block text-[11px] text-zinc-400 mb-1">Unit Cost (g)</label>
-                  <input
-                    type="number"
-                    min="0"
+                  <EditableNumberInput
                     value={newUnitCost}
-                    onChange={(e) => setNewUnitCost(e.target.value)}
+                    min={0}
+                    integer={false}
+                    commitOnChange
+                    onCommit={setNewUnitCost}
                     placeholder="0"
                     className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 focus:outline-none"
                   />
@@ -741,24 +776,22 @@ export default function RecordPurchaseModal({
                       <div className="grid grid-cols-3 gap-1.5 items-center tabular-nums">
                         <div className="flex items-center gap-1">
                           <span className="text-[10px] text-zinc-500">Qty</span>
-                          <input
-                            type="number"
-                            min="1"
+                          <EditableNumberInput
                             value={line.qty}
-                            onFocus={(e) => e.target.select()}
-                            onChange={(e) => handleSetQtyByLineId(line.lineId, e.target.value)}
+                            min={1}
+                            commitOnChange
+                            onCommit={(val) => handleSetQtyByLineId(line.lineId, val)}
                             className="w-full py-0.5 px-1.5 text-center rounded bg-zinc-950 border border-zinc-800 focus:border-emerald-500/60 text-xs font-bold text-zinc-100 focus:outline-none"
                           />
                         </div>
 
                         <div className="relative">
-                          <input
-                            type="number"
-                            min="0"
-                            step="any"
+                          <EditableNumberInput
                             value={line.unitCost}
-                            onFocus={(e) => e.target.select()}
-                            onChange={(e) => handleSetUnitCost(line.lineId, e.target.value)}
+                            min={0}
+                            integer={false}
+                            commitOnChange
+                            onCommit={(val) => handleSetUnitCost(line.lineId, val)}
                             title="Price per unit (g)"
                             className="w-full pl-1.5 pr-6 py-0.5 rounded bg-zinc-950 border border-zinc-800 focus:border-emerald-500/60 text-right text-xs font-semibold text-zinc-200 focus:outline-none"
                           />
@@ -768,12 +801,11 @@ export default function RecordPurchaseModal({
                         </div>
 
                         <div className="relative">
-                          <input
-                            type="number"
-                            min="0"
+                          <EditableNumberInput
                             value={lineTotal}
-                            onFocus={(e) => e.target.select()}
-                            onChange={(e) => handleSetLineTotalCost(line.lineId, e.target.value)}
+                            min={0}
+                            commitOnChange
+                            onCommit={(val) => handleSetLineTotalCost(line.lineId, val)}
                             title="Total gold paid for this item"
                             className="w-full pl-1.5 pr-4 py-0.5 rounded bg-zinc-950 border border-amber-500/30 focus:border-amber-400 text-right text-xs font-bold text-amber-300 focus:outline-none"
                           />
@@ -798,7 +830,7 @@ export default function RecordPurchaseModal({
                 onChange={(e) => setUpdateUnitCost(e.target.checked)}
                 className="accent-emerald-500"
               />
-              <span>Update stored material buy price if edited</span>
+              <span>Update vault unit buy price when cost changes</span>
             </label>
 
             <div className="flex items-center gap-2">
@@ -812,15 +844,10 @@ export default function RecordPurchaseModal({
               <button
                 type="button"
                 onClick={completePurchase}
-                disabled={cart.length === 0 && !(filterTab === 'new' && newName.trim())}
-                className={`flex-1 py-2.5 px-4 rounded-lg font-bold text-xs transition-colors ${
-                  cart.length > 0 || (filterTab === 'new' && newName.trim())
-                    ? 'bg-emerald-500 hover:bg-emerald-400 text-zinc-950 cursor-pointer shadow-sm shadow-emerald-500/20'
-                    : 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
-                }`}
+                className="flex-1 py-2.5 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs cursor-pointer transition-colors"
               >
                 {cart.length > 0
-                  ? `Complete Purchase • ${totals.spent.toLocaleString()}g`
+                  ? `Complete Purchase • -${totals.spent.toLocaleString()}g`
                   : 'Complete Purchase'}
               </button>
             </div>

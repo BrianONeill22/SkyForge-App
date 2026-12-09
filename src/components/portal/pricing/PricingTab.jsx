@@ -3,6 +3,7 @@ import { Flame, Layers, Plus } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
 import { ROUND_TO_FIVE_THRESHOLD } from '../../../utils/formatters';
 import ActionMenu from '../../common/ActionMenu';
+import EditableNumberInput from '../../common/EditableNumberInput';
 import CatalogRecipeBoard from './CatalogRecipeBoard';
 import NewCatalogItemForm from './NewCatalogItemForm';
 import EditCatalogItemModal from './EditCatalogItemModal';
@@ -25,16 +26,15 @@ export default function PricingTab({ onOpenSmeltRecipes }) {
           <div className="flex items-center justify-between text-xs mb-1.5">
             <span className="font-semibold text-zinc-200">Forge Profit Margin</span>
             <div className="relative">
-              <input
-                type="number"
-                min="0"
-                max="500"
+              <EditableNumberInput
+                min={0}
+                max={500}
                 disabled={!canEditRecipes}
                 value={profitMarginPct}
-                onChange={(e) => setProfitMarginPct(Math.max(0, Number(e.target.value) || 0))}
+                onCommit={(val) => setProfitMarginPct(val)}
                 className="w-16 pl-2 pr-5 py-0.5 rounded bg-zinc-950 border border-amber-500/40 text-right text-xs font-bold text-amber-300 tabular-nums focus:outline-none"
               />
-              <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-amber-400">
+              <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-amber-400 pointer-events-none">
                 %
               </span>
             </div>
@@ -55,18 +55,15 @@ export default function PricingTab({ onOpenSmeltRecipes }) {
           <div className="flex items-center justify-between text-xs mb-1.5">
             <span className="font-semibold text-zinc-200">Customer Buy-Back Rate</span>
             <div className="relative">
-              <input
-                type="number"
-                min="0"
-                max="100"
+              <EditableNumberInput
+                min={0}
+                max={100}
                 disabled={!canEditRecipes}
                 value={buyBackRatePct}
-                onChange={(e) =>
-                  setBuyBackRatePct(Math.min(100, Math.max(0, Number(e.target.value) || 0)))
-                }
+                onCommit={(val) => setBuyBackRatePct(val)}
                 className="w-16 pl-2 pr-5 py-0.5 rounded bg-zinc-950 border border-emerald-500/40 text-right text-xs font-bold text-emerald-300 tabular-nums focus:outline-none"
               />
-              <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-emerald-400">
+              <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-emerald-400 pointer-events-none">
                 %
               </span>
             </div>
