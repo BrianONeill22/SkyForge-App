@@ -6,10 +6,10 @@ import {
   Flame,
   Layers,
   Minus,
-  PackagePlus,
   Plus,
   RefreshCw,
   RotateCcw,
+  ScrollText,
   SlidersHorizontal,
   Target,
   X,
@@ -19,8 +19,7 @@ import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeConte
 import {
   isRareMaterial,
   isOpenBountyMaterial,
-  isRoutineLowStock,
-  getSuggestedRestockQty
+  isRoutineLowStock
 } from '../../../utils/rareMaterials';
 import ActionMenu from '../../common/ActionMenu';
 import SearchInput from '../../common/SearchInput';
@@ -122,7 +121,7 @@ function parseVaultBatchCommand(rawInput, materials) {
 export default function StockTab({
   onOpenSmeltRecipes,
   onOpenSmeltBatch,
-  onOpenRestockPurchase
+  onGenerateParchment
 }) {
   const {
     materialCategories,
@@ -142,7 +141,7 @@ export default function StockTab({
     setCatalogManualPrice,
     resetCatalogAutoPrice
   } = useForgeLedgerContext();
-  const { canEditStock, canEditRecipes, canLogSalesPurchases } = useForgeAuth();
+  const { canEditStock, canEditRecipes } = useForgeAuth();
 
   const [stockSubTab, setStockSubTab] = useState('materials');
   const [materialCatFilter, setMaterialCatFilter] = useState('All');
@@ -203,19 +202,6 @@ export default function StockTab({
     if (batchUpdateMaterialStock(parsedQuickCmd.valid)) {
       setQuickCmd('');
     }
-  };
-
-  const handleRestockLowStock = () => {
-    if (!onOpenRestockPurchase) return;
-    const lowItems = resolvedMaterials
-      .filter((m) => isRoutineLowStock(m))
-      .map((m) => ({ matId: m.id, qty: getSuggestedRestockQty(m) }))
-      .filter((item) => item.qty > 0);
-    if (lowItems.length === 0) return;
-    onOpenRestockPurchase(lowItems, {
-      title: `Restock ${lowItems.length} Low-Stock Materials`,
-      subtitle: 'Pre-filled to top up every low material to its Min target (adjust any qty).'
-    });
   };
 
   const smeltableIdSet = useMemo(
@@ -372,15 +358,15 @@ export default function StockTab({
               </button>
             )}
 
-            {canLogSalesPurchases && vaultSummary.lowCount > 0 && onOpenRestockPurchase && (
+            {vaultSummary.lowCount > 0 && onGenerateParchment && (
               <button
                 type="button"
-                onClick={handleRestockLowStock}
-                title="Open Quick Purchase pre-filled with all low-stock materials"
-                className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+                onClick={onGenerateParchment}
+                title="Generate & copy a Jorrvaskr Restock Parchment listing all needed materials"
+                className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
               >
-                <PackagePlus className="w-3.5 h-3.5" />
-                <span>Restock Low ({vaultSummary.lowCount})</span>
+                <ScrollText className="w-3.5 h-3.5" />
+                <span>Restock Parchment ({vaultSummary.lowCount})</span>
               </button>
             )}
 

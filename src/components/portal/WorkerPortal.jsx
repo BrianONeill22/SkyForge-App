@@ -81,14 +81,6 @@ export default function WorkerPortal({ onOpenAdminSidebar }) {
   const [smeltModalIngotId, setSmeltModalIngotId] = useState(null);
   const [parchmentModalOpts, setParchmentModalOpts] = useState(null);
 
-  const handleOpenRestockPurchase = useCallback((items = [], opts = {}) => {
-    setPurchaseDraft({
-      items: Array.isArray(items) ? items : [],
-      title: opts.title,
-      subtitle: opts.subtitle
-    });
-  }, []);
-
   const handleGenerateParchment = useCallback(async () => {
     const needed = buildTopNeededSupplies({
       enrichedCatalog,
@@ -329,7 +321,7 @@ export default function WorkerPortal({ onOpenAdminSidebar }) {
 
           {activeTab === 'dashboard' && (
             <DashboardTab
-              onOpenRestockPurchase={handleOpenRestockPurchase}
+              onGenerateParchment={handleGenerateParchment}
               onNavigateTab={setActiveTab}
             />
           )}
@@ -338,7 +330,7 @@ export default function WorkerPortal({ onOpenAdminSidebar }) {
             <StockTab
               onOpenSmeltRecipes={() => setShowSmeltRecipesModal(true)}
               onOpenSmeltBatch={handleOpenSmeltBatch}
-              onOpenRestockPurchase={handleOpenRestockPurchase}
+              onGenerateParchment={handleGenerateParchment}
             />
           )}
           {activeTab === 'stats' && <StatsTab />}

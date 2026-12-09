@@ -7,13 +7,11 @@ import {
   Package,
   PackagePlus,
   Scroll,
+  ScrollText,
   TrendingUp
 } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
-import {
-  isRoutineLowStock,
-  getSuggestedRestockQty
-} from '../../../utils/rareMaterials';
+import { isRoutineLowStock } from '../../../utils/rareMaterials';
 import SearchInput from '../../common/SearchInput';
 import ConfirmDeleteButton from '../../common/ConfirmDeleteButton';
 import EditSaleModal from './EditSaleModal';
@@ -27,7 +25,7 @@ function fmtCompactGold(val) {
   return `${Math.round(num).toLocaleString()}g`;
 }
 
-export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
+export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
   const {
     sales,
     purchases,
@@ -61,32 +59,15 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
       .sort((a, b) => (Number(a.stock) || 0) - (Number(b.stock) || 0));
 
     const outCount = lowMaterials.filter((m) => (Number(m.stock) || 0) <= 0).length;
-    const totalRestockCost = lowMaterials.reduce(
-      (sum, m) => sum + getSuggestedRestockQty(m) * (Number(m.buyPrice) || 0),
-      0
-    );
     const pendingOrdersCount = orders.filter((o) => o.status === 'pending').length;
 
     return {
       lowMaterials,
       outCount,
-      totalRestockCost,
       pendingOrdersCount,
       hasAny: lowMaterials.length > 0 || pendingOrdersCount > 0
     };
   }, [resolvedMaterials, orders]);
-
-  const handleQuickRestockAttention = () => {
-    if (!onOpenRestockPurchase || attention.lowMaterials.length === 0) return;
-    const items = attention.lowMaterials
-      .map((m) => ({ matId: m.id, qty: getSuggestedRestockQty(m) }))
-      .filter((i) => i.qty > 0);
-    if (items.length === 0) return;
-    onOpenRestockPurchase(items, {
-      title: `Restock ${items.length} Low-Stock Materials`,
-      subtitle: 'Pre-filled to top up low materials to their target stock.'
-    });
-  };
 
   const marginRatio =
     dashboardStats.totalRevenue > 0
@@ -215,23 +196,17 @@ export default function DashboardTab({ onOpenRestockPurchase, onNavigateTab }) {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {canLogSalesPurchases &&
-              onOpenRestockPurchase &&
-              attention.lowMaterials.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleQuickRestockAttention}
-                  className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs flex items-center gap-1 cursor-pointer transition-colors"
-                >
-                  <PackagePlus className="w-3.5 h-3.5" />
-                  <span>
-                    Restock Low{' '}
-                    {attention.totalRestockCost > 0
-                      ? `(~${fmtCompactGold(attention.totalRestockCost)})`
-                      : `(${attention.lowMaterials.length})`}
-                  </span>
-                </button>
-              )}
+            {onGenerateParchment && attention.lowMaterials.length > 0 && (
+              <button
+                type="button"
+                onClick={onGenerateParchment}
+                title="Generate & copy Jorrvaskr Restock Parchment showing needed materials"
+                className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <ScrollText className="w-3.5 h-3.5" />
+                <span>Restock Parchment ({attention.lowMaterials.length})</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onNavigateTab?.('stock')}
