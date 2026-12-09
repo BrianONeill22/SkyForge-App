@@ -248,7 +248,7 @@ export default function EditCatalogItemModal({ item, onClose }) {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-3 gap-2.5">
               <div>
                 <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
                   Category
@@ -258,12 +258,14 @@ export default function EditCatalogItemModal({ item, onClose }) {
                   onChange={(e) => {
                     const nextCat = e.target.value;
                     const availableTiers = subCategories[nextCat] || [];
+                    const currentPack = Math.max(1, Math.floor(Number(draft.packSize) || 1));
                     setDraft({
                       ...draft,
                       category: nextCat,
                       subCategory: availableTiers.includes(draft.subCategory)
                         ? draft.subCategory
-                        : ''
+                        : '',
+                      packSize: nextCat === 'Ammo' && currentPack === 1 ? 24 : currentPack
                     });
                   }}
                   className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-100 focus:outline-none"
@@ -292,6 +294,17 @@ export default function EditCatalogItemModal({ item, onClose }) {
                     <option key={t} value={t} />
                   ))}
                 </datalist>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                  Bundle / Per Craft
+                </label>
+                <EditableNumberInput
+                  value={Math.max(1, Math.floor(Number(draft.packSize) || 1))}
+                  min={1}
+                  onCommit={(val) => setDraft((p) => ({ ...p, packSize: Math.max(1, val) }))}
+                  className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 focus:border-sky-500/60 text-sky-300 font-bold focus:outline-none"
+                />
               </div>
             </div>
 

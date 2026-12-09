@@ -1,4 +1,5 @@
 import {
+  DEFAULT_CATEGORIES,
   DEFAULT_SUBCATEGORIES,
   INITIAL_MATERIALS,
   INITIAL_CATALOG_ITEMS_RAW
@@ -11,7 +12,8 @@ const SEED_PACK_ORDER = [
   'skyrim_base_pack_v2',
   'skyrim_base_pack_v3',
   'skyrim_base_pack_v4',
-  'skyrim_base_pack_v5'
+  'skyrim_base_pack_v5',
+  'skyrim_base_pack_v6'
 ];
 
 function getSeedPackRank(version) {
@@ -29,6 +31,7 @@ export function sanitizeCatalogArray(list) {
       category: String(item.category || 'Unsorted'),
       subCategory: String(item.subCategory || ''),
       description: String(item.description || ''),
+      packSize: Math.max(1, Math.floor(Number(item.packSize) || 1)),
       stock: Math.max(0, Number(item.stock) || 0),
       customPrice: Math.max(0, Number(item.customPrice) || 0),
       useCustomPrice: Boolean(item.useCustomPrice),
@@ -56,6 +59,7 @@ export function sanitizeMaterialsArray(list) {
 export function mergeMissingSeedPack({
   materials,
   catalogItems,
+  categories,
   subCategories,
   currentVersion = '',
   isFreshDefault = false
@@ -161,6 +165,24 @@ export function mergeMissingSeedPack({
     autoCreatedSetsCount = synced.createdSets.length;
   }
 
+  const baseCategories = Array.isArray(categories) && categories.length > 0 ? [...categories] : [...DEFAULT_CATEGORIES];
+  let categoriesChanged = false;
+  DEFAULT_CATEGORIES.forEach((defaultCat) => {
+    if (!baseCategories.includes(defaultCat)) {
+      if (defaultCat === 'Ammo') {
+        const armorIdx = baseCategories.indexOf('Armor');
+        if (armorIdx >= 0) {
+          baseCategories.splice(armorIdx + 1, 0, 'Ammo');
+        } else {
+          baseCategories.push('Ammo');
+        }
+      } else {
+        baseCategories.push(defaultCat);
+      }
+      categoriesChanged = true;
+    }
+  });
+
   const baseSub = subCategories && typeof subCategories === 'object' ? { ...subCategories } : {};
   let subChanged = false;
   Object.entries(DEFAULT_SUBCATEGORIES).forEach(([cat, defaultTiers]) => {
@@ -176,6 +198,7 @@ export function mergeMissingSeedPack({
   return {
     materials: mergedMaterials,
     catalogItems: mergedCatalog,
+    categories: baseCategories,
     subCategories: baseSub,
     addedCatalogCount: missingCatalog.length,
     addedMaterialsCount: missingMaterials.length,
@@ -188,6 +211,7 @@ export function mergeMissingSeedPack({
       upgradedGlassEbonyCount > 0 ||
       autoCreatedSetsCount > 0 ||
       upgradedThresholdsCount > 0 ||
+      categoriesChanged ||
       subChanged
   };
 }

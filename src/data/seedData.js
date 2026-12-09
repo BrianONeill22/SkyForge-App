@@ -1,12 +1,13 @@
 import { syncAutoArmorSets } from '../utils/armorSets.js';
 
-export const SEED_CATALOG_PACK_VERSION = 'skyrim_base_pack_v5';
+export const SEED_CATALOG_PACK_VERSION = 'skyrim_base_pack_v6';
 
-export const DEFAULT_CATEGORIES = ['Weapons', 'Armor', 'Ingots & Materials', 'Unsorted'];
+export const DEFAULT_CATEGORIES = ['Weapons', 'Armor', 'Ammo', 'Ingots & Materials', 'Unsorted'];
 
 export const DEFAULT_SUBCATEGORIES = {
   Weapons: ['Iron', 'Steel', 'Dwarven', 'Orichalcum', 'Elven', 'Glass', 'Ebony', 'Daedric', 'Dragonbone'],
   Armor: ['Hide', 'Iron', 'Steel', 'Scaled', 'Dwarven', 'Orichalcum', 'Elven', 'Glass', 'Ebony', 'Daedric', 'Dragonscale'],
+  Ammo: ['Iron', 'Steel', 'Dwarven', 'Orichalcum', 'Elven', 'Glass', 'Ebony', 'Daedric', 'Dragonbone'],
   'Ingots & Materials': ['Smelted Ingots', 'Leather & Pelts', 'Specialty'],
   Unsorted: ['General']
 };
@@ -1850,6 +1851,113 @@ const INITIAL_CATALOG_BASE_ITEMS = [
       { materialId: 'mat_dragon_scales', qty: 4 },
       { materialId: 'mat_iron_ingot', qty: 2 },
       { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+
+  // --- AMMO (ARROWS — 24 PER CRAFT) ---
+  {
+    id: 'cat_iron_arrow',
+    name: 'Iron Arrow',
+    category: 'Ammo',
+    subCategory: 'Iron',
+    description: 'Bundle of 24 iron-tipped arrows fletched at the Skyforge.',
+    packSize: 24,
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_iron_ingot', qty: 1 },
+      { materialId: 'mat_firewood', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_steel_arrow',
+    name: 'Steel Arrow',
+    category: 'Ammo',
+    subCategory: 'Steel',
+    description: 'Bundle of 24 balanced steel-tipped arrows.',
+    packSize: 24,
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_steel_ingot', qty: 1 },
+      { materialId: 'mat_firewood', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_dwarven_arrow',
+    name: 'Dwarven Arrow',
+    category: 'Ammo',
+    subCategory: 'Dwarven',
+    description: 'Bundle of 24 heavy Dwemer metal arrows.',
+    packSize: 24,
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_dwarven_ingot', qty: 1 },
+      { materialId: 'mat_firewood', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_orcish_arrow',
+    name: 'Orcish Arrow',
+    category: 'Ammo',
+    subCategory: 'Orichalcum',
+    description: 'Bundle of 24 jagged orichalcum hunting arrows.',
+    packSize: 24,
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_orichalcum_ingot', qty: 1 },
+      { materialId: 'mat_firewood', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_elven_arrow',
+    name: 'Elven Arrow',
+    category: 'Ammo',
+    subCategory: 'Elven',
+    description: 'Bundle of 24 lightweight refined moonstone arrows.',
+    packSize: 24,
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_moonstone_ingot', qty: 1 },
+      { materialId: 'mat_firewood', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_glass_arrow',
+    name: 'Glass Arrow',
+    category: 'Ammo',
+    subCategory: 'Glass',
+    description: 'Bundle of 24 razor-edged malachite glass arrows.',
+    packSize: 24,
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_malachite_ingot', qty: 1 },
+      { materialId: 'mat_firewood', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_ebony_arrow',
+    name: 'Ebony Arrow',
+    category: 'Ammo',
+    subCategory: 'Ebony',
+    description: 'Bundle of 24 armor-piercing ebony arrows.',
+    packSize: 24,
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_ebony_ingot', qty: 1 },
+      { materialId: 'mat_firewood', qty: 1 }
     ]
   }
 ];

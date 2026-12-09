@@ -90,9 +90,11 @@ export default function PriceListCartDrawer({
 
   const handleCopyQuote = async () => {
     if (cartItems.length === 0) return;
-    const summaryLines = cartItems.map(
-      ({ item, qty }) => `${qty}x ${item.name} (${(item.sellPrice * qty).toLocaleString()}g)`
-    );
+    const summaryLines = cartItems.map(({ item, qty }) => {
+      const packSize = Math.max(1, Math.floor(Number(item.packSize) || 1));
+      const packNote = packSize > 1 ? ` (${packSize * qty} total, ×${packSize}/pack)` : '';
+      return `${qty}x ${item.name}${packNote} (${(item.sellPrice * qty).toLocaleString()}g)`;
+    });
     const quoteText = `Skyforge Order: ${summaryLines.join(', ')} — Total: ${totals.sellTotal.toLocaleString()}g`;
     try {
       await navigator.clipboard.writeText(quoteText);
@@ -222,15 +224,26 @@ export default function PriceListCartDrawer({
                 </button>
               </div>
 
-              {cartItems.map(({ item, qty }) => (
+              {cartItems.map(({ item, qty }) => {
+                const packSize = Math.max(1, Math.floor(Number(item.packSize) || 1));
+                return (
                 <div
                   key={item.id}
                   className="p-3 rounded-xl bg-zinc-950/85 border border-zinc-800 flex items-center justify-between gap-2.5 text-xs"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="font-semibold text-zinc-100 truncate">{item.name}</div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-semibold text-zinc-100 truncate">{item.name}</span>
+                      {packSize > 1 && (
+                        <span className="shrink-0 px-1.5 py-0.2 rounded bg-sky-500/15 border border-sky-400/35 text-[9px] font-bold text-sky-200 tabular-nums">
+                          ×{packSize}
+                        </span>
+                      )}
+                    </div>
                     <div className="text-[10px] text-zinc-500 mt-0.5 tabular-nums">
-                      {item.sellPrice}g each
+                      {packSize > 1
+                        ? `${item.sellPrice}g / ${packSize} • ${(packSize * qty).toLocaleString()} total`
+                        : `${item.sellPrice}g each`}
                       {item.stock > 0 ? ` • ${item.stock} ready` : ''}
                     </div>
                   </div>
@@ -274,7 +287,8 @@ export default function PriceListCartDrawer({
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
-              ))}
+                );
+              })}
             </>
           )}
         </div>

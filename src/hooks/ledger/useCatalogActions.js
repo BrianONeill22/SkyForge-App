@@ -9,8 +9,12 @@ function inferCategoryAndTier(name) {
   const lower = String(name || '').toLowerCase();
 
   let category = 'Unsorted';
+  let packSize = 1;
   if (/\b(ingot|refined malachite|refined moonstone|leather strips?)\b/.test(lower)) {
     category = 'Ingots & Materials';
+  } else if (/\b(arrows?|bolts?|quarrels?|ammo|ammunition|darts?)\b/.test(lower)) {
+    category = 'Ammo';
+    packSize = 24;
   } else if (
     /\b(armor|cuirass|helmet|helm|gauntlets?|boots?|greaves|bracers?|shield|plate|mail|pauldron|hood|gloves?)\b/.test(
       lower
@@ -18,7 +22,7 @@ function inferCategoryAndTier(name) {
   ) {
     category = 'Armor';
   } else if (
-    /\b(sword|greatsword|dagger|axe|war axe|battleaxe|mace|warhammer|hammer|bow|crossbow|arrow|arrows|bolt|bolts|spear|halberd|katana|blade|claymore|glaive|scimitar|club|staff)\b/.test(
+    /\b(sword|greatsword|dagger|axe|war axe|battleaxe|mace|warhammer|hammer|bow|crossbow|spear|halberd|katana|blade|claymore|glaive|scimitar|club|staff)\b/.test(
       lower
     )
   ) {
@@ -51,7 +55,7 @@ function inferCategoryAndTier(name) {
     }
   }
 
-  return { category, subCategory };
+  return { category, subCategory, packSize };
 }
 
 export function useCatalogActions({ setCatalogItems, setSubCategories, showToast }) {
@@ -118,6 +122,7 @@ export function useCatalogActions({ setCatalogItems, setSubCategories, showToast
       category,
       subCategory,
       description,
+      packSize = 1,
       recipe,
       bundleItems,
       customPrice = 0,
@@ -138,6 +143,7 @@ export function useCatalogActions({ setCatalogItems, setSubCategories, showToast
           (bundleItems.length > 0
             ? `Complete set (${bundleItems.length} pieces) forged at the Skyforge.`
             : 'Hand-forged at the Skyforge.'),
+        packSize: Math.max(1, Math.floor(Number(packSize) || 1)),
         stock: 0,
         customPrice: useCustomPrice ? Math.max(0, Math.round(Number(customPrice) || 0)) : 0,
         useCustomPrice: Boolean(useCustomPrice),
@@ -194,6 +200,7 @@ export function useCatalogActions({ setCatalogItems, setSubCategories, showToast
         category: String(editedItem.category || 'Unsorted'),
         subCategory: String(editedItem.subCategory || ''),
         description: String(editedItem.description || ''),
+        packSize: Math.max(1, Math.floor(Number(editedItem.packSize) || 1)),
         stock: Math.max(0, Number(editedItem.stock) || 0),
         customPrice: Math.max(0, Number(editedItem.customPrice) || 0),
         useCustomPrice: Boolean(editedItem.useCustomPrice),
@@ -293,13 +300,14 @@ export function useCatalogActions({ setCatalogItems, setSubCategories, showToast
             const info = extractArmorPieceInfo(next[matchIdx]);
             if (info) armorKeys.add(info.key);
           } else {
-            const { category, subCategory } = inferCategoryAndTier(entry.name);
+            const { category, subCategory, packSize } = inferCategoryAndTier(entry.name);
             const created = {
               id: `cat_${now}_${idx}`,
               name: entry.name,
               category,
               subCategory,
               description: '',
+              packSize,
               stock: 0,
               customPrice: 0,
               useCustomPrice: false,

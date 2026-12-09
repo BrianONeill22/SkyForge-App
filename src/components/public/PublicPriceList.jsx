@@ -4,6 +4,7 @@ import {
   Backpack,
   CheckCircle2,
   ChevronRight,
+  Crosshair,
   Flame,
   Hammer,
   Layers,
@@ -150,6 +151,8 @@ function getCategoryIcon(category) {
       return Swords;
     case 'Armor':
       return Shield;
+    case 'Ammo':
+      return Crosshair;
     case 'Ingots & Materials':
       return Hammer;
     default:
@@ -424,17 +427,37 @@ export default function PublicPriceList() {
       buckets.get(key).push(item);
     }
 
-    return Array.from(buckets.entries())
-      .filter(([, items]) => items.length > 0)
-      .map(([tier, items]) => ({
-        id: `tier_${tier}`,
-        title: tier,
-        categoryKey: null,
-        accentKey: tier,
-        hideCategoryBadge: true,
-        hideTierBadge: true,
-        items
-      }));
+    const nonEmptyBuckets = Array.from(buckets.entries()).filter(([, items]) => items.length > 0);
+    const maxItemsInAnyTier = nonEmptyBuckets.reduce(
+      (max, [, items]) => Math.max(max, items.length),
+      0
+    );
+
+    // If each tier only has a single ware (e.g. 1 arrow per metal tier), keep them in one sleek grid
+    if (nonEmptyBuckets.length > 1 && maxItemsInAnyTier <= 1) {
+      return [
+        {
+          id: `cat_compact_${publicCategory}`,
+          title: publicCategory,
+          categoryKey: null,
+          accentKey: null,
+          categoryIcon: getCategoryIcon(publicCategory),
+          hideCategoryBadge: true,
+          hideTierBadge: false,
+          items: nonEmptyBuckets.flatMap(([, items]) => items)
+        }
+      ];
+    }
+
+    return nonEmptyBuckets.map(([tier, items]) => ({
+      id: `tier_${tier}`,
+      title: tier,
+      categoryKey: null,
+      accentKey: tier,
+      hideCategoryBadge: true,
+      hideTierBadge: true,
+      items
+    }));
   }, [
     filteredPublicItems,
     publicCategory,
@@ -907,10 +930,14 @@ export default function PublicPriceList() {
                       {section.items.map((item) => {
                         const inCartQty = cartQuantities[item.id] || 0;
                         const isSet = (item.bundleItems || []).length > 0;
+                        const isAmmo = item.category === 'Ammo';
+                        const packSize = Math.max(1, Math.floor(Number(item.packSize) || 1));
+                        const hasBundleTag = isAmmo || packSize > 1;
                         const tierAccent = getTierAccent(item.subCategory);
                         const showTierTag = !section.hideTierBadge && Boolean(item.subCategory);
-                        const showCatTag = !section.hideCategoryBadge && Boolean(item.category);
-                        const hasTopBadges = isSet || showTierTag || showCatTag;
+                        const showCatTag =
+                          !section.hideCategoryBadge && Boolean(item.category) && !isAmmo;
+                        const hasTopBadges = isSet || hasBundleTag || showTierTag || showCatTag;
 
                         return (
                           <article
@@ -946,6 +973,16 @@ export default function PublicPriceList() {
                                         <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/45 text-[10px] font-bold uppercase tracking-wider text-amber-200 inline-flex items-center gap-1">
                                           <Layers className="w-2.5 h-2.5" />
                                           Set
+                                        </span>
+                                      )}
+                                      {hasBundleTag && (
+                                        <span className="px-1.5 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/40 text-[10px] font-bold uppercase tracking-wider text-sky-200 inline-flex items-center gap-1 tabular-nums">
+                                          {isAmmo && <Crosshair className="w-2.5 h-2.5 text-sky-300" />}
+                                          {isAmmo && packSize > 1
+                                            ? `Ammo ×${packSize}`
+                                            : isAmmo
+                                            ? 'Ammo'
+                                            : `×${packSize} Pack`}
                                         </span>
                                       )}
                                       {showTierTag && (
@@ -990,7 +1027,7 @@ export default function PublicPriceList() {
                                 <div className="flex items-end gap-3.5">
                                   <div title="Price to purchase this ware from the Skyforge">
                                     <div className="text-[9px] font-bold uppercase tracking-[0.12em] text-amber-400/85 leading-none mb-1.5">
-                                      We Sell
+                                      {packSize > 1 ? `We Sell / ${packSize}` : 'We Sell'}
                                     </div>
                                     <GoldAmount amount={item.sellPrice} tone="sell" size="lg" />
                                   </div>
@@ -999,7 +1036,7 @@ export default function PublicPriceList() {
 
                                   <div title="What the Skyforge pays you for this ware">
                                     <div className="text-[9px] font-bold uppercase tracking-[0.12em] text-emerald-400/75 leading-none mb-1.5">
-                                      We Buy
+                                      {packSize > 1 ? `We Buy / ${packSize}` : 'We Buy'}
                                     </div>
                                     <GoldAmount
                                       amount={item.buyFromCustomerPrice}
@@ -1061,9 +1098,13 @@ export default function PublicPriceList() {
                         {section.items.map((item) => {
                           const inCartQty = cartQuantities[item.id] || 0;
                           const isSet = (item.bundleItems || []).length > 0;
+                          const isAmmo = item.category === 'Ammo';
+                          const packSize = Math.max(1, Math.floor(Number(item.packSize) || 1));
+                          const hasBundleTag = isAmmo || packSize > 1;
                           const tierAccent = getTierAccent(item.subCategory);
                           const showTierTag = !section.hideTierBadge && Boolean(item.subCategory);
-                          const showCatTag = !section.hideCategoryBadge && Boolean(item.category);
+                          const showCatTag =
+                            !section.hideCategoryBadge && Boolean(item.category) && !isAmmo;
 
                           return (
                             <div
@@ -1089,6 +1130,16 @@ export default function PublicPriceList() {
                                   <span className="px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-500/40 text-[10px] font-bold uppercase tracking-wider text-amber-200 inline-flex items-center gap-0.5">
                                     <Layers className="w-2.5 h-2.5" />
                                     Set
+                                  </span>
+                                )}
+                                {hasBundleTag && (
+                                  <span className="px-1.5 py-0.2 rounded bg-sky-500/15 border border-sky-400/40 text-[10px] font-bold uppercase tracking-wider text-sky-200 inline-flex items-center gap-1 tabular-nums">
+                                    {isAmmo && <Crosshair className="w-2.5 h-2.5 text-sky-300" />}
+                                    {isAmmo && packSize > 1
+                                      ? `Ammo ×${packSize}`
+                                      : isAmmo
+                                      ? 'Ammo'
+                                      : `×${packSize} Pack`}
                                   </span>
                                 )}
                                 {showTierTag && (

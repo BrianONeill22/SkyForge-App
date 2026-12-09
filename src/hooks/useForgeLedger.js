@@ -35,12 +35,14 @@ export function useForgeLedger({ showToast }) {
     const isFreshDefault = storedCatalogRaw === null;
     const storedMaterials = sanitizeMaterialsArray(storedMaterialsRaw || INITIAL_MATERIALS);
     const storedCatalog = sanitizeCatalogArray(storedCatalogRaw || INITIAL_CATALOG_ITEMS_RAW);
+    const storedCategories = readLocalLedger('categories', DEFAULT_CATEGORIES);
     const storedSubCategories = readLocalLedger('subCategories', DEFAULT_SUBCATEGORIES);
 
     if (storedPackVersion === SEED_CATALOG_PACK_VERSION || isFreshDefault) {
       return {
         materials: storedMaterials,
         catalogItems: storedCatalog,
+        categories: storedCategories,
         subCategories: storedSubCategories,
         seedCatalogPackVersion: SEED_CATALOG_PACK_VERSION
       };
@@ -49,6 +51,7 @@ export function useForgeLedger({ showToast }) {
     const merged = mergeMissingSeedPack({
       materials: storedMaterials,
       catalogItems: storedCatalog,
+      categories: storedCategories,
       subCategories: storedSubCategories,
       currentVersion: storedPackVersion,
       isFreshDefault: false
@@ -56,6 +59,7 @@ export function useForgeLedger({ showToast }) {
     return {
       materials: merged.materials,
       catalogItems: merged.catalogItems,
+      categories: merged.categories,
       subCategories: merged.subCategories,
       seedCatalogPackVersion: SEED_CATALOG_PACK_VERSION
     };
@@ -66,9 +70,7 @@ export function useForgeLedger({ showToast }) {
     readLocalLedger('materialCategories', INITIAL_MATERIAL_CATEGORIES)
   );
   const [catalogItems, setCatalogItems] = useState(initialLocalSeedState.catalogItems);
-  const [categories, setCategories] = useState(() =>
-    readLocalLedger('categories', DEFAULT_CATEGORIES)
-  );
+  const [categories, setCategories] = useState(initialLocalSeedState.categories);
   const [subCategories, setSubCategories] = useState(initialLocalSeedState.subCategories);
   const [seedCatalogPackVersion, setSeedCatalogPackVersion] = useState(
     initialLocalSeedState.seedCatalogPackVersion
@@ -227,6 +229,7 @@ export function useForgeLedger({ showToast }) {
         catalogItems: Array.isArray(data.catalogItems)
           ? data.catalogItems
           : INITIAL_CATALOG_ITEMS_RAW,
+        categories: Array.isArray(data.categories) ? data.categories : DEFAULT_CATEGORIES,
         subCategories:
           data.subCategories && typeof data.subCategories === 'object'
             ? data.subCategories
@@ -237,6 +240,7 @@ export function useForgeLedger({ showToast }) {
       });
       setMaterials(merged.materials);
       setCatalogItems(merged.catalogItems);
+      setCategories(merged.categories);
       setSubCategories(merged.subCategories);
       setSeedCatalogPackVersion(
         typeof data.seedCatalogPackVersion === 'string' ? data.seedCatalogPackVersion : ''
@@ -248,6 +252,7 @@ export function useForgeLedger({ showToast }) {
     } else {
       if (Array.isArray(data.materials)) setMaterials(sanitizeMaterialsArray(data.materials));
       if (Array.isArray(data.catalogItems)) setCatalogItems(sanitizeCatalogArray(data.catalogItems));
+      if (Array.isArray(data.categories)) setCategories(data.categories);
       if (data.subCategories && typeof data.subCategories === 'object') {
         setSubCategories(data.subCategories);
       }
@@ -257,7 +262,6 @@ export function useForgeLedger({ showToast }) {
     }
 
     if (Array.isArray(data.materialCategories)) setMaterialCategories(data.materialCategories);
-    if (Array.isArray(data.categories)) setCategories(data.categories);
     if (typeof data.profitMarginPct === 'number') setProfitMarginPct(data.profitMarginPct);
     if (typeof data.lowCostThreshold === 'number') setLowCostThreshold(data.lowCostThreshold);
     if (typeof data.lowCostFlatProfit === 'number') setLowCostFlatProfit(data.lowCostFlatProfit);

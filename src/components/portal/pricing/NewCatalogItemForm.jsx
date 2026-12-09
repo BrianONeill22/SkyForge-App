@@ -20,6 +20,7 @@ export default function NewCatalogItemForm({ initialMode = 'item', onClose }) {
   const [name, setName] = useState('');
   const [category, setCategory] = useState(initialMode === 'set' ? 'Armor' : 'Weapons');
   const [subCategory, setSubCategory] = useState('Iron');
+  const [packSize, setPackSize] = useState(1);
   const [description, setDescription] = useState('');
   const [manualPriceInput, setManualPriceInput] = useState('');
 
@@ -134,6 +135,7 @@ export default function NewCatalogItemForm({ initialMode = 'item', onClose }) {
       category,
       subCategory,
       description,
+      packSize,
       recipe,
       bundleItems: setPieces,
       customPrice: pricingPreview.hasManual ? pricingPreview.finalSell : 0,
@@ -142,6 +144,7 @@ export default function NewCatalogItemForm({ initialMode = 'item', onClose }) {
     if (ok) {
       setName('');
       setDescription('');
+      setPackSize(category === 'Ammo' ? 24 : 1);
       setRecipe([]);
       setSetPieces([]);
       setManualPriceInput('');
@@ -210,7 +213,7 @@ export default function NewCatalogItemForm({ initialMode = 'item', onClose }) {
           placeholder={
             builderMode === 'set'
               ? 'Set name (e.g. Full Steel Plate Set)'
-              : 'Item name (e.g. Dwarven War Axe)'
+              : 'Item name (e.g. Dwarven War Axe or Iron Arrow)'
           }
           autoFocus
           className="md:col-span-4 px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-amber-500/60"
@@ -221,6 +224,11 @@ export default function NewCatalogItemForm({ initialMode = 'item', onClose }) {
             const c = e.target.value;
             setCategory(c);
             setSubCategory((subCategories[c] || [])[0] || '');
+            if (c === 'Ammo' && packSize === 1) {
+              setPackSize(24);
+            } else if (c !== 'Ammo' && packSize === 24) {
+              setPackSize(1);
+            }
           }}
           className="md:col-span-2 px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 focus:outline-none"
         >
@@ -242,12 +250,25 @@ export default function NewCatalogItemForm({ initialMode = 'item', onClose }) {
             </option>
           ))}
         </select>
+        <div
+          title="Units produced per craft (e.g. 24 for arrow bundles)"
+          className="md:col-span-2 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800"
+        >
+          <span className="text-[10px] font-semibold uppercase text-zinc-500 shrink-0">Per Craft</span>
+          <input
+            type="number"
+            min="1"
+            value={packSize}
+            onChange={(e) => setPackSize(Math.max(1, Math.floor(Number(e.target.value) || 1)))}
+            className="w-full bg-transparent text-right text-xs font-bold text-sky-300 focus:outline-none tabular-nums"
+          />
+        </div>
         <input
           type="text"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="Short description (optional)..."
-          className="md:col-span-4 px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 focus:outline-none"
+          placeholder="Notes (optional)..."
+          className="md:col-span-2 px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 focus:outline-none"
         />
       </div>
 

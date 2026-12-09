@@ -282,6 +282,11 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
                       </span>
                     )}
                     <span className="text-xs font-serif font-bold text-zinc-100">{item.name}</span>
+                    {(Number(item.packSize) || 1) > 1 && (
+                      <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/35 text-[10px] font-bold text-sky-300 tabular-nums">
+                        ×{item.packSize} / craft
+                      </span>
+                    )}
                     <span className="px-1.5 py-0.5 rounded bg-zinc-900 text-[10px] text-zinc-400">
                       {item.category}
                     </span>
