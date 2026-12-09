@@ -398,25 +398,17 @@ export default function PublicPriceList() {
                         </div>
                       </div>
                     </div>
-
-                    <p className="text-xs text-zinc-400 leading-relaxed line-clamp-2">
-                      {item.description}
-                    </p>
                   </div>
 
                   <div className="pt-2.5 border-t border-zinc-800/80 flex items-center justify-between gap-2 text-xs">
-                    <span
-                      className={`font-semibold flex items-center gap-1.5 ${
-                        item.stock > 0 ? 'text-emerald-400' : 'text-zinc-400'
-                      }`}
-                    >
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          item.stock > 0 ? 'bg-emerald-400' : 'bg-zinc-600'
-                        }`}
-                      />
-                      {item.stock > 0 ? `${item.stock} Ready` : 'Forged to Order'}
-                    </span>
+                    {item.stock > 0 ? (
+                      <span className="font-semibold flex items-center gap-1.5 text-emerald-400">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                        {item.stock} Ready
+                      </span>
+                    ) : (
+                      <span />
+                    )}
 
                     {inCartQty > 0 ? (
                       <div className="flex items-center gap-1">

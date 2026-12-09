@@ -231,7 +231,7 @@ export default function PriceListCartDrawer({
                     <div className="font-semibold text-zinc-100 truncate">{item.name}</div>
                     <div className="text-[10px] text-zinc-500 mt-0.5 tabular-nums">
                       {item.sellPrice}g each
-                      {item.stock > 0 ? ` • ${item.stock} ready` : ' • Forged to order'}
+                      {item.stock > 0 ? ` • ${item.stock} ready` : ''}
                     </div>
                   </div>
 
