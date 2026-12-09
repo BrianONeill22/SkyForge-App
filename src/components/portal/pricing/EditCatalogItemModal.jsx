@@ -76,16 +76,14 @@ export default function EditCatalogItemModal({ item, onClose }) {
       materialCost,
       profitMarginPct,
       lowCostThreshold,
-      lowCostFlatProfit
+      lowCostFlatProfit,
+      draft
     );
     const sellPrice = draft.useCustomPrice ? Math.max(0, Number(draft.customPrice) || 0) : autoPrice;
     const buyBack = roundToNearestFive(materialCost * ((Number(buyBackRatePct) || 0) / 100));
     return { materialCost, autoPrice, sellPrice, buyBack };
   }, [
-    draft.recipe,
-    draft.bundleItems,
-    draft.useCustomPrice,
-    draft.customPrice,
+    draft,
     materialMap,
     enrichedCatalog,
     profitMarginPct,

@@ -69,7 +69,8 @@ export default function NewCatalogItemForm({ initialMode = 'item', onClose }) {
       totalCost,
       profitMarginPct,
       lowCostThreshold,
-      lowCostFlatProfit
+      lowCostFlatProfit,
+      { category, subCategory }
     );
     const hasManual =
       manualPriceInput !== '' &&
@@ -85,6 +86,8 @@ export default function NewCatalogItemForm({ initialMode = 'item', onClose }) {
     profitMarginPct,
     lowCostThreshold,
     lowCostFlatProfit,
+    category,
+    subCategory,
     manualPriceInput
   ]);
 

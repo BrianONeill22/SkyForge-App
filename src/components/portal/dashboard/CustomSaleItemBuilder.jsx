@@ -33,7 +33,8 @@ export default function CustomSaleItemBuilder({ onAddCustomLine, onDraftChange }
       materialCost,
       profitMarginPct,
       lowCostThreshold,
-      lowCostFlatProfit
+      lowCostFlatProfit,
+      { category, subCategory }
     );
     const hasOverride =
       priceOverride !== '' &&
@@ -41,7 +42,16 @@ export default function CustomSaleItemBuilder({ onAddCustomLine, onDraftChange }
       Number(priceOverride) >= 0;
     const finalSellPrice = hasOverride ? Math.round(Number(priceOverride)) : calculatedSellPrice;
     return { materialCost, calculatedSellPrice, finalSellPrice, hasOverride };
-  }, [recipe, materialMap, profitMarginPct, lowCostThreshold, lowCostFlatProfit, priceOverride]);
+  }, [
+    recipe,
+    materialMap,
+    profitMarginPct,
+    lowCostThreshold,
+    lowCostFlatProfit,
+    category,
+    subCategory,
+    priceOverride
+  ]);
 
   const filteredMaterials = useMemo(() => {
     const q = matSearch.trim().toLowerCase();

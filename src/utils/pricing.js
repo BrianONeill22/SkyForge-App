@@ -118,19 +118,29 @@ export function resolveMaterialsWithSmeltCost(materials, catalogItems) {
   return resolved.map(({ _origIdx, ...clean }) => clean);
 }
 
+export function isIngotOrMaterialCatalogItem(item) {
+  if (!item) return false;
+  if (item.category === 'Ingots & Materials') return true;
+  if (item.subCategory === 'Smelted Ingots') return true;
+  if (String(item.id || '').endsWith('_ingot')) return true;
+  return false;
+}
+
 export function calculateAutoSellPrice(
   materialCost,
   profitMarginPct = 0,
   lowCostThreshold = 50,
-  lowCostFlatProfit = 0
+  lowCostFlatProfit = 0,
+  itemMeta = null
 ) {
   const cost = Math.max(0, Number(materialCost) || 0);
   if (cost <= 0) return 0;
 
   const threshold = Math.max(0, Number(lowCostThreshold) || 0);
   const flatProfit = Math.max(0, Number(lowCostFlatProfit) || 0);
+  const isExempt = isIngotOrMaterialCatalogItem(itemMeta);
 
-  if (threshold > 0 && flatProfit > 0 && cost < threshold) {
+  if (!isExempt && threshold > 0 && flatProfit > 0 && cost < threshold) {
     return roundToNearestFive(cost + flatProfit);
   }
 
@@ -200,9 +210,11 @@ export function enrichCatalogItems(
       materialCost,
       profitMarginPct,
       lowCostThreshold,
-      lowCostFlatProfit
+      lowCostFlatProfit,
+      item
     );
     const usesFlatLowCostProfit =
+      !isIngotOrMaterialCatalogItem(item) &&
       materialCost > 0 &&
       (Number(lowCostThreshold) || 0) > 0 &&
       (Number(lowCostFlatProfit) || 0) > 0 &&

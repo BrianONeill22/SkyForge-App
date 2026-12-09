@@ -167,8 +167,9 @@ export default function PricingTab({ onOpenSmeltRecipes }) {
           <div className="text-[11px] text-zinc-400">
             {lowCostFlatProfit > 0 && lowCostThreshold > 0 ? (
               <>
-                Craft cost under <strong className="text-zinc-200">{lowCostThreshold}g</strong> →{' '}
-                <strong className="text-sky-300">+{lowCostFlatProfit}g flat profit</strong> •{' '}
+                Wares costing under <strong className="text-zinc-200">{lowCostThreshold}g</strong> →{' '}
+                <strong className="text-sky-300">+{lowCostFlatProfit}g flat profit</strong>{' '}
+                <span className="text-zinc-500">(excludes ingots &amp; materials)</span> •{' '}
                 <strong className="text-zinc-200">{lowCostThreshold}g+</strong> →{' '}
                 <strong className="text-amber-300">{profitMarginPct}% margin</strong>. Rounds to 5g
                 at {ROUND_TO_FIVE_THRESHOLD}g+.
@@ -176,8 +177,9 @@ export default function PricingTab({ onOpenSmeltRecipes }) {
             ) : (
               <>
                 Auto prices use <strong className="text-amber-300">{profitMarginPct}% margin</strong>{' '}
-                (set flat <strong className="text-sky-300">+g</strong> above for items under{' '}
-                {lowCostThreshold}g cost). Rounds to 5g at {ROUND_TO_FIVE_THRESHOLD}g+.
+                (set flat <strong className="text-sky-300">+g</strong> above for wares under{' '}
+                {lowCostThreshold}g cost; excludes ingots &amp; materials). Rounds to 5g at{' '}
+                {ROUND_TO_FIVE_THRESHOLD}g+.
               </>
             )}
           </div>
