@@ -1,10 +1,12 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Check, Copy, Download, ScrollText } from 'lucide-react';
+import { Check, Copy, Download, FileText, ScrollText } from 'lucide-react';
 import { useForgeLedgerContext, useForgeToast } from '../../../context/ForgeContext';
 import {
   buildTopNeededSupplies,
+  buildParchmentInGameText,
   renderParchmentNoticeCanvas,
   copyParchmentCanvasToClipboard,
+  copyTextToClipboard,
   downloadParchmentCanvas
 } from '../../../utils/parchmentNotice';
 import Modal from '../../common/Modal';
@@ -18,6 +20,7 @@ export default function ParchmentNoticeModal({ initialCopied = false, onClose })
   const [workerNote, setWorkerNote] = useState('');
   const [previewUrl, setPreviewUrl] = useState('');
   const [justCopied, setJustCopied] = useState(initialCopied);
+  const [justCopiedText, setJustCopiedText] = useState(false);
   const canvasRef = useRef(null);
 
   const neededData = useMemo(
@@ -57,6 +60,24 @@ export default function ParchmentNoticeModal({ initialCopied = false, onClose })
         'Your browser blocked image clipboard copy — use Download PNG or right-click the image.',
         'error'
       );
+    }
+  };
+
+  const handleCopyText = async () => {
+    const plainText = buildParchmentInGameText({
+      items: neededData.items,
+      openBountyItems: neededData.openBountyItems,
+      hiddenCount: neededData.hiddenCount,
+      showPrices,
+      workerNote
+    });
+    const res = await copyTextToClipboard(plainText);
+    if (res.ok) {
+      setJustCopiedText(true);
+      showToast('Copied in-game text to clipboard! Paste with Ctrl+V.');
+      setTimeout(() => setJustCopiedText(false), 2500);
+    } else {
+      showToast('Could not access clipboard.', 'error');
     }
   };
 
@@ -155,12 +176,35 @@ export default function ParchmentNoticeModal({ initialCopied = false, onClose })
       {/* Footer Actions */}
       <div className="p-4 sm:p-5 border-t border-zinc-800 flex flex-wrap items-center justify-between gap-2 bg-zinc-950/60">
         <span className="text-[11px] text-zinc-400">
-          {justCopied
-            ? 'Copied to clipboard — ready to paste (Ctrl+V) into Discord or chat!'
-            : 'Click Copy Image to paste straight into Discord, or download as PNG.'}
+          {justCopiedText
+            ? 'In-game text copied — ready to paste (Ctrl+V) into game chat!'
+            : justCopied
+            ? 'Parchment image copied — ready to paste (Ctrl+V) into Discord!'
+            : 'Copy text for in-game posting, or copy/download the parchment PNG.'}
         </span>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleCopyText}
+            className={`px-3.5 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+              justCopiedText
+                ? 'bg-emerald-500 border-emerald-400 text-zinc-950 font-bold'
+                : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-200'
+            }`}
+          >
+            {justCopiedText ? (
+              <>
+                <Check className="w-3.5 h-3.5" />
+                <span>Copied Text!</span>
+              </>
+            ) : (
+              <>
+                <FileText className="w-3.5 h-3.5 text-amber-400" />
+                <span>Copy Text (In-Game)</span>
+              </>
+            )}
+          </button>
           <button
             type="button"
             onClick={handleDownload}
@@ -186,7 +230,7 @@ export default function ParchmentNoticeModal({ initialCopied = false, onClose })
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5" />
-                <span>Copy Parchment to Clipboard</span>
+                <span>Copy Parchment</span>
               </>
             )}
           </button>

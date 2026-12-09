@@ -212,65 +212,6 @@ function traceDeckledRect(ctx, x, y, w, h, rand, jitter = 3.0) {
 }
 
 /**
- * Draws the Skyforge banner emblem matching the browser tab icon (FAVICON_SVG).
- */
-function drawForgeCrest(ctx, cx, cy, scale = 1) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.scale(scale, scale);
-
-  // Banner shield (M12 6 H52 V44 L32 58 L12 44 V6 Z centered on 32,32)
-  ctx.save();
-  ctx.shadowColor = 'rgba(36, 20, 9, 0.28)';
-  ctx.shadowBlur = 5;
-  ctx.shadowOffsetY = 2;
-  ctx.beginPath();
-  ctx.moveTo(-20, -26);
-  ctx.lineTo(20, -26);
-  ctx.lineTo(20, 12);
-  ctx.lineTo(0, 26);
-  ctx.lineTo(-20, 12);
-  ctx.closePath();
-  ctx.fillStyle = '#7f1d1d';
-  ctx.fill();
-  ctx.restore();
-
-  ctx.strokeStyle = '#d97706';
-  ctx.lineWidth = 3;
-  ctx.lineJoin = 'miter';
-  ctx.beginPath();
-  ctx.moveTo(-20, -26);
-  ctx.lineTo(20, -26);
-  ctx.lineTo(20, 12);
-  ctx.lineTo(0, 26);
-  ctx.lineTo(-20, 12);
-  ctx.closePath();
-  ctx.stroke();
-
-  // Axe shaft (M32 14 V45)
-  ctx.strokeStyle = '#fcd34d';
-  ctx.lineWidth = 3;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(0, -18);
-  ctx.lineTo(0, 13);
-  ctx.stroke();
-
-  // Twin blades (M32 19 C25 16 20 18 19 24 C20 30 25 32 32 29 C39 32 44 30 45 24 C44 18 39 16 32 19 Z)
-  ctx.fillStyle = '#fbbf24';
-  ctx.beginPath();
-  ctx.moveTo(0, -13);
-  ctx.bezierCurveTo(-7, -16, -12, -14, -13, -8);
-  ctx.bezierCurveTo(-12, -2, -7, 0, 0, -3);
-  ctx.bezierCurveTo(7, 0, 12, -2, 13, -8);
-  ctx.bezierCurveTo(12, -14, 7, -16, 0, -13);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.restore();
-}
-
-/**
  * Renders the Jorrvaskr & Skyforge Supply Requisition onto a high-DPI HTMLCanvasElement.
  * Uses dynamic text wrapping and measured section heights so text never overflows or collides.
  */
@@ -317,7 +258,7 @@ export function renderParchmentNoticeCanvas({
   const deliveryLines = wrapText(mCtx, deliveryRaw, footerTextMaxW);
 
   // Section heights
-  const headerHeight = 186;
+  const headerHeight = 138;
   const tableHeaderHeight = 32;
   const rowHeight = 46;
   const emptyHeight = 86;
@@ -468,29 +409,27 @@ export function renderParchmentNoticeCanvas({
     ctx.fill();
   });
 
-  // 3. Header — Skyforge Banner Emblem
-  drawForgeCrest(ctx, width / 2, margin + 55, 0.96);
-
+  // 3. Header
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#7c1e16';
   ctx.font = 'bold 11px Georgia, "Times New Roman", serif';
-  ctx.fillText('JORRVASKR  •  THE SKYFORGE OF WHITERUN', width / 2, margin + 98);
+  ctx.fillText('JORRVASKR  •  THE SKYFORGE OF WHITERUN', width / 2, margin + 50);
 
   ctx.fillStyle = '#241409';
   ctx.font = 'bold 28px Georgia, "Times New Roman", serif';
-  ctx.fillText('THE SKYFORGE — SUPPLY REQUISITION', width / 2, margin + 129);
+  ctx.fillText('THE SKYFORGE — SUPPLY REQUISITION', width / 2, margin + 81);
 
   ctx.fillStyle = '#6b4220';
   ctx.font = 'italic 13px Georgia, "Times New Roman", serif';
   ctx.fillText(
     `Posted at the Mead Hall of Jorrvaskr  •  ${sourceLabel}  •  ${formatReadableDate()}`,
     width / 2,
-    margin + 151
+    margin + 103
   );
 
   // Ornamental divider
-  const divY = margin + 170;
+  const divY = margin + 122;
   ctx.strokeStyle = 'rgba(84, 52, 24, 0.55)';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
@@ -865,4 +804,80 @@ export async function downloadParchmentCanvas(canvas, filename = 'skyforge-resto
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * Formats a clean, plain-ASCII text version of the Skyforge restock notice
+ * suitable for pasting directly into in-game chat or notice boards.
+ */
+export function buildParchmentInGameText({
+  items = [],
+  openBountyItems = [],
+  hiddenCount = 0,
+  showPrices = true,
+  workerNote = ''
+}) {
+  const lines = ['THE SKYFORGE - NEEDED SUPPLIES'];
+
+  if (items.length === 0) {
+    lines.push('Routine forge bins are currently stocked.');
+  } else {
+    items.forEach((item) => {
+      const pricePart = showPrices
+        ? item.unitPrice > 0
+          ? ` (${item.unitPrice}g/ea)`
+          : ' (Ask at Forge)'
+        : '';
+      lines.push(`- ${item.name}: x${item.needQty}${pricePart}`);
+    });
+    if (hiddenCount > 0) {
+      lines.push(`+ ${hiddenCount} more routine supplies also accepted.`);
+    }
+  }
+
+  if (openBountyItems.length > 0) {
+    const bountyList = openBountyItems
+      .map((b) => {
+        if (!showPrices) return b.name;
+        return b.unitPrice > 0 ? `${b.name} (${b.unitPrice}g/ea)` : `${b.name} (Ask)`;
+      })
+      .join(', ');
+    lines.push(`Open Bounty (Any Qty): ${bountyList}`);
+  }
+
+  lines.push('Rare Finds (Always Wanted): Ebony, Stalhrim & Dragon Scales');
+
+  const trimmedNote = String(workerNote || '').trim();
+  if (trimmedNote) {
+    lines.push(`Note: ${trimmedNote}`);
+  }
+
+  lines.push('Bring supplies to The Skyforge behind Jorrvaskr - coin paid on delivery.');
+  return lines.join('\n');
+}
+
+export async function copyTextToClipboard(text) {
+  try {
+    if (navigator?.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return { ok: true };
+    }
+  } catch {
+    // fall through to textarea fallback
+  }
+
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return { ok };
+  } catch {
+    return { ok: false };
+  }
 }
