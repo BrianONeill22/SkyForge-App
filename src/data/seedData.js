@@ -21,28 +21,28 @@ export const INITIAL_MATERIAL_CATEGORIES = [
 
 export const INITIAL_MATERIALS = [
   { id: 'mat_iron_ingot', name: 'Iron Ingot', category: 'Smelted Ingots', buyPrice: 0, stock: 0, lowThreshold: 100 },
-  { id: 'mat_steel_ingot', name: 'Steel Ingot', category: 'Smelted Ingots', buyPrice: 0, stock: 0, lowThreshold: 100 },
   { id: 'mat_corundum_ingot', name: 'Corundum Ingot', category: 'Smelted Ingots', buyPrice: 0, stock: 0, lowThreshold: 100 },
+  { id: 'mat_steel_ingot', name: 'Steel Ingot', category: 'Smelted Ingots', buyPrice: 0, stock: 0, lowThreshold: 100 },
   { id: 'mat_silver_ingot', name: 'Silver Ingot', category: 'Smelted Ingots', buyPrice: 0, stock: 0, lowThreshold: 100 },
-  { id: 'mat_quicksilver_ingot', name: 'Quicksilver Ingot', category: 'Smelted Ingots', buyPrice: 0, stock: 0, lowThreshold: 60 },
+  { id: 'mat_gold_ingot', name: 'Gold Ingot', category: 'Smelted Ingots', buyPrice: 0, stock: 0, lowThreshold: 100 },
   { id: 'mat_dwarven_ingot', name: 'Dwarven Metal Ingot', category: 'Smelted Ingots', buyPrice: 0, stock: 0, lowThreshold: 100 },
   { id: 'mat_orichalcum_ingot', name: 'Orichalcum Ingot', category: 'Smelted Ingots', buyPrice: 0, stock: 0, lowThreshold: 60 },
-  { id: 'mat_malachite_ingot', name: 'Refined Malachite', category: 'Smelted Ingots', buyPrice: 0, stock: 0, lowThreshold: 100 },
-  { id: 'mat_stalhrim_ingot', name: 'Stalhrim Ingot', category: 'Smelted Ingots', buyPrice: 0, stock: 0, lowThreshold: 0 },
-  { id: 'mat_ebony_ingot', name: 'Ebony Ingot', category: 'Smelted Ingots', buyPrice: 0, stock: 0, lowThreshold: 0 },
-  { id: 'mat_gold_ingot', name: 'Gold Ingot', category: 'Smelted Ingots', buyPrice: 0, stock: 0, lowThreshold: 100 },
   { id: 'mat_moonstone_ingot', name: 'Refined Moonstone', category: 'Smelted Ingots', buyPrice: 0, stock: 0, lowThreshold: 40 },
+  { id: 'mat_quicksilver_ingot', name: 'Quicksilver Ingot', category: 'Smelted Ingots', buyPrice: 0, stock: 0, lowThreshold: 60 },
+  { id: 'mat_malachite_ingot', name: 'Refined Malachite', category: 'Smelted Ingots', buyPrice: 0, stock: 0, lowThreshold: 100 },
+  { id: 'mat_ebony_ingot', name: 'Ebony Ingot', category: 'Smelted Ingots', buyPrice: 0, stock: 0, lowThreshold: 0 },
+  { id: 'mat_stalhrim_ingot', name: 'Stalhrim Ingot', category: 'Smelted Ingots', buyPrice: 0, stock: 0, lowThreshold: 0 },
 
   { id: 'mat_iron_ore', name: 'Iron Ore', category: 'Raw Ore', buyPrice: 0, stock: 0, lowThreshold: 500 },
   { id: 'mat_corundum_ore', name: 'Corundum Ore', category: 'Raw Ore', buyPrice: 0, stock: 0, lowThreshold: 500 },
   { id: 'mat_silver_ore', name: 'Silver Ore', category: 'Raw Ore', buyPrice: 0, stock: 0, lowThreshold: 200 },
-  { id: 'mat_quicksilver_ore', name: 'Quicksilver Ore', category: 'Raw Ore', buyPrice: 0, stock: 0, lowThreshold: 60 },
-  { id: 'mat_orichalcum_ore', name: 'Orichalcum Ore', category: 'Raw Ore', buyPrice: 0, stock: 0, lowThreshold: 60 },
-  { id: 'mat_malachite_ore', name: 'Malachite Ore', category: 'Raw Ore', buyPrice: 0, stock: 0, lowThreshold: 200 },
-  { id: 'mat_stalhrim_ore', name: 'Stalhrim (Glacial Crystal)', category: 'Raw Ore', buyPrice: 0, stock: 0, lowThreshold: 0 },
-  { id: 'mat_ebony_ore', name: 'Ebony Ore', category: 'Raw Ore', buyPrice: 0, stock: 0, lowThreshold: 0 },
   { id: 'mat_gold_ore', name: 'Gold Ore', category: 'Raw Ore', buyPrice: 0, stock: 0, lowThreshold: 200 },
+  { id: 'mat_orichalcum_ore', name: 'Orichalcum Ore', category: 'Raw Ore', buyPrice: 0, stock: 0, lowThreshold: 60 },
   { id: 'mat_moonstone_ore', name: 'Moonstone Ore', category: 'Raw Ore', buyPrice: 0, stock: 0, lowThreshold: 40 },
+  { id: 'mat_quicksilver_ore', name: 'Quicksilver Ore', category: 'Raw Ore', buyPrice: 0, stock: 0, lowThreshold: 60 },
+  { id: 'mat_malachite_ore', name: 'Malachite Ore', category: 'Raw Ore', buyPrice: 0, stock: 0, lowThreshold: 200 },
+  { id: 'mat_ebony_ore', name: 'Ebony Ore', category: 'Raw Ore', buyPrice: 0, stock: 0, lowThreshold: 0 },
+  { id: 'mat_stalhrim_ore', name: 'Stalhrim (Glacial Crystal)', category: 'Raw Ore', buyPrice: 0, stock: 0, lowThreshold: 0 },
 
   { id: 'mat_poor_charcoal', name: 'Poor Charcoal', category: 'Fuel', buyPrice: 0, stock: 0, lowThreshold: 500 },
   { id: 'mat_charcoal', name: 'Charcoal', category: 'Fuel', buyPrice: 0, stock: 0, lowThreshold: 250 },
@@ -73,6 +73,20 @@ const INITIAL_CATALOG_BASE_ITEMS = [
     ]
   },
   {
+    id: 'cat_corundum_ingot',
+    name: 'Corundum Ingot',
+    category: 'Ingots & Materials',
+    subCategory: 'Smelted Ingots',
+    description: 'Smelted from 2x Corundum Ore and 1x Poor Charcoal.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_corundum_ore', qty: 2 },
+      { materialId: 'mat_poor_charcoal', qty: 1 }
+    ]
+  },
+  {
     id: 'cat_steel_ingot',
     name: 'Steel Ingot',
     category: 'Ingots & Materials',
@@ -84,20 +98,6 @@ const INITIAL_CATALOG_BASE_ITEMS = [
     recipe: [
       { materialId: 'mat_iron_ore', qty: 1 },
       { materialId: 'mat_corundum_ore', qty: 1 },
-      { materialId: 'mat_poor_charcoal', qty: 1 }
-    ]
-  },
-  {
-    id: 'cat_corundum_ingot',
-    name: 'Corundum Ingot',
-    category: 'Ingots & Materials',
-    subCategory: 'Smelted Ingots',
-    description: 'Smelted from 2x Corundum Ore and 1x Poor Charcoal.',
-    stock: 0,
-    customPrice: 0,
-    useCustomPrice: false,
-    recipe: [
-      { materialId: 'mat_corundum_ore', qty: 2 },
       { materialId: 'mat_poor_charcoal', qty: 1 }
     ]
   },
@@ -116,17 +116,17 @@ const INITIAL_CATALOG_BASE_ITEMS = [
     ]
   },
   {
-    id: 'cat_quicksilver_ingot',
-    name: 'Quicksilver Ingot',
+    id: 'cat_gold_ingot',
+    name: 'Gold Ingot',
     category: 'Ingots & Materials',
     subCategory: 'Smelted Ingots',
-    description: 'Smelted from 2x Quicksilver Ore and 1x Charcoal Briquettes.',
+    description: 'Smelted from 2x Gold Ore and 1x Charcoal.',
     stock: 0,
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_quicksilver_ore', qty: 2 },
-      { materialId: 'mat_briquettes', qty: 1 }
+      { materialId: 'mat_gold_ore', qty: 2 },
+      { materialId: 'mat_charcoal', qty: 1 }
     ]
   },
   {
@@ -155,6 +155,34 @@ const INITIAL_CATALOG_BASE_ITEMS = [
     ]
   },
   {
+    id: 'cat_moonstone_ingot',
+    name: 'Refined Moonstone',
+    category: 'Ingots & Materials',
+    subCategory: 'Smelted Ingots',
+    description: 'Smelted from 2x Moonstone Ore and 1x Charcoal Briquettes.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_moonstone_ore', qty: 2 },
+      { materialId: 'mat_briquettes', qty: 1 }
+    ]
+  },
+  {
+    id: 'cat_quicksilver_ingot',
+    name: 'Quicksilver Ingot',
+    category: 'Ingots & Materials',
+    subCategory: 'Smelted Ingots',
+    description: 'Smelted from 2x Quicksilver Ore and 1x Charcoal Briquettes.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_quicksilver_ore', qty: 2 },
+      { materialId: 'mat_briquettes', qty: 1 }
+    ]
+  },
+  {
     id: 'cat_malachite_ingot',
     name: 'Refined Malachite (Glass Ingot)',
     category: 'Ingots & Materials',
@@ -165,20 +193,6 @@ const INITIAL_CATALOG_BASE_ITEMS = [
     useCustomPrice: false,
     recipe: [
       { materialId: 'mat_malachite_ore', qty: 2 },
-      { materialId: 'mat_coke', qty: 1 }
-    ]
-  },
-  {
-    id: 'cat_stalhrim_ingot',
-    name: 'Stalhrim Ingot',
-    category: 'Ingots & Materials',
-    subCategory: 'Smelted Ingots',
-    description: 'Smelted from 2x Stalhrim (Glacial Crystal) and 1x Coke.',
-    stock: 0,
-    customPrice: 0,
-    useCustomPrice: false,
-    recipe: [
-      { materialId: 'mat_stalhrim_ore', qty: 2 },
       { materialId: 'mat_coke', qty: 1 }
     ]
   },
@@ -197,31 +211,17 @@ const INITIAL_CATALOG_BASE_ITEMS = [
     ]
   },
   {
-    id: 'cat_gold_ingot',
-    name: 'Gold Ingot',
+    id: 'cat_stalhrim_ingot',
+    name: 'Stalhrim Ingot',
     category: 'Ingots & Materials',
     subCategory: 'Smelted Ingots',
-    description: 'Smelted from 2x Gold Ore and 1x Charcoal.',
+    description: 'Smelted from 2x Stalhrim (Glacial Crystal) and 1x Coke.',
     stock: 0,
     customPrice: 0,
     useCustomPrice: false,
     recipe: [
-      { materialId: 'mat_gold_ore', qty: 2 },
-      { materialId: 'mat_charcoal', qty: 1 }
-    ]
-  },
-  {
-    id: 'cat_moonstone_ingot',
-    name: 'Refined Moonstone',
-    category: 'Ingots & Materials',
-    subCategory: 'Smelted Ingots',
-    description: 'Smelted from 2x Moonstone Ore and 1x Charcoal Briquettes.',
-    stock: 0,
-    customPrice: 0,
-    useCustomPrice: false,
-    recipe: [
-      { materialId: 'mat_moonstone_ore', qty: 2 },
-      { materialId: 'mat_briquettes', qty: 1 }
+      { materialId: 'mat_stalhrim_ore', qty: 2 },
+      { materialId: 'mat_coke', qty: 1 }
     ]
   },
   {

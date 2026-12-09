@@ -50,16 +50,39 @@ export function findSmeltRecipeForMaterial(mat, catalogList, matList) {
   return null;
 }
 
+const METAL_TIER_ORDER = [
+  'iron',
+  'corundum',
+  'steel',
+  'silver',
+  'gold',
+  'dwarven',
+  'orichalcum',
+  'moonstone',
+  'quicksilver',
+  'malachite',
+  'ebony',
+  'stalhrim'
+];
+
+export function getMetalTierRank(item) {
+  const haystack = `${item?.id || ''} ${item?.name || ''}`.toLowerCase();
+  for (let i = 0; i < METAL_TIER_ORDER.length; i += 1) {
+    if (haystack.includes(METAL_TIER_ORDER[i])) return i;
+  }
+  return METAL_TIER_ORDER.length;
+}
+
 export function resolveMaterialsWithSmeltCost(materials, catalogItems) {
   const baseMaterialMap = {};
   materials.forEach((m) => {
     baseMaterialMap[m.id] = m;
   });
 
-  return materials.map((mat) => {
+  const resolved = materials.map((mat, index) => {
     const smeltRecipe = findSmeltRecipeForMaterial(mat, catalogItems, materials);
     if (!smeltRecipe) {
-      return { ...mat, isAutoSmeltedCost: false };
+      return { ...mat, isAutoSmeltedCost: false, _origIdx: index };
     }
     const smeltedUnitCost = smeltRecipe.reduce((sum, req) => {
       const ing = baseMaterialMap[req.materialId];
@@ -68,9 +91,31 @@ export function resolveMaterialsWithSmeltCost(materials, catalogItems) {
     return {
       ...mat,
       buyPrice: smeltedUnitCost,
-      isAutoSmeltedCost: true
+      isAutoSmeltedCost: true,
+      _origIdx: index
     };
   });
+
+  // Group by category (preserving first-seen category order) and sort Smelted Ingots / Raw Ore by metal tier
+  const catOrder = new Map();
+  resolved.forEach((m) => {
+    const key = m.category || '';
+    if (!catOrder.has(key)) catOrder.set(key, catOrder.size);
+  });
+
+  resolved.sort((a, b) => {
+    const ca = catOrder.get(a.category || '') ?? 999;
+    const cb = catOrder.get(b.category || '') ?? 999;
+    if (ca !== cb) return ca - cb;
+    if (a.category === 'Smelted Ingots' || a.category === 'Raw Ore') {
+      const ra = getMetalTierRank(a);
+      const rb = getMetalTierRank(b);
+      if (ra !== rb) return ra - rb;
+    }
+    return a._origIdx - b._origIdx;
+  });
+
+  return resolved.map(({ _origIdx, ...clean }) => clean);
 }
 
 export function enrichCatalogItems(catalogItems, materialMap, profitMarginPct, buyBackRatePct) {
@@ -121,7 +166,7 @@ export function enrichCatalogItems(catalogItems, materialMap, profitMarginPct, b
     return acc;
   };
 
-  return catalogItems.map((item) => {
+  const enriched = catalogItems.map((item) => {
     const materialCost = computeDirectCost(item);
     const totalMaterialsMap = collectTotalMaterials(item, 1);
 
@@ -147,6 +192,26 @@ export function enrichCatalogItems(catalogItems, materialMap, profitMarginPct, b
       profitPerUnit
     };
   });
+
+  // Sort Smelted Ingot catalog items into canonical metal tier progression in-place
+  const isSmeltedIngotCatalog = (c) =>
+    c.subCategory === 'Smelted Ingots' ||
+    (c.category === 'Ingots & Materials' && String(c.id || '').endsWith('_ingot'));
+
+  const ingotIndices = [];
+  const ingotEntries = [];
+  enriched.forEach((item, idx) => {
+    if (isSmeltedIngotCatalog(item)) {
+      ingotIndices.push(idx);
+      ingotEntries.push(item);
+    }
+  });
+  ingotEntries.sort((a, b) => getMetalTierRank(a) - getMetalTierRank(b));
+  ingotIndices.forEach((slotIdx, i) => {
+    enriched[slotIdx] = ingotEntries[i];
+  });
+
+  return enriched;
 }
 
 export function computeDashboardStats(sales, purchases) {

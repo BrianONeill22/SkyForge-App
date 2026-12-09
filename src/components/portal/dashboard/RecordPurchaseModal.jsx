@@ -141,6 +141,10 @@ export default function RecordPurchaseModal({
           const bStarts = b.name.toLowerCase().startsWith(q) ? 0 : 1;
           if (aStarts !== bStarts) return aStarts - bStarts;
         }
+        // Keep canonical metal tier progression on Ores & Ingots tabs
+        if (!q && (filterTab === 'Smelted Ingots' || filterTab === 'Raw Ore')) {
+          return 0;
+        }
         const ia = WORKHORSE_PRIORITY_IDS.indexOf(a.id);
         const ib = WORKHORSE_PRIORITY_IDS.indexOf(b.id);
         if (ia !== -1 || ib !== -1) {
