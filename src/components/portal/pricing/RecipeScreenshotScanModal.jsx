@@ -13,7 +13,7 @@ import {
   Upload,
   X
 } from 'lucide-react';
-import { useForgeLedgerContext, useForgeToast } from '../../../context/ForgeContext';
+import { useForgeAuth, useForgeLedgerContext, useForgeToast } from '../../../context/ForgeContext';
 import {
   getEnvGeminiApiKey,
   getStoredGeminiApiKey,
@@ -31,12 +31,15 @@ export default function RecipeScreenshotScanModal({ initialFiles = [], onClose }
     catalogItems,
     batchUpsertScannedRecipes
   } = useForgeLedgerContext();
+  const { effectiveAdminUnlocked } = useForgeAuth();
   const { showToast } = useForgeToast();
 
   const envKeyExists = Boolean(getEnvGeminiApiKey());
   const [savedKey, setSavedKey] = useState(() => getStoredGeminiApiKey());
   const [keyInput, setKeyInput] = useState(() => getStoredGeminiApiKey());
-  const [showKeyConfig, setShowKeyConfig] = useState(() => !resolveGeminiApiKey());
+  const [showKeyConfig, setShowKeyConfig] = useState(
+    () => Boolean(effectiveAdminUnlocked) && !resolveGeminiApiKey()
+  );
 
   const [images, setImages] = useState([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -132,6 +135,7 @@ export default function RecipeScreenshotScanModal({ initialFiles = [], onClose }
 
   const handleSaveApiKey = (e) => {
     e.preventDefault();
+    if (!effectiveAdminUnlocked) return;
     const clean = keyInput.trim();
     saveStoredGeminiApiKey(clean);
     setSavedKey(clean);
@@ -146,8 +150,12 @@ export default function RecipeScreenshotScanModal({ initialFiles = [], onClose }
 
   const handleRunScan = async () => {
     if (!activeApiKey) {
-      setShowKeyConfig(true);
-      setScanError('Add your Gemini API key above before scanning.');
+      if (effectiveAdminUnlocked) {
+        setShowKeyConfig(true);
+        setScanError('Add your Gemini API key above before scanning.');
+      } else {
+        setScanError('Screenshot scanning is not configured yet — ask a Master Admin to set the Gemini API key.');
+      }
       return;
     }
     if (images.length === 0) {
@@ -239,7 +247,7 @@ export default function RecipeScreenshotScanModal({ initialFiles = [], onClose }
     if (ok) onClose();
   };
 
-  const headerRight = (
+  const headerRight = effectiveAdminUnlocked ? (
     <button
       type="button"
       onClick={() => setShowKeyConfig((prev) => !prev)}
@@ -252,7 +260,7 @@ export default function RecipeScreenshotScanModal({ initialFiles = [], onClose }
       <KeyRound className="w-3 h-3" />
       <span>{activeApiKey ? (savedKey ? 'API Key Saved' : 'Env Key Ready') : 'Set API Key'}</span>
     </button>
-  );
+  ) : null;
 
   return (
     <Modal
@@ -264,8 +272,8 @@ export default function RecipeScreenshotScanModal({ initialFiles = [], onClose }
       onClose={onClose}
     >
       <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1 text-xs">
-        {/* Gemini API Key Configuration Strip */}
-        {showKeyConfig && (
+        {/* Gemini API Key Configuration Strip (Admins Only) */}
+        {effectiveAdminUnlocked && showKeyConfig && (
           <form
             onSubmit={handleSaveApiKey}
             className="p-3.5 rounded-xl bg-zinc-950/90 border border-amber-500/35 space-y-2.5"
