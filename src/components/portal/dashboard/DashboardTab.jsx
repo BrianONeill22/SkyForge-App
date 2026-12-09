@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Coins,
   Edit3,
+  ListOrdered,
   Package,
   PackagePlus,
   Scroll,
@@ -12,10 +13,16 @@ import {
 } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
 import { isRoutineLowStock } from '../../../utils/rareMaterials';
+import {
+  buildBreakdownChartsData,
+  buildSpendingBreakdownData
+} from '../../../utils/pricing';
 import SearchInput from '../../common/SearchInput';
 import ConfirmDeleteButton from '../../common/ConfirmDeleteButton';
 import EditSaleModal from './EditSaleModal';
 import EditPurchaseModal from './EditPurchaseModal';
+import SevenDayChart from './SevenDayChart';
+import BreakdownCharts from './BreakdownCharts';
 
 const PAGE_STEP = 15;
 
@@ -29,6 +36,7 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
   const {
     sales,
     purchases,
+    catalogItems,
     resolvedMaterials,
     orders,
     dashboardStats,
@@ -37,6 +45,8 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
   } = useForgeLedgerContext();
   const { canLogSalesPurchases } = useForgeAuth();
 
+  const [sectionView, setSectionView] = useState('ledger'); // 'ledger' | 'charts'
+  const [pieMetricMode, setPieMetricMode] = useState('revenue');
   const [ledgerFilter, setLedgerFilter] = useState('all'); // 'all' | 'sales' | 'purchases'
   const [ledgerHistorySearch, setLedgerHistorySearch] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_STEP);
@@ -76,6 +86,22 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
 
   const netCashFlow = dashboardStats.totalRevenue - dashboardStats.totalSpent;
   const isSearching = Boolean(ledgerHistorySearch.trim());
+
+  const breakdownChartsData = useMemo(
+    () =>
+      sectionView === 'charts'
+        ? buildBreakdownChartsData(sales, catalogItems, pieMetricMode)
+        : null,
+    [sectionView, sales, catalogItems, pieMetricMode]
+  );
+
+  const spendingChartsData = useMemo(
+    () =>
+      sectionView === 'charts'
+        ? buildSpendingBreakdownData(purchases, resolvedMaterials)
+        : null,
+    [sectionView, purchases, resolvedMaterials]
+  );
 
   const unifiedEntries = useMemo(() => {
     const saleEntries = sales.map((s, idx) => ({
@@ -290,63 +316,87 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
         </div>
       </div>
 
-      {/* Focused Unified Transaction Ledger */}
-      <div className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 sm:p-5 space-y-3.5">
+      {/* Unified Transactions | Sales Charts Switcher */}
+      <div className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div>
-              <h3 className="text-base font-serif font-bold text-zinc-100">
-                Transaction Ledger
-              </h3>
-              <p className="text-xs text-zinc-400">
-                Clean log of gold coming in from sales and going out to supplies.
-              </p>
-            </div>
+          <div className="inline-flex p-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs">
             <button
               type="button"
-              onClick={() => onNavigateTab?.('stats')}
-              className="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-amber-500/40 text-[11px] font-semibold text-amber-300 flex items-center gap-1 cursor-pointer transition-colors"
+              onClick={() => setSectionView('ledger')}
+              className={`px-3 py-1.5 rounded font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                sectionView === 'ledger'
+                  ? 'bg-amber-500 text-zinc-950'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
             >
-              <TrendingUp className="w-3 h-3" />
+              <ListOrdered className="w-3.5 h-3.5" />
+              <span>Transactions ({sales.length + purchases.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSectionView('charts')}
+              className={`px-3 py-1.5 rounded font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                sectionView === 'charts'
+                  ? 'bg-amber-500 text-zinc-950'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <TrendingUp className="w-3.5 h-3.5" />
               <span>Sales Charts</span>
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <div className="inline-flex p-0.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs">
-              {[
-                { id: 'all', label: `All (${sales.length + purchases.length})` },
-                { id: 'sales', label: `Sales (${sales.length})` },
-                { id: 'purchases', label: `Purchases (${purchases.length})` }
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    setLedgerFilter(tab.id);
-                    setVisibleCount(PAGE_STEP);
-                  }}
-                  className={`px-2.5 py-1 rounded font-semibold cursor-pointer transition-colors ${
-                    ledgerFilter === tab.id
-                      ? 'bg-amber-500 text-zinc-950'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+          {sectionView === 'ledger' ? (
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <div className="inline-flex p-0.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs">
+                {[
+                  { id: 'all', label: `All (${sales.length + purchases.length})` },
+                  { id: 'sales', label: `Sales (${sales.length})` },
+                  { id: 'purchases', label: `Purchases (${purchases.length})` }
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setLedgerFilter(tab.id);
+                      setVisibleCount(PAGE_STEP);
+                    }}
+                    className={`px-2.5 py-1 rounded font-semibold cursor-pointer transition-colors ${
+                      ledgerFilter === tab.id
+                        ? 'bg-amber-500/20 text-amber-200'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
 
-            <SearchInput
-              value={ledgerHistorySearch}
-              onChange={setLedgerHistorySearch}
-              placeholder="Search items, buyers, suppliers..."
-              className="flex-1 sm:w-64"
-            />
-          </div>
+              <SearchInput
+                value={ledgerHistorySearch}
+                onChange={setLedgerHistorySearch}
+                placeholder="Search items, buyers, suppliers..."
+                className="flex-1 sm:w-64"
+              />
+            </div>
+          ) : (
+            <span className="text-xs text-zinc-400 hidden sm:inline">
+              Daily cash flow, sales mix, spending breakdown &amp; top patrons
+            </span>
+          )}
         </div>
 
-        {unifiedEntries.length === 0 ? (
+        {sectionView === 'charts' ? (
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+            <SevenDayChart sales={sales} purchases={purchases} />
+            <BreakdownCharts
+              metricMode={pieMetricMode}
+              onChangeMetricMode={setPieMetricMode}
+              data={breakdownChartsData}
+              spendingData={spendingChartsData}
+            />
+          </div>
+        ) : unifiedEntries.length === 0 ? (
           <div className="py-12 text-center text-xs text-zinc-400 border border-dashed border-zinc-800/80 rounded-xl">
             {isSearching
               ? 'No matching transactions found.'
@@ -357,95 +407,97 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
               : 'No sales or purchases recorded yet.'}
           </div>
         ) : (
-          <div className="divide-y divide-zinc-800/70 rounded-xl border border-zinc-800/80 bg-zinc-950/50 overflow-hidden">
-            {displayedEntries.map((entry) => {
-              const isSale = entry.entryType === 'sale';
-              const r = entry.record;
-              return (
-                <div
-                  key={`${entry.entryType}_${entry.id}`}
-                  className="px-3.5 py-2.5 hover:bg-zinc-900/70 flex items-center justify-between gap-3 text-xs transition-colors"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide shrink-0 ${
-                        isSale
-                          ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                          : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
-                      }`}
-                    >
-                      {isSale ? 'Sale' : 'Buy'}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="font-semibold text-zinc-100 truncate text-[13px]">
-                        {r.qty}× {r.itemName}
-                      </div>
-                      <div className="text-[11px] text-zinc-400 truncate">
-                        {isSale
-                          ? `${r.date} • ${r.customer}`
-                          : `${r.date} • ${r.kind} • ${r.supplier}`}
+          <>
+            <div className="divide-y divide-zinc-800/70 rounded-xl border border-zinc-800/80 bg-zinc-950/50 overflow-hidden">
+              {displayedEntries.map((entry) => {
+                const isSale = entry.entryType === 'sale';
+                const r = entry.record;
+                return (
+                  <div
+                    key={`${entry.entryType}_${entry.id}`}
+                    className="px-3.5 py-2.5 hover:bg-zinc-900/70 flex items-center justify-between gap-3 text-xs transition-colors"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide shrink-0 ${
+                          isSale
+                            ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                            : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                        }`}
+                      >
+                        {isSale ? 'Sale' : 'Buy'}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="font-semibold text-zinc-100 truncate text-[13px]">
+                          {r.qty}× {r.itemName}
+                        </div>
+                        <div className="text-[11px] text-zinc-400 truncate">
+                          {isSale
+                            ? `${r.date} • ${r.customer}`
+                            : `${r.date} • ${r.kind} • ${r.supplier}`}
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    <div className="text-right tabular-nums">
-                      {isSale ? (
-                        <>
-                          <div className="font-bold text-amber-300 text-[13px]">
-                            +{Number(r.totalRevenue || 0).toLocaleString()}g
-                          </div>
-                          <div className="text-[11px] text-emerald-400">
-                            +{Number(r.netProfit || 0).toLocaleString()}g net
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <div className="font-bold text-rose-300 text-[13px]">
-                            -{Number(r.totalCost || 0).toLocaleString()}g
-                          </div>
-                          <div className="text-[11px] text-zinc-500">
-                            {Number(r.unitCost || 0).toLocaleString()}g each
-                          </div>
-                        </>
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <div className="text-right tabular-nums">
+                        {isSale ? (
+                          <>
+                            <div className="font-bold text-amber-300 text-[13px]">
+                              +{Number(r.totalRevenue || 0).toLocaleString()}g
+                            </div>
+                            <div className="text-[11px] text-emerald-400">
+                              +{Number(r.netProfit || 0).toLocaleString()}g net
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="font-bold text-rose-300 text-[13px]">
+                              -{Number(r.totalCost || 0).toLocaleString()}g
+                            </div>
+                            <div className="text-[11px] text-zinc-500">
+                              {Number(r.unitCost || 0).toLocaleString()}g each
+                            </div>
+                          </>
+                        )}
+                      </div>
+
+                      {canLogSalesPurchases && (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              isSale ? setEditingSale({ ...r }) : setEditingPurchase({ ...r })
+                            }
+                            title={isSale ? 'Edit Sale' : 'Edit Purchase'}
+                            aria-label={isSale ? 'Edit Sale' : 'Edit Purchase'}
+                            className="p-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-amber-300 cursor-pointer"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <ConfirmDeleteButton
+                            onConfirm={() => (isSale ? deleteSale(r.id) : deletePurchase(r.id))}
+                            title={isSale ? 'Remove Sale' : 'Remove Purchase'}
+                            className="p-1.5 rounded-lg bg-zinc-950 hover:bg-red-950/70 border border-zinc-800 text-zinc-400 hover:text-red-300 transition-colors cursor-pointer"
+                          />
+                        </div>
                       )}
                     </div>
-
-                    {canLogSalesPurchases && (
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            isSale ? setEditingSale({ ...r }) : setEditingPurchase({ ...r })
-                          }
-                          title={isSale ? 'Edit Sale' : 'Edit Purchase'}
-                          aria-label={isSale ? 'Edit Sale' : 'Edit Purchase'}
-                          className="p-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-amber-300 cursor-pointer"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <ConfirmDeleteButton
-                          onConfirm={() => (isSale ? deleteSale(r.id) : deletePurchase(r.id))}
-                          title={isSale ? 'Remove Sale' : 'Remove Purchase'}
-                          className="p-1.5 rounded-lg bg-zinc-950 hover:bg-red-950/70 border border-zinc-800 text-zinc-400 hover:text-red-300 transition-colors cursor-pointer"
-                        />
-                      </div>
-                    )}
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                );
+              })}
+            </div>
 
-        {!isSearching && unifiedEntries.length > visibleCount && (
-          <button
-            type="button"
-            onClick={() => setVisibleCount((c) => c + PAGE_STEP)}
-            className="w-full py-2 rounded-lg bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 cursor-pointer transition-colors"
-          >
-            Show more ({unifiedEntries.length - visibleCount} remaining)
-          </button>
+            {!isSearching && unifiedEntries.length > visibleCount && (
+              <button
+                type="button"
+                onClick={() => setVisibleCount((c) => c + PAGE_STEP)}
+                className="w-full py-2 rounded-lg bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 cursor-pointer transition-colors"
+              >
+                Show more ({unifiedEntries.length - visibleCount} remaining)
+              </button>
+            )}
+          </>
         )}
       </div>
 

@@ -2,49 +2,7 @@ import { useCallback } from 'react';
 import { ROLE_PRESETS } from '../../data/roles';
 import { getLocalDateString } from '../../utils/formatters';
 
-export function useAccountActions({
-  managedUsers,
-  setManagedUsers,
-  setSmithProfiles,
-  showToast
-}) {
-  const addSmithProfile = useCallback(
-    ({ name, title }) => {
-      const trimmedName = name.trim();
-      if (!trimmedName) return false;
-      setSmithProfiles((prev) => [
-        ...prev,
-        {
-          id: `prof_${Date.now()}`,
-          name: trimmedName,
-          title: (title || '').trim() || 'Skyforge Smith',
-          roleType: 'smith'
-        }
-      ]);
-      showToast('Added smith profile to roster.');
-      return true;
-    },
-    [setSmithProfiles, showToast]
-  );
-
-  const toggleSmithOnline = useCallback(
-    (profId) => {
-      setSmithProfiles((prev) =>
-        prev.map((p) =>
-          p.id === profId ? { ...p, isOnline: p.isOnline === false ? true : false } : p
-        )
-      );
-    },
-    [setSmithProfiles]
-  );
-
-  const deleteSmithProfile = useCallback(
-    (profId) => {
-      setSmithProfiles((prev) => prev.filter((p) => p.id !== profId));
-    },
-    [setSmithProfiles]
-  );
-
+export function useAccountActions({ managedUsers, setManagedUsers, showToast }) {
   const createManagedUser = useCallback(
     ({ displayName: rawDisplay, username: rawUsername, password: rawPassword, role }) => {
       const displayName = rawDisplay.trim();
@@ -148,9 +106,6 @@ export function useAccountActions({
   );
 
   return {
-    addSmithProfile,
-    toggleSmithOnline,
-    deleteSmithProfile,
     createManagedUser,
     updateUserRole,
     toggleUserPermission,

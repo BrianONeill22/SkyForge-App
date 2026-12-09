@@ -83,7 +83,6 @@ export function useForgeLedger({ showToast }) {
   const [sales, setSales] = useState(() => readLocalLedger('sales', []));
   const [purchases, setPurchases] = useState(() => readLocalLedger('purchases', []));
   const [orders, setOrders] = useState(() => readLocalLedger('orders', []));
-  const [smithProfiles, setSmithProfiles] = useState(() => readLocalLedger('smithProfiles', []));
   const [managedUsers, setManagedUsers] = useState(() => readLocalLedger('managedUsers', []));
 
   const ledgerSnapshot = useMemo(
@@ -98,7 +97,6 @@ export function useForgeLedger({ showToast }) {
       sales,
       purchases,
       orders,
-      smithProfiles,
       managedUsers,
       seedCatalogPackVersion
     }),
@@ -113,7 +111,6 @@ export function useForgeLedger({ showToast }) {
       sales,
       purchases,
       orders,
-      smithProfiles,
       managedUsers,
       seedCatalogPackVersion
     ]
@@ -248,7 +245,6 @@ export function useForgeLedger({ showToast }) {
     if (Array.isArray(data.sales)) setSales(data.sales);
     if (Array.isArray(data.purchases)) setPurchases(data.purchases);
     if (Array.isArray(data.orders)) setOrders(data.orders);
-    if (Array.isArray(data.smithProfiles)) setSmithProfiles(data.smithProfiles);
     if (Array.isArray(data.managedUsers)) setManagedUsers(data.managedUsers);
   }, []);
 
@@ -264,7 +260,6 @@ export function useForgeLedger({ showToast }) {
     setSales([]);
     setPurchases([]);
     setOrders([]);
-    setSmithProfiles([]);
     setManagedUsers([]);
     showToast('Forge wiped to a clean slate!');
   }, [showToast]);
@@ -312,7 +307,6 @@ export function useForgeLedger({ showToast }) {
   const accountActions = useAccountActions({
     managedUsers,
     setManagedUsers,
-    setSmithProfiles,
     showToast
   });
 
@@ -329,7 +323,6 @@ export function useForgeLedger({ showToast }) {
     sales,
     purchases,
     orders,
-    smithProfiles,
     managedUsers,
     ledgerSnapshot,
     resolvedMaterials,
