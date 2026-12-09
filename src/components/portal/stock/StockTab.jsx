@@ -1,6 +1,7 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   AlertTriangle,
+  Camera,
   Edit3,
   Flame,
   Layers,
@@ -27,6 +28,7 @@ import ConfirmDeleteButton from '../../common/ConfirmDeleteButton';
 import EditableNumberInput from '../../common/EditableNumberInput';
 import VaultQuickAdd from './VaultQuickAdd';
 import StockThresholdsModal from './StockThresholdsModal';
+import VaultScreenshotScanModal from './VaultScreenshotScanModal';
 import EditCatalogItemModal from '../pricing/EditCatalogItemModal';
 
 const HIDE_TIP_STORAGE_KEY = 'skyforge_hide_vault_fast_entry_tip';
@@ -151,6 +153,7 @@ export default function StockTab({
   const [quickCmd, setQuickCmd] = useState('');
   const [showAddPanel, setShowAddPanel] = useState(false);
   const [showThresholdsModal, setShowThresholdsModal] = useState(false);
+  const [scanModalState, setScanModalState] = useState(null); // null | { initialFiles: File[] }
   const [editingWare, setEditingWare] = useState(null);
   const [hideFastEntryTip, setHideFastEntryTip] = useState(() => {
     try {
@@ -161,6 +164,24 @@ export default function StockTab({
   });
 
   const tableContainerRef = useRef(null);
+
+  // Allow pasting a screenshot (Win+Shift+S -> Ctrl+V) directly on the Vault page to open the scanner
+  useEffect(() => {
+    if (!canEditStock || scanModalState) return undefined;
+    const handleVaultPaste = (e) => {
+      const items = Array.from(e.clipboardData?.items || []);
+      const imageFiles = items
+        .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+        .map((item) => item.getAsFile())
+        .filter(Boolean);
+      if (imageFiles.length > 0) {
+        e.preventDefault();
+        setScanModalState({ initialFiles: imageFiles });
+      }
+    };
+    window.addEventListener('paste', handleVaultPaste);
+    return () => window.removeEventListener('paste', handleVaultPaste);
+  }, [canEditStock, scanModalState]);
 
   const dismissFastEntryTip = () => {
     setHideFastEntryTip(true);
@@ -336,6 +357,18 @@ export default function StockTab({
                 <span>
                   <strong>{vaultSummary.lowCount}</strong> low
                 </span>
+              </button>
+            )}
+
+            {canEditStock && stockSubTab === 'materials' && (
+              <button
+                type="button"
+                onClick={() => setScanModalState({ initialFiles: [] })}
+                title="Upload or paste (Ctrl+V) a screenshot of your materials to update Vault stock"
+                className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/45 text-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Camera className="w-3.5 h-3.5 text-amber-400" />
+                <span>Scan Screenshot</span>
               </button>
             )}
 
@@ -568,17 +601,21 @@ export default function StockTab({
         {canEditStock && !hideFastEntryTip && (
           <div className="px-3 py-1.5 rounded-lg bg-zinc-950/70 border border-zinc-800/70 text-[11px] text-zinc-400 flex items-center justify-between gap-2">
             <span>
-              <strong className="text-amber-300">Fast Entry:</strong> Type exact numbers OR relative
-              changes like <code className="text-amber-200">+50</code> /{' '}
-              <code className="text-amber-200">-15</code> directly in any Stock box — press{' '}
+              <strong className="text-amber-300">Fast Entry:</strong> Type exact numbers, relative{' '}
+              <code className="text-amber-200">+50</code> /{' '}
+              <code className="text-amber-200">-15</code> deltas, or press{' '}
+              <kbd className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] text-zinc-200 font-mono">
+                Ctrl+V
+              </kbd>{' '}
+              anywhere here to scan an inventory screenshot. Use{' '}
               <kbd className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] text-zinc-200 font-mono">
                 Enter
               </kbd>{' '}
-              or{' '}
+              /{' '}
               <kbd className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] text-zinc-200 font-mono">
-                ↑ / ↓
+                ↑ ↓
               </kbd>{' '}
-              to step rows, <kbd className="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] text-zinc-200 font-mono">Esc</kbd> to cancel.
+              to step rows.
             </span>
             <button
               type="button"
@@ -980,6 +1017,13 @@ export default function StockTab({
 
       {showThresholdsModal && canEditStock && (
         <StockThresholdsModal onClose={() => setShowThresholdsModal(false)} />
+      )}
+
+      {scanModalState && canEditStock && (
+        <VaultScreenshotScanModal
+          initialFiles={scanModalState.initialFiles}
+          onClose={() => setScanModalState(null)}
+        />
       )}
 
       {editingWare && canEditRecipes && (
