@@ -1,11 +1,19 @@
 import React, { useState, useMemo } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { useForgeLedgerContext } from '../../../context/ForgeContext';
-import { roundToNearestFive, createId } from '../../../utils/formatters';
+import { createId } from '../../../utils/formatters';
+import { calculateAutoSellPrice } from '../../../utils/pricing';
 
 export default function CustomSaleItemBuilder({ onAddCustomLine, onDraftChange }) {
-  const { resolvedMaterials, materialMap, categories, subCategories, profitMarginPct } =
-    useForgeLedgerContext();
+  const {
+    resolvedMaterials,
+    materialMap,
+    categories,
+    subCategories,
+    profitMarginPct,
+    lowCostThreshold,
+    lowCostFlatProfit
+  } = useForgeLedgerContext();
 
   const [name, setName] = useState('');
   const [category, setCategory] = useState('Weapons');
@@ -21,8 +29,11 @@ export default function CustomSaleItemBuilder({ onAddCustomLine, onDraftChange }
       const mat = materialMap[req.materialId];
       return sum + (mat ? (Number(mat.buyPrice) || 0) * req.qty : 0);
     }, 0);
-    const calculatedSellPrice = roundToNearestFive(
-      materialCost * (1 + (Number(profitMarginPct) || 0) / 100)
+    const calculatedSellPrice = calculateAutoSellPrice(
+      materialCost,
+      profitMarginPct,
+      lowCostThreshold,
+      lowCostFlatProfit
     );
     const hasOverride =
       priceOverride !== '' &&
@@ -30,7 +41,7 @@ export default function CustomSaleItemBuilder({ onAddCustomLine, onDraftChange }
       Number(priceOverride) >= 0;
     const finalSellPrice = hasOverride ? Math.round(Number(priceOverride)) : calculatedSellPrice;
     return { materialCost, calculatedSellPrice, finalSellPrice, hasOverride };
-  }, [recipe, materialMap, profitMarginPct, priceOverride]);
+  }, [recipe, materialMap, profitMarginPct, lowCostThreshold, lowCostFlatProfit, priceOverride]);
 
   const filteredMaterials = useMemo(() => {
     const q = matSearch.trim().toLowerCase();

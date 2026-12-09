@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Hammer, Layers, Search, X } from 'lucide-react';
 import { useForgeLedgerContext } from '../../../context/ForgeContext';
-import { roundToNearestFive } from '../../../utils/formatters';
+import { calculateAutoSellPrice } from '../../../utils/pricing';
 
 export default function NewCatalogItemForm({ initialMode = 'item', onClose }) {
   const {
@@ -11,6 +11,8 @@ export default function NewCatalogItemForm({ initialMode = 'item', onClose }) {
     materialMap,
     enrichedCatalog,
     profitMarginPct,
+    lowCostThreshold,
+    lowCostFlatProfit,
     createCatalogItem
   } = useForgeLedgerContext();
 
@@ -63,14 +65,28 @@ export default function NewCatalogItemForm({ initialMode = 'item', onClose }) {
       return sum + (c ? (Number(c.materialCost) || 0) * p.qty : 0);
     }, 0);
     const totalCost = matsCost + piecesCost;
-    const autoPrice = roundToNearestFive(totalCost * (1 + (Number(profitMarginPct) || 0) / 100));
+    const autoPrice = calculateAutoSellPrice(
+      totalCost,
+      profitMarginPct,
+      lowCostThreshold,
+      lowCostFlatProfit
+    );
     const hasManual =
       manualPriceInput !== '' &&
       !Number.isNaN(Number(manualPriceInput)) &&
       Number(manualPriceInput) >= 0;
     const finalSell = hasManual ? Math.round(Number(manualPriceInput)) : autoPrice;
     return { totalCost, autoPrice, hasManual, finalSell };
-  }, [recipe, setPieces, materialMap, enrichedCatalog, profitMarginPct, manualPriceInput]);
+  }, [
+    recipe,
+    setPieces,
+    materialMap,
+    enrichedCatalog,
+    profitMarginPct,
+    lowCostThreshold,
+    lowCostFlatProfit,
+    manualPriceInput
+  ]);
 
   const handleClickMaterial = (matId) => {
     setRecipe((prev) => {

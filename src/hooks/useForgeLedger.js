@@ -77,6 +77,12 @@ export function useForgeLedger({ showToast }) {
   const [profitMarginPct, setProfitMarginPct] = useState(() =>
     readLocalLedger('profitMarginPct', 0)
   );
+  const [lowCostThreshold, setLowCostThreshold] = useState(() =>
+    readLocalLedger('lowCostThreshold', 50)
+  );
+  const [lowCostFlatProfit, setLowCostFlatProfit] = useState(() =>
+    readLocalLedger('lowCostFlatProfit', 0)
+  );
   const [buyBackRatePct, setBuyBackRatePct] = useState(() =>
     readLocalLedger('buyBackRatePct', 70)
   );
@@ -93,6 +99,8 @@ export function useForgeLedger({ showToast }) {
       categories,
       subCategories,
       profitMarginPct,
+      lowCostThreshold,
+      lowCostFlatProfit,
       buyBackRatePct,
       sales,
       purchases,
@@ -107,6 +115,8 @@ export function useForgeLedger({ showToast }) {
       categories,
       subCategories,
       profitMarginPct,
+      lowCostThreshold,
+      lowCostFlatProfit,
       buyBackRatePct,
       sales,
       purchases,
@@ -154,8 +164,16 @@ export function useForgeLedger({ showToast }) {
   );
 
   const enrichedCatalog = useMemo(
-    () => enrichCatalogItems(catalogItems, materialMap, profitMarginPct, buyBackRatePct),
-    [catalogItems, materialMap, profitMarginPct, buyBackRatePct]
+    () =>
+      enrichCatalogItems(
+        catalogItems,
+        materialMap,
+        profitMarginPct,
+        buyBackRatePct,
+        lowCostThreshold,
+        lowCostFlatProfit
+      ),
+    [catalogItems, materialMap, profitMarginPct, buyBackRatePct, lowCostThreshold, lowCostFlatProfit]
   );
 
   const dashboardStats = useMemo(
@@ -241,6 +259,8 @@ export function useForgeLedger({ showToast }) {
     if (Array.isArray(data.materialCategories)) setMaterialCategories(data.materialCategories);
     if (Array.isArray(data.categories)) setCategories(data.categories);
     if (typeof data.profitMarginPct === 'number') setProfitMarginPct(data.profitMarginPct);
+    if (typeof data.lowCostThreshold === 'number') setLowCostThreshold(data.lowCostThreshold);
+    if (typeof data.lowCostFlatProfit === 'number') setLowCostFlatProfit(data.lowCostFlatProfit);
     if (typeof data.buyBackRatePct === 'number') setBuyBackRatePct(data.buyBackRatePct);
     if (Array.isArray(data.sales)) setSales(data.sales);
     if (Array.isArray(data.purchases)) setPurchases(data.purchases);
@@ -256,6 +276,8 @@ export function useForgeLedger({ showToast }) {
     setSubCategories(DEFAULT_SUBCATEGORIES);
     setSeedCatalogPackVersion(SEED_CATALOG_PACK_VERSION);
     setProfitMarginPct(0);
+    setLowCostThreshold(50);
+    setLowCostFlatProfit(0);
     setBuyBackRatePct(70);
     setSales([]);
     setPurchases([]);
@@ -318,6 +340,10 @@ export function useForgeLedger({ showToast }) {
     subCategories,
     profitMarginPct,
     setProfitMarginPct,
+    lowCostThreshold,
+    setLowCostThreshold,
+    lowCostFlatProfit,
+    setLowCostFlatProfit,
     buyBackRatePct,
     setBuyBackRatePct,
     sales,

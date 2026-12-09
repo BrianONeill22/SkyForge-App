@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Hammer, Layers, Minus, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { useForgeLedgerContext } from '../../../context/ForgeContext';
 import { roundToNearestFive } from '../../../utils/formatters';
+import { calculateAutoSellPrice } from '../../../utils/pricing';
 import EditableNumberInput from '../../common/EditableNumberInput';
 
 export default function EditCatalogItemModal({ item, onClose }) {
@@ -12,6 +13,8 @@ export default function EditCatalogItemModal({ item, onClose }) {
     resolvedMaterials,
     materialMap,
     profitMarginPct,
+    lowCostThreshold,
+    lowCostFlatProfit,
     buyBackRatePct,
     updateCatalogItem
   } = useForgeLedgerContext();
@@ -69,13 +72,27 @@ export default function EditCatalogItemModal({ item, onClose }) {
       return sum + (c ? (Number(c.materialCost) || 0) * (Number(p.qty) || 0) : 0);
     }, 0);
     const materialCost = Math.round(matsCost + piecesCost);
-    const autoPrice = roundToNearestFive(
-      materialCost * (1 + (Number(profitMarginPct) || 0) / 100)
+    const autoPrice = calculateAutoSellPrice(
+      materialCost,
+      profitMarginPct,
+      lowCostThreshold,
+      lowCostFlatProfit
     );
     const sellPrice = draft.useCustomPrice ? Math.max(0, Number(draft.customPrice) || 0) : autoPrice;
-    const buyBack = roundToNearestFive(sellPrice * ((Number(buyBackRatePct) || 0) / 100));
+    const buyBack = roundToNearestFive(materialCost * ((Number(buyBackRatePct) || 0) / 100));
     return { materialCost, autoPrice, sellPrice, buyBack };
-  }, [draft.recipe, draft.bundleItems, draft.useCustomPrice, draft.customPrice, materialMap, enrichedCatalog, profitMarginPct, buyBackRatePct]);
+  }, [
+    draft.recipe,
+    draft.bundleItems,
+    draft.useCustomPrice,
+    draft.customPrice,
+    materialMap,
+    enrichedCatalog,
+    profitMarginPct,
+    lowCostThreshold,
+    lowCostFlatProfit,
+    buyBackRatePct
+  ]);
 
   const stepMaterial = (matId, delta) => {
     setDraft((prev) => {

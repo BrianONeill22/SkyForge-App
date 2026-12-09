@@ -118,7 +118,33 @@ export function resolveMaterialsWithSmeltCost(materials, catalogItems) {
   return resolved.map(({ _origIdx, ...clean }) => clean);
 }
 
-export function enrichCatalogItems(catalogItems, materialMap, profitMarginPct, buyBackRatePct) {
+export function calculateAutoSellPrice(
+  materialCost,
+  profitMarginPct = 0,
+  lowCostThreshold = 50,
+  lowCostFlatProfit = 0
+) {
+  const cost = Math.max(0, Number(materialCost) || 0);
+  if (cost <= 0) return 0;
+
+  const threshold = Math.max(0, Number(lowCostThreshold) || 0);
+  const flatProfit = Math.max(0, Number(lowCostFlatProfit) || 0);
+
+  if (threshold > 0 && flatProfit > 0 && cost < threshold) {
+    return roundToNearestFive(cost + flatProfit);
+  }
+
+  return roundToNearestFive(cost * (1 + (Number(profitMarginPct) || 0) / 100));
+}
+
+export function enrichCatalogItems(
+  catalogItems,
+  materialMap,
+  profitMarginPct,
+  buyBackRatePct,
+  lowCostThreshold = 50,
+  lowCostFlatProfit = 0
+) {
   const rawItemMap = {};
   catalogItems.forEach((c) => {
     rawItemMap[c.id] = c;
@@ -170,9 +196,17 @@ export function enrichCatalogItems(catalogItems, materialMap, profitMarginPct, b
     const materialCost = computeDirectCost(item);
     const totalMaterialsMap = collectTotalMaterials(item, 1);
 
-    const calculatedPrice = roundToNearestFive(
-      materialCost * (1 + (Number(profitMarginPct) || 0) / 100)
+    const calculatedPrice = calculateAutoSellPrice(
+      materialCost,
+      profitMarginPct,
+      lowCostThreshold,
+      lowCostFlatProfit
     );
+    const usesFlatLowCostProfit =
+      materialCost > 0 &&
+      (Number(lowCostThreshold) || 0) > 0 &&
+      (Number(lowCostFlatProfit) || 0) > 0 &&
+      materialCost < Number(lowCostThreshold);
     const sellPrice = item.useCustomPrice ? Number(item.customPrice) || 0 : calculatedPrice;
     const rawBuyBack = roundToNearestFive(
       materialCost * ((Number(buyBackRatePct) || 0) / 100)
@@ -187,6 +221,7 @@ export function enrichCatalogItems(catalogItems, materialMap, profitMarginPct, b
       materialCost,
       totalMaterialsMap,
       calculatedPrice,
+      usesFlatLowCostProfit,
       sellPrice,
       buyFromCustomerPrice,
       profitPerUnit
