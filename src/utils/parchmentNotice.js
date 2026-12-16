@@ -8,6 +8,210 @@ import {
   RARE_MATERIALS_CALLOUT_TEXT
 } from './rareMaterials.js';
 
+export const PARCHMENT_VARIATIONS = [
+  {
+    id: 'all',
+    label: 'All Supplies',
+    professionLabel: 'All Professions',
+    title: 'THE SKYFORGE — SUPPLY REQUISITION',
+    plainTitle: 'THE SKYFORGE - NEEDED SUPPLIES',
+    sourceLabel: 'Forge Requisition',
+    accentColor: '#7c1e16',
+    calloutFill: 'rgba(128, 36, 24, 0.085)',
+    calloutBorder: 'rgba(128, 36, 24, 0.48)',
+    bountyTitle: 'OPEN BOUNTY — MALACHITE & DWARVEN (BUYING ANY QUANTITY)',
+    rareTitle: RARE_MATERIALS_CALLOUT_TITLE,
+    rareText: RARE_MATERIALS_CALLOUT_TEXT,
+    plainRareLine: 'Rare Finds (Always Wanted): Ebony, Stalhrim & Dragon Scales',
+    emptyTitle: 'Routine Forge Supplies Are Currently Covered',
+    emptySubtitle: 'See Open Bounties and Treasures of the Circle below for standing offers.',
+    emptySummary: 'Routine Skyforge bins are stocked — open bounties & rare finds still welcome.',
+    deliveryText:
+      'Bring ores, ingots, fuel & pelts up the stone steps behind Jorrvaskr — coin paid at The Skyforge.',
+    plainDeliveryText: 'Bring supplies to The Skyforge behind Jorrvaskr - coin paid on delivery.',
+    notePlaceholder:
+      'Optional word from Jorrvaskr (e.g. Extra coin paid for Iron Ore & Poor Charcoal today!)',
+    filename: 'skyforge-restock-parchment.png'
+  },
+  {
+    id: 'ores',
+    label: 'Ores',
+    professionLabel: 'Miners',
+    title: "THE SKYFORGE — MINERS' ORE REQUISITION",
+    plainTitle: "THE SKYFORGE - MINERS' ORE REQUISITION",
+    sourceLabel: 'Miners & Prospectors',
+    accentColor: '#2d3f4e',
+    calloutFill: 'rgba(45, 63, 78, 0.09)',
+    calloutBorder: 'rgba(45, 63, 78, 0.45)',
+    bountyTitle: 'OPEN ORE BOUNTY — MALACHITE (BUYING ANY QUANTITY)',
+    rareTitle: 'RARE VEINS — ALWAYS WANTED BY THE CIRCLE',
+    rareText:
+      'Ebony Ore & Stalhrim crystals are always sought by the Companions — bring word to Jorrvaskr or The Skyforge if you strike a vein!',
+    plainRareLine: 'Rare Veins (Always Wanted): Ebony Ore & Stalhrim',
+    emptyTitle: 'Routine Ore Bins Are Currently Stocked',
+    emptySubtitle:
+      'Standing Malachite bounties and rare Ebony/Stalhrim veins are still welcome below.',
+    emptySummary:
+      'Routine ore bins are stocked — open Malachite bounties & rare veins still welcome.',
+    deliveryText:
+      'Bring raw ores & rare minerals up the stone steps behind Jorrvaskr — coin paid at The Skyforge.',
+    plainDeliveryText: 'Bring ores to The Skyforge behind Jorrvaskr - coin paid on delivery.',
+    notePlaceholder:
+      'Optional word for miners (e.g. Urgent need for Iron & Corundum Ore — bonus coin on bulk loads!)',
+    filename: 'skyforge-ores-parchment.png'
+  },
+  {
+    id: 'fuel',
+    label: 'Fuel & Wood',
+    professionLabel: 'Colliers & Woodcutters',
+    title: 'THE SKYFORGE — FUEL & TIMBER REQUISITION',
+    plainTitle: 'THE SKYFORGE - FUEL & TIMBER REQUISITION',
+    sourceLabel: 'Colliers & Woodcutters',
+    accentColor: '#8a3b12',
+    calloutFill: 'rgba(138, 59, 18, 0.085)',
+    calloutBorder: 'rgba(138, 59, 18, 0.45)',
+    bountyTitle: '',
+    rareTitle: '',
+    rareText: '',
+    plainRareLine: '',
+    emptyTitle: 'Forge Fuel & Timber Stores Are Stocked',
+    emptySubtitle: 'The Skyforge hearth burns hot — check back after our next smelting run.',
+    emptySummary: 'Forge fuel & timber bins are currently stocked.',
+    deliveryText:
+      'Deliver charcoal, briquettes, coke & firewood up the stone steps behind Jorrvaskr — coin paid at The Skyforge.',
+    plainDeliveryText:
+      'Bring charcoal, coke & firewood to The Skyforge behind Jorrvaskr - coin paid on delivery.',
+    notePlaceholder:
+      'Optional word for colliers & woodcutters (e.g. Paying extra coin for Poor Charcoal & Firewood today!)',
+    filename: 'skyforge-fuel-parchment.png'
+  },
+  {
+    id: 'leather',
+    label: 'Leather & Pelts',
+    professionLabel: 'Hunters & Tanners',
+    title: 'THE SKYFORGE — LEATHER & PELT REQUISITION',
+    plainTitle: 'THE SKYFORGE - LEATHER & PELT REQUISITION',
+    sourceLabel: 'Hunters & Tanners',
+    accentColor: '#5c3614',
+    calloutFill: 'rgba(92, 54, 20, 0.085)',
+    calloutBorder: 'rgba(92, 54, 20, 0.45)',
+    bountyTitle: '',
+    rareTitle: 'RARE TROPHIES — DRAGON SCALES WANTED',
+    rareText:
+      'Dragon Scales are always prized by the Companions for masterwork armor — bring word to Jorrvaskr or The Skyforge if you claim any!',
+    plainRareLine: 'Rare Trophies (Always Wanted): Dragon Scales',
+    emptyTitle: 'Tannery & Leather Stores Are Stocked',
+    emptySubtitle: 'Routine leather & strips are covered — Dragon Scales are still welcome below.',
+    emptySummary: 'Leather & pelt stores are stocked — Dragon Scales still welcome.',
+    deliveryText:
+      'Bring cured leather, leather strips & pelts up the stone steps behind Jorrvaskr — coin paid at The Skyforge.',
+    plainDeliveryText:
+      'Bring leather, strips & pelts to The Skyforge behind Jorrvaskr - coin paid on delivery.',
+    notePlaceholder:
+      'Optional word for hunters & tanners (e.g. Buying cured Leather & Leather Strips in bulk today!)',
+    filename: 'skyforge-leather-parchment.png'
+  },
+  {
+    id: 'delvers',
+    label: 'Dwemer & Salvage',
+    professionLabel: 'Ruin Delvers',
+    title: "THE SKYFORGE — RUIN DELVERS' BOUNTY",
+    plainTitle: "THE SKYFORGE - RUIN DELVERS' BOUNTY",
+    sourceLabel: 'Delvers & Salvagers',
+    accentColor: '#6e4c11',
+    calloutFill: 'rgba(110, 76, 17, 0.09)',
+    calloutBorder: 'rgba(110, 76, 17, 0.45)',
+    bountyTitle: 'OPEN SALVAGE BOUNTY — DWARVEN & MALACHITE (ANY QUANTITY)',
+    rareTitle: RARE_MATERIALS_CALLOUT_TITLE,
+    rareText: RARE_MATERIALS_CALLOUT_TEXT,
+    plainRareLine: 'Rare Finds (Always Wanted): Ebony, Stalhrim & Dragon Scales',
+    emptyTitle: 'Open Salvage Bounties & Rare Relics Active',
+    emptySubtitle:
+      'See Dwarven salvage bounties and Treasures of the Circle below for standing payouts.',
+    emptySummary: 'Open Dwemer salvage bounties & rare treasures active — bring any quantity.',
+    deliveryText:
+      'Bring Dwemer plate, gems & ruin salvage up the stone steps behind Jorrvaskr — coin paid at The Skyforge.',
+    plainDeliveryText:
+      'Bring Dwemer scrap, gems & rare finds to The Skyforge behind Jorrvaskr - coin paid on delivery.',
+    notePlaceholder:
+      'Optional word for delvers (e.g. Paying top coin for Small Dwemer Plate Metal & Malachite!)',
+    filename: 'skyforge-delvers-parchment.png'
+  }
+];
+
+export function getParchmentVariation(variationId = 'all') {
+  return PARCHMENT_VARIATIONS.find((v) => v.id === variationId) || PARCHMENT_VARIATIONS[0];
+}
+
+function isFuelOrWoodMaterial(mat) {
+  const id = String(mat?.id || '').toLowerCase();
+  const cat = String(mat?.category || '').toLowerCase();
+  const name = String(mat?.name || '').toLowerCase();
+  if (id === 'mat_firewood' || cat === 'fuel') return true;
+  if (/\b(fuel|wood|timber)\b/.test(cat)) return true;
+  return /\b(firewood|timber|charcoal|briquettes?|coke|coal)\b/.test(name);
+}
+
+function isLeatherOrPeltMaterial(mat) {
+  const cat = String(mat?.category || '').toLowerCase();
+  const name = String(mat?.name || '').toLowerCase();
+  if (cat === 'leather & pelts' || /\b(leather|pelt|hide|fur|tann)\b/.test(cat)) return true;
+  return /\b(leather|pelt|hide|fur|chitin|scales?)\b/.test(name);
+}
+
+function isOreMaterial(mat) {
+  const cat = String(mat?.category || '').toLowerCase();
+  const name = String(mat?.name || '').toLowerCase();
+  if (cat === 'raw ore' || /\b(ore|mineral)\b/.test(cat)) return true;
+  return /\bore\b/.test(name);
+}
+
+function isDwemerOrSalvageMaterial(mat) {
+  if (isFuelOrWoodMaterial(mat)) return false;
+  const cat = String(mat?.category || '').toLowerCase();
+  const name = String(mat?.name || '').toLowerCase();
+  if (cat === 'dwemer scrap & gems' || /\b(dwemer|dwarven|scrap|gem|relic|salvage)\b/.test(cat)) {
+    return true;
+  }
+  return /\b(dwemer|dwarven|gem|soul\s*gem|ruby|sapphire|emerald|diamond|amethyst|garnet)\b/.test(
+    name
+  );
+}
+
+export function matchesParchmentVariationRoutine(mat, variationId = 'all') {
+  if (!mat) return false;
+  switch (variationId) {
+    case 'ores':
+      return isOreMaterial(mat);
+    case 'fuel':
+      return isFuelOrWoodMaterial(mat);
+    case 'leather':
+      return isLeatherOrPeltMaterial(mat);
+    case 'delvers':
+      return isDwemerOrSalvageMaterial(mat);
+    case 'all':
+    default:
+      return true;
+  }
+}
+
+export function matchesParchmentVariationBounty(mat, variationId = 'all') {
+  if (!mat) return false;
+  const id = String(mat.id || '').toLowerCase();
+  const name = String(mat.name || '').toLowerCase();
+  switch (variationId) {
+    case 'ores':
+      return id.includes('malachite') || /\bmalachite\b/.test(name);
+    case 'fuel':
+    case 'leather':
+      return false;
+    case 'delvers':
+    case 'all':
+    default:
+      return true;
+  }
+}
+
 /**
  * Seeded PRNG so aged parchment speckles look rich and consistent without flickering.
  */
@@ -82,8 +286,11 @@ function truncateText(ctx, text, maxWidth) {
 export function buildTopNeededSupplies({
   enrichedCatalog = [],
   resolvedMaterials = [],
-  maxItems = 12
+  maxItems = 12,
+  variationId = 'all'
 }) {
+  const variation = getParchmentVariation(variationId);
+
   // Lookup catalog fallback prices in case a material's Vault buyPrice is 0 but its Catalog price was set
   const catalogById = {};
   const catalogByName = {};
@@ -111,7 +318,12 @@ export function buildTopNeededSupplies({
   };
 
   const lowStockRows = resolvedMaterials
-    .filter((m) => isRoutineLowStock(m) && !isCommonSmeltedIngot(m))
+    .filter(
+      (m) =>
+        isRoutineLowStock(m) &&
+        !isCommonSmeltedIngot(m) &&
+        matchesParchmentVariationRoutine(m, variation.id)
+    )
     .map((m) => {
       const stock = Number(m.stock) || 0;
       const min = Math.max(1, Number(m.lowThreshold ?? 5));
@@ -136,15 +348,23 @@ export function buildTopNeededSupplies({
       return b.needQty - a.needQty;
     });
 
-  // Open-bounty scarce materials (Malachite & Dwarven): always wanted in any quantity
+  // Open-bounty scarce materials (Malachite & Dwarven): filtered by profession variation
   const openBountyOrder = [
+    'mat_dwemer_plate',
+    'mat_dwarven_ingot',
+    'mat_malachite_ore',
+    'mat_malachite_ingot'
+  ];
+  const defaultBountyOrder = [
     'mat_malachite_ore',
     'mat_malachite_ingot',
     'mat_dwemer_plate',
     'mat_dwarven_ingot'
   ];
+  const orderList = variation.id === 'delvers' ? openBountyOrder : defaultBountyOrder;
+
   const openBountyItems = resolvedMaterials
-    .filter((m) => isOpenBountyMaterial(m))
+    .filter((m) => isOpenBountyMaterial(m) && matchesParchmentVariationBounty(m, variation.id))
     .map((m) => ({
       matId: m.id,
       name: m.name,
@@ -152,8 +372,8 @@ export function buildTopNeededSupplies({
       unitPrice: resolveMyUnitPrice(m)
     }))
     .sort((a, b) => {
-      const ia = openBountyOrder.indexOf(a.matId);
-      const ib = openBountyOrder.indexOf(b.matId);
+      const ia = orderList.indexOf(a.matId);
+      const ib = orderList.indexOf(b.matId);
       if (ia === -1 && ib === -1) return a.name.localeCompare(b.name);
       if (ia === -1) return 1;
       if (ib === -1) return -1;
@@ -161,7 +381,7 @@ export function buildTopNeededSupplies({
     });
 
   const combined = lowStockRows;
-  const sourceLabel = 'Forge Requisition';
+  const sourceLabel = variation.sourceLabel;
 
   const totalFound = combined.length;
   const sliced = maxItems > 0 ? combined.slice(0, maxItems) : combined;
@@ -174,6 +394,8 @@ export function buildTopNeededSupplies({
     openBountyItems.filter((r) => r.unitPrice <= 0).length;
 
   return {
+    variationId: variation.id,
+    variation,
     items: sliced,
     openBountyItems,
     totalFound,
@@ -221,10 +443,18 @@ export function renderParchmentNoticeCanvas({
   hiddenCount = 0,
   totalUnits = 0,
   totalEstGold = 0,
-  sourceLabel = 'Forge Requisition',
+  sourceLabel,
+  variationId = 'all',
   showPrices = true,
   workerNote = ''
 }) {
+  const variation = getParchmentVariation(variationId);
+  const resolvedSourceLabel = sourceLabel || variation.sourceLabel;
+  const accentColor = variation.accentColor || '#7c1e16';
+  const showRareCallout = Boolean(variation.rareTitle && variation.rareText);
+  const skipEmptyRoutineBox =
+    items.length === 0 && variation.id === 'delvers' && openBountyItems.length > 0;
+
   const width = 860;
   const margin = 24;
   const contentLeft = margin + 52;
@@ -240,28 +470,26 @@ export function renderParchmentNoticeCanvas({
   const noteLines = trimmedNote ? wrapText(mCtx, `“${trimmedNote}”`, contentWidth - 44) : [];
 
   mCtx.font = 'italic 13px Georgia, "Times New Roman", serif';
-  const rareLines = wrapText(mCtx, RARE_MATERIALS_CALLOUT_TEXT, contentWidth - 48);
+  const rareLines = showRareCallout ? wrapText(mCtx, variation.rareText, contentWidth - 48) : [];
 
   const footerTextMaxW = contentWidth - 16;
   mCtx.font = 'bold 15px Georgia, "Times New Roman", serif';
   const summaryRaw =
     items.length > 0
-      ? `Routine Requisition: ${totalUnits.toLocaleString()} units across ${items.length} ${
+      ? `${variation.id === 'all' ? 'Routine Requisition' : `${variation.label} Requisition`}: ${totalUnits.toLocaleString()} units across ${items.length} ${
           items.length === 1 ? 'supply' : 'supplies'
         }${showPrices && totalEstGold > 0 ? `  •  Est. Coin: ~${fmtGold(totalEstGold)}` : ''}`
-      : 'Routine Skyforge bins are stocked — open bounties & rare finds still welcome.';
+      : variation.emptySummary;
   const summaryLines = wrapText(mCtx, summaryRaw, footerTextMaxW);
 
   mCtx.font = 'italic 12.5px Georgia, "Times New Roman", serif';
-  const deliveryRaw =
-    'Bring ores, ingots, fuel & pelts up the stone steps behind Jorrvaskr — coin paid at The Skyforge.';
-  const deliveryLines = wrapText(mCtx, deliveryRaw, footerTextMaxW);
+  const deliveryLines = wrapText(mCtx, variation.deliveryText, footerTextMaxW);
 
   // Section heights
   const headerHeight = 138;
   const tableHeaderHeight = 32;
   const rowHeight = 46;
-  const emptyHeight = 86;
+  const emptyHeight = skipEmptyRoutineBox ? 0 : 86;
   const hiddenRowHeight = hiddenCount > 0 ? 28 : 0;
 
   const mainBodyHeight =
@@ -274,13 +502,14 @@ export function renderParchmentNoticeCanvas({
   const bountyGap = 8;
   const bountyBoxHeight =
     bountyRows > 0 ? 48 + bountyRows * bountyCardH + (bountyRows - 1) * bountyGap + 14 : 0;
-  const bountySectionTotal = bountyRows > 0 ? 16 + bountyBoxHeight : 0;
+  const bountyTopGap = skipEmptyRoutineBox ? 4 : 16;
+  const bountySectionTotal = bountyRows > 0 ? bountyTopGap + bountyBoxHeight : 0;
 
   const noteBoxHeight = noteLines.length > 0 ? 20 + noteLines.length * 18 : 0;
   const noteSectionTotal = noteLines.length > 0 ? 14 + noteBoxHeight : 0;
 
-  const rareBoxHeight = 36 + rareLines.length * 18 + 10;
-  const rareSectionTotal = 14 + rareBoxHeight;
+  const rareBoxHeight = showRareCallout ? 36 + rareLines.length * 18 + 10 : 0;
+  const rareSectionTotal = showRareCallout ? 14 + rareBoxHeight : 0;
 
   const footerContentHeight = 26 + summaryLines.length * 20 + 4 + deliveryLines.length * 17 + 8;
   const footerTotal = 20 + footerContentHeight + 18;
@@ -301,7 +530,13 @@ export function renderParchmentNoticeCanvas({
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
 
-  const seed = items.length * 9187 + openBountyItems.length * 313 + totalUnits * 131 + 42;
+  const variationSeedOffset = PARCHMENT_VARIATIONS.findIndex((v) => v.id === variation.id) * 733;
+  const seed =
+    items.length * 9187 +
+    openBountyItems.length * 313 +
+    totalUnits * 131 +
+    variationSeedOffset +
+    42;
   const rand = mulberry32(seed);
 
   // 1. Dark weathered timber backdrop
@@ -412,18 +647,20 @@ export function renderParchmentNoticeCanvas({
   // 3. Header
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#7c1e16';
+  ctx.fillStyle = accentColor;
   ctx.font = 'bold 11px Georgia, "Times New Roman", serif';
   ctx.fillText('JORRVASKR  •  THE SKYFORGE OF WHITERUN', width / 2, margin + 50);
 
   ctx.fillStyle = '#241409';
-  ctx.font = 'bold 28px Georgia, "Times New Roman", serif';
-  ctx.fillText('THE SKYFORGE — SUPPLY REQUISITION', width / 2, margin + 81);
+  const titleText = variation.title;
+  const titleFontSize = titleText.length > 36 ? 25 : 28;
+  ctx.font = `bold ${titleFontSize}px Georgia, "Times New Roman", serif`;
+  ctx.fillText(titleText, width / 2, margin + 81);
 
   ctx.fillStyle = '#6b4220';
   ctx.font = 'italic 13px Georgia, "Times New Roman", serif';
   ctx.fillText(
-    `Posted at the Mead Hall of Jorrvaskr  •  ${sourceLabel}  •  ${formatReadableDate()}`,
+    `Posted at the Mead Hall of Jorrvaskr  •  ${resolvedSourceLabel}  •  ${formatReadableDate()}`,
     width / 2,
     margin + 103
   );
@@ -439,7 +676,7 @@ export function renderParchmentNoticeCanvas({
   ctx.lineTo(contentRight, divY);
   ctx.stroke();
 
-  ctx.fillStyle = '#8c1f17';
+  ctx.fillStyle = accentColor;
   ctx.beginPath();
   ctx.moveTo(width / 2, divY - 5);
   ctx.lineTo(width / 2 + 6, divY);
@@ -452,18 +689,16 @@ export function renderParchmentNoticeCanvas({
   let curY = margin + headerHeight;
 
   if (items.length === 0) {
-    ctx.fillStyle = '#3b2412';
-    ctx.font = 'bold 17px Georgia, "Times New Roman", serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('Routine Forge Supplies Are Currently Covered', width / 2, curY + 38);
-    ctx.fillStyle = '#6e4927';
-    ctx.font = 'italic 13px Georgia, "Times New Roman", serif';
-    ctx.fillText(
-      'See Open Bounties and Treasures of the Circle below for standing offers.',
-      width / 2,
-      curY + 62
-    );
-    curY += emptyHeight;
+    if (!skipEmptyRoutineBox) {
+      ctx.fillStyle = '#3b2412';
+      ctx.font = 'bold 17px Georgia, "Times New Roman", serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(variation.emptyTitle, width / 2, curY + 38);
+      ctx.fillStyle = '#6e4927';
+      ctx.font = 'italic 13px Georgia, "Times New Roman", serif';
+      ctx.fillText(variation.emptySubtitle, width / 2, curY + 62);
+      curY += emptyHeight;
+    }
   } else {
     const colNeedX = showPrices ? contentRight - 224 : contentRight - 12;
     const colEachX = contentRight - 114;
@@ -594,9 +829,9 @@ export function renderParchmentNoticeCanvas({
     }
   }
 
-  // 5. Open Bounty Section — Malachite & Dwarven (Any Quantity + Per-Unit Pay)
+  // 5. Open Bounty Section — Profession-filtered (Any Quantity + Per-Unit Pay)
   if (openBountyItems.length > 0) {
-    curY += 16;
+    curY += bountyTopGap;
     const boxTop = curY;
 
     ctx.fillStyle = 'rgba(82, 54, 24, 0.075)';
@@ -612,7 +847,7 @@ export function renderParchmentNoticeCanvas({
     ctx.fillStyle = '#5c3211';
     ctx.font = 'bold 11px Georgia, "Times New Roman", serif';
     ctx.fillText(
-      '◆  OPEN BOUNTY — MALACHITE & DWARVEN (BUYING ANY QUANTITY)  ◆',
+      `◆  ${variation.bountyTitle || 'OPEN BOUNTY (BUYING ANY QUANTITY)'}  ◆`,
       width / 2,
       boxTop + 20
     );
@@ -708,28 +943,30 @@ export function renderParchmentNoticeCanvas({
     curY += noteBoxHeight;
   }
 
-  // 7. Treasures of the Circle Callout (Ebony, Stalhrim & Dragon Scales — wrapped cleanly)
-  curY += 14;
-  ctx.fillStyle = 'rgba(128, 36, 24, 0.085)';
-  ctx.strokeStyle = 'rgba(128, 36, 24, 0.48)';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.roundRect(contentLeft, curY, contentWidth, rareBoxHeight, 6);
-  ctx.fill();
-  ctx.stroke();
+  // 7. Rare Materials Callout (only shown for variations that include rare finds)
+  if (showRareCallout) {
+    curY += 14;
+    ctx.fillStyle = variation.calloutFill || 'rgba(128, 36, 24, 0.085)';
+    ctx.strokeStyle = variation.calloutBorder || 'rgba(128, 36, 24, 0.48)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(contentLeft, curY, contentWidth, rareBoxHeight, 6);
+    ctx.fill();
+    ctx.stroke();
 
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#7c1e16';
-  ctx.font = 'bold 11px Georgia, "Times New Roman", serif';
-  ctx.fillText(`✦  ${RARE_MATERIALS_CALLOUT_TITLE}  ✦`, width / 2, curY + 21);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = accentColor;
+    ctx.font = 'bold 11px Georgia, "Times New Roman", serif';
+    ctx.fillText(`✦  ${variation.rareTitle}  ✦`, width / 2, curY + 21);
 
-  ctx.fillStyle = '#331d0c';
-  ctx.font = 'italic 13px Georgia, "Times New Roman", serif';
-  rareLines.forEach((line, i) => {
-    ctx.fillText(line, width / 2, curY + 41 + i * 18);
-  });
-  curY += rareBoxHeight;
+    ctx.fillStyle = '#331d0c';
+    ctx.font = 'italic 13px Georgia, "Times New Roman", serif';
+    rareLines.forEach((line, i) => {
+      ctx.fillText(line, width / 2, curY + 41 + i * 18);
+    });
+    curY += rareBoxHeight;
+  }
 
   // 8. Footer
   const footerTop = curY + 20;
@@ -814,13 +1051,17 @@ export function buildParchmentInGameText({
   items = [],
   openBountyItems = [],
   hiddenCount = 0,
+  variationId = 'all',
   showPrices = true,
   workerNote = ''
 }) {
-  const lines = ['THE SKYFORGE - NEEDED SUPPLIES'];
+  const variation = getParchmentVariation(variationId);
+  const lines = [variation.plainTitle];
 
   if (items.length === 0) {
-    lines.push('Routine forge bins are currently stocked.');
+    if (variation.id !== 'delvers' || openBountyItems.length === 0) {
+      lines.push(variation.emptySummary);
+    }
   } else {
     items.forEach((item) => {
       const pricePart = showPrices
@@ -845,14 +1086,16 @@ export function buildParchmentInGameText({
     lines.push(`Open Bounty (Any Qty): ${bountyList}`);
   }
 
-  lines.push('Rare Finds (Always Wanted): Ebony, Stalhrim & Dragon Scales');
+  if (variation.plainRareLine) {
+    lines.push(variation.plainRareLine);
+  }
 
   const trimmedNote = String(workerNote || '').trim();
   if (trimmedNote) {
     lines.push(`Note: ${trimmedNote}`);
   }
 
-  lines.push('Bring supplies to The Skyforge behind Jorrvaskr - coin paid on delivery.');
+  lines.push(variation.plainDeliveryText);
   return lines.join('\n');
 }
 

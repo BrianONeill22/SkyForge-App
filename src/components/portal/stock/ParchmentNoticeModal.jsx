@@ -1,7 +1,21 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Check, Copy, Download, FileText, ScrollText } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Download,
+  FileText,
+  Flame,
+  Gem,
+  PawPrint,
+  Pickaxe,
+  ScrollText
+} from 'lucide-react';
 import { useForgeLedgerContext, useForgeToast } from '../../../context/ForgeContext';
 import {
+  PARCHMENT_VARIATIONS,
+  getParchmentVariation,
+  matchesParchmentVariationRoutine,
+  matchesParchmentVariationBounty,
   buildTopNeededSupplies,
   buildParchmentInGameText,
   renderParchmentNoticeCanvas,
@@ -9,12 +23,30 @@ import {
   copyTextToClipboard,
   downloadParchmentCanvas
 } from '../../../utils/parchmentNotice';
+import {
+  isCommonSmeltedIngot,
+  isOpenBountyMaterial,
+  isRoutineLowStock
+} from '../../../utils/rareMaterials';
 import Modal from '../../common/Modal';
 
-export default function ParchmentNoticeModal({ initialCopied = false, onClose }) {
+const VARIATION_ICONS = {
+  all: ScrollText,
+  ores: Pickaxe,
+  fuel: Flame,
+  leather: PawPrint,
+  delvers: Gem
+};
+
+export default function ParchmentNoticeModal({
+  initialCopied = false,
+  initialVariationId = 'all',
+  onClose
+}) {
   const { enrichedCatalog, resolvedMaterials } = useForgeLedgerContext();
   const { showToast } = useForgeToast();
 
+  const [variationId, setVariationId] = useState(initialVariationId);
   const [showPrices, setShowPrices] = useState(true);
   const [maxItems, setMaxItems] = useState(10);
   const [workerNote, setWorkerNote] = useState('');
@@ -23,14 +55,36 @@ export default function ParchmentNoticeModal({ initialCopied = false, onClose })
   const [justCopiedText, setJustCopiedText] = useState(false);
   const canvasRef = useRef(null);
 
+  const activeVariation = useMemo(() => getParchmentVariation(variationId), [variationId]);
+
+  const variationCounts = useMemo(() => {
+    const counts = {};
+    const routineLow = resolvedMaterials.filter(
+      (m) => isRoutineLowStock(m) && !isCommonSmeltedIngot(m)
+    );
+    const openBounties = resolvedMaterials.filter((m) => isOpenBountyMaterial(m));
+
+    PARCHMENT_VARIATIONS.forEach((v) => {
+      const routineCount = routineLow.filter((m) =>
+        matchesParchmentVariationRoutine(m, v.id)
+      ).length;
+      const bountyCount = openBounties.filter((m) =>
+        matchesParchmentVariationBounty(m, v.id)
+      ).length;
+      counts[v.id] = { routineCount, bountyCount };
+    });
+    return counts;
+  }, [resolvedMaterials]);
+
   const neededData = useMemo(
     () =>
       buildTopNeededSupplies({
         enrichedCatalog,
         resolvedMaterials,
-        maxItems
+        maxItems,
+        variationId
       }),
-    [enrichedCatalog, resolvedMaterials, maxItems]
+    [enrichedCatalog, resolvedMaterials, maxItems, variationId]
   );
 
   useEffect(() => {
@@ -41,19 +95,26 @@ export default function ParchmentNoticeModal({ initialCopied = false, onClose })
       totalUnits: neededData.totalUnits,
       totalEstGold: neededData.totalEstGold,
       sourceLabel: neededData.sourceLabel,
+      variationId,
       showPrices,
       workerNote
     });
     canvasRef.current = canvas;
     setPreviewUrl(canvas.toDataURL('image/png'));
-  }, [neededData, showPrices, workerNote]);
+  }, [neededData, variationId, showPrices, workerNote]);
+
+  const handleSelectVariation = (nextId) => {
+    setVariationId(nextId);
+    setJustCopied(false);
+    setJustCopiedText(false);
+  };
 
   const handleCopyImage = async () => {
     if (!canvasRef.current) return;
     const res = await copyParchmentCanvasToClipboard(canvasRef.current);
     if (res.ok) {
       setJustCopied(true);
-      showToast('Parchment image copied to clipboard! Paste anywhere with Ctrl+V.');
+      showToast(`${activeVariation.label} parchment copied to clipboard! Paste with Ctrl+V.`);
       setTimeout(() => setJustCopied(false), 2500);
     } else {
       showToast(
@@ -68,13 +129,14 @@ export default function ParchmentNoticeModal({ initialCopied = false, onClose })
       items: neededData.items,
       openBountyItems: neededData.openBountyItems,
       hiddenCount: neededData.hiddenCount,
+      variationId,
       showPrices,
       workerNote
     });
     const res = await copyTextToClipboard(plainText);
     if (res.ok) {
       setJustCopiedText(true);
-      showToast('Copied in-game text to clipboard! Paste with Ctrl+V.');
+      showToast(`Copied ${activeVariation.label.toLowerCase()} in-game text! Paste with Ctrl+V.`);
       setTimeout(() => setJustCopiedText(false), 2500);
     } else {
       showToast('Could not access clipboard.', 'error');
@@ -84,8 +146,8 @@ export default function ParchmentNoticeModal({ initialCopied = false, onClose })
   const handleDownload = async () => {
     if (!canvasRef.current) return;
     try {
-      await downloadParchmentCanvas(canvasRef.current);
-      showToast('Downloaded Skyforge parchment notice (.png)!');
+      await downloadParchmentCanvas(canvasRef.current, activeVariation.filename);
+      showToast(`Downloaded ${activeVariation.filename}!`);
     } catch {
       showToast('Could not download parchment image.', 'error');
     }
@@ -94,18 +156,84 @@ export default function ParchmentNoticeModal({ initialCopied = false, onClose })
   return (
     <Modal
       title="Skyforge Supply Notice"
-      subtitle="Parchment notice of low-stock supplies — paste into Discord or tavern boards."
+      subtitle="Choose a profession variation — paste into Discord or in-game notice boards."
       icon={<ScrollText className="w-4 h-4 text-amber-400" />}
       maxWidthClass="max-w-3xl"
       onClose={onClose}
     >
       <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
         {/* Controls */}
-        <div className="p-3 rounded-xl bg-zinc-950/85 border border-zinc-800 space-y-2.5 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="p-3 rounded-xl bg-zinc-950/85 border border-zinc-800 space-y-3 text-xs">
+          {/* Profession Variation Switcher */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[10px] uppercase tracking-wider font-bold text-zinc-500">
+              <span>Profession Notice</span>
+              <span className="normal-case font-medium text-zinc-400">
+                {activeVariation.professionLabel}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {PARCHMENT_VARIATIONS.map((variant) => {
+                const Icon = VARIATION_ICONS[variant.id] || ScrollText;
+                const active = variationId === variant.id;
+                const stats = variationCounts[variant.id] || { routineCount: 0, bountyCount: 0 };
+                const badgeText =
+                  stats.routineCount > 0
+                    ? String(stats.routineCount)
+                    : stats.bountyCount > 0
+                    ? `${stats.bountyCount}b`
+                    : '0';
+
+                return (
+                  <button
+                    key={variant.id}
+                    type="button"
+                    onClick={() => handleSelectVariation(variant.id)}
+                    title={`${variant.label} — ${variant.professionLabel}`}
+                    className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-amber-500 text-zinc-950 border-amber-400 shadow-sm shadow-amber-500/20'
+                        : 'bg-zinc-900/80 text-zinc-300 border-zinc-800 hover:border-zinc-700 hover:text-zinc-100'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-3.5 h-3.5 ${active ? 'text-zinc-950' : 'text-amber-400/90'}`}
+                    />
+                    <span>{variant.label}</span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded-full text-[10px] tabular-nums ${
+                        active
+                          ? 'bg-zinc-950/20 text-zinc-950 font-bold'
+                          : stats.routineCount > 0 || stats.bountyCount > 0
+                          ? 'bg-zinc-800 text-amber-300'
+                          : 'bg-zinc-950 text-zinc-500'
+                      }`}
+                    >
+                      {badgeText}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800/80">
             <span className="text-[11px] text-zinc-400">
-              Showing <strong className="text-zinc-200">{neededData.items.length}</strong> of{' '}
-              <strong className="text-zinc-200">{neededData.totalFound}</strong> low-stock supplies
+              {neededData.totalFound > 0 ? (
+                <>
+                  Showing <strong className="text-zinc-200">{neededData.items.length}</strong> of{' '}
+                  <strong className="text-zinc-200">{neededData.totalFound}</strong> low-stock{' '}
+                  {variationId === 'all' ? 'supplies' : activeVariation.label.toLowerCase()}
+                </>
+              ) : neededData.openBountyItems.length > 0 ? (
+                <>
+                  No routine shortages —{' '}
+                  <strong className="text-zinc-200">{neededData.openBountyItems.length}</strong>{' '}
+                  open {neededData.openBountyItems.length === 1 ? 'bounty' : 'bounties'} active
+                </>
+              ) : (
+                <>All {activeVariation.label.toLowerCase()} bins are currently stocked</>
+              )}
             </span>
 
             <div className="flex flex-wrap items-center gap-2.5">
@@ -145,7 +273,7 @@ export default function ParchmentNoticeModal({ initialCopied = false, onClose })
               setWorkerNote(e.target.value);
               setJustCopied(false);
             }}
-            placeholder="Optional word from Jorrvaskr (e.g. Extra coin paid for Iron Ore & Poor Charcoal today!)"
+            placeholder={activeVariation.notePlaceholder}
             className="w-full px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 focus:border-amber-500/60 text-xs text-zinc-100 focus:outline-none"
           />
 
