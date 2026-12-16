@@ -446,8 +446,13 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
                             <div className="font-bold text-amber-300 text-[13px]">
                               +{Number(r.totalRevenue || 0).toLocaleString()}g
                             </div>
-                            <div className="text-[11px] text-emerald-400">
-                              +{Number(r.netProfit || 0).toLocaleString()}g net
+                            <div
+                              className={`text-[11px] ${
+                                Number(r.netProfit || 0) >= 0 ? 'text-emerald-400' : 'text-red-400'
+                              }`}
+                            >
+                              {Number(r.netProfit || 0) >= 0 ? '+' : ''}
+                              {Number(r.netProfit || 0).toLocaleString()}g net
                             </div>
                           </>
                         ) : (

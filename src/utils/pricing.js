@@ -147,6 +147,31 @@ export function calculateAutoSellPrice(
   return roundToNearestFive(cost * (1 + (Number(profitMarginPct) || 0) / 100));
 }
 
+export function distributeTotalAcrossLines(lines = [], rawTargetTotal = 0) {
+  const target = Math.max(0, Math.round(Number(rawTargetTotal) || 0));
+  if (!Array.isArray(lines) || lines.length === 0) return [];
+  if (lines.length === 1) return [target];
+
+  const baseWeights = lines.map((l) => Math.max(0, Number(l.weight) || 0));
+  const baseSum = baseWeights.reduce((s, w) => s + w, 0);
+  const weights =
+    baseSum > 0 ? baseWeights : lines.map((l) => Math.max(1, Number(l.qty) || 1));
+  const totalWeight = weights.reduce((s, w) => s + w, 0);
+
+  const exactShares = weights.map((w) => (target * w) / totalWeight);
+  const allocated = exactShares.map((s) => Math.floor(s));
+  const remainder = target - allocated.reduce((s, v) => s + v, 0);
+
+  const order = exactShares
+    .map((s, idx) => ({ idx, frac: s - allocated[idx], weight: weights[idx] }))
+    .sort((a, b) => b.frac - a.frac || b.weight - a.weight);
+
+  for (let i = 0; i < remainder; i += 1) {
+    allocated[order[i % order.length].idx] += 1;
+  }
+  return allocated;
+}
+
 export function enrichCatalogItems(
   catalogItems,
   materialMap,

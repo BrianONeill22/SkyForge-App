@@ -1,12 +1,12 @@
 import { syncAutoArmorSets } from '../utils/armorSets.js';
 
-export const SEED_CATALOG_PACK_VERSION = 'skyrim_base_pack_v6';
+export const SEED_CATALOG_PACK_VERSION = 'skyrim_base_pack_v7';
 
 export const DEFAULT_CATEGORIES = ['Weapons', 'Armor', 'Ammo', 'Ingots & Materials', 'Unsorted'];
 
 export const DEFAULT_SUBCATEGORIES = {
   Weapons: ['Iron', 'Steel', 'Dwarven', 'Orichalcum', 'Elven', 'Glass', 'Ebony', 'Daedric', 'Dragonbone'],
-  Armor: ['Hide', 'Iron', 'Steel', 'Scaled', 'Dwarven', 'Orichalcum', 'Elven', 'Glass', 'Ebony', 'Daedric', 'Dragonscale'],
+  Armor: ['Hide', 'Leather', 'Iron', 'Steel', 'Scaled', 'Dwarven', 'Orichalcum', 'Elven', 'Glass', 'Ebony', 'Daedric', 'Dragonscale'],
   Ammo: ['Iron', 'Steel', 'Dwarven', 'Orichalcum', 'Elven', 'Glass', 'Ebony', 'Daedric', 'Dragonbone'],
   'Ingots & Materials': ['Smelted Ingots', 'Leather & Pelts', 'Specialty'],
   Unsorted: ['General']
@@ -382,6 +382,64 @@ const INITIAL_CATALOG_BASE_ITEMS = [
     recipe: [
       { materialId: 'mat_leather', qty: 1 },
       { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+
+  // --- LEATHER (LIGHT ARMOR) ---
+  {
+    id: 'cat_leather_armor',
+    name: 'Leather Armor',
+    category: 'Armor',
+    subCategory: 'Leather',
+    description: 'Supple tanned leather cuirass stitched for agile protection.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_leather', qty: 4 },
+      { materialId: 'mat_leather_strips', qty: 3 }
+    ]
+  },
+  {
+    id: 'cat_leather_boots',
+    name: 'Leather Boots',
+    category: 'Armor',
+    subCategory: 'Leather',
+    description: 'Reinforced leather trail boots crafted for quiet, swift travel.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_leather', qty: 2 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_leather_bracers',
+    name: 'Leather Bracers',
+    category: 'Armor',
+    subCategory: 'Leather',
+    description: 'Cured leather forearm guards laced tight for scouts and archers.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_leather', qty: 1 },
+      { materialId: 'mat_leather_strips', qty: 2 }
+    ]
+  },
+  {
+    id: 'cat_leather_helmet',
+    name: 'Leather Helmet',
+    category: 'Armor',
+    subCategory: 'Leather',
+    description: 'Fitted tanned leather helm offering light head defense.',
+    stock: 0,
+    customPrice: 0,
+    useCustomPrice: false,
+    recipe: [
+      { materialId: 'mat_leather', qty: 2 },
+      { materialId: 'mat_leather_strips', qty: 1 }
     ]
   },
 

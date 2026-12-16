@@ -34,10 +34,19 @@ export function useTransactionActions({
       });
 
       lines.forEach((line, idx) => {
-        const totalRevenue = line.unitSell * line.qty;
-        const netProfit = (line.unitSell - line.unitCost) * line.qty;
+        const qty = Math.max(1, Number(line.qty) || 1);
+        const totalRevenue =
+          line.totalRevenue !== undefined && line.totalRevenue !== null
+            ? Math.max(0, Math.round(Number(line.totalRevenue) || 0))
+            : Math.round((Number(line.unitSell) || 0) * qty);
+        const unitSell =
+          line.totalRevenue !== undefined && line.totalRevenue !== null
+            ? Math.round((totalRevenue / qty) * 100) / 100
+            : Math.max(0, Number(line.unitSell) || 0);
+        const unitCost = Math.max(0, Number(line.unitCost) || 0);
+        const netProfit = Math.round(totalRevenue - unitCost * qty);
         let resolvedItemId = line.itemId;
-        let unitsToForgeFromMaterials = line.qty;
+        let unitsToForgeFromMaterials = qty;
 
         if (line.mode === 'custom') {
           const newCatId = `cat_${Date.now()}_${idx}`;
@@ -87,9 +96,9 @@ export function useTransactionActions({
           itemName: line.itemName,
           category: line.category || 'Unsorted',
           subCategory: line.subCategory || '',
-          qty: line.qty,
-          unitSell: line.unitSell,
-          unitCost: line.unitCost,
+          qty,
+          unitSell,
+          unitCost,
           totalRevenue,
           netProfit,
           customer: buyerName
@@ -177,10 +186,18 @@ export function useTransactionActions({
   const updateSale = useCallback(
     (editedSale) => {
       const qty = Math.max(1, Number(editedSale.qty) || 1);
-      const unitSell = Math.max(0, Number(editedSale.unitSell) || 0);
+      const hasExplicitTotal =
+        editedSale.totalRevenue !== undefined &&
+        editedSale.totalRevenue !== null &&
+        editedSale.totalRevenue !== '';
+      const totalRevenue = hasExplicitTotal
+        ? Math.max(0, Math.round(Number(editedSale.totalRevenue) || 0))
+        : Math.round(Math.max(0, Number(editedSale.unitSell) || 0) * qty);
+      const unitSell = hasExplicitTotal
+        ? Math.round((totalRevenue / qty) * 100) / 100
+        : Math.max(0, Number(editedSale.unitSell) || 0);
       const unitCost = Math.max(0, Number(editedSale.unitCost) || 0);
-      const totalRevenue = unitSell * qty;
-      const netProfit = (unitSell - unitCost) * qty;
+      const netProfit = Math.round(totalRevenue - unitCost * qty);
 
       setSales((prev) =>
         prev.map((s) =>

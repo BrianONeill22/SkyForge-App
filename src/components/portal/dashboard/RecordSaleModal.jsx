@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { Coins, Layers, Search, Trash2, X, Zap } from 'lucide-react';
+import { Coins, Layers, RotateCcw, Search, Trash2, X, Zap } from 'lucide-react';
 import { useForgeLedgerContext, useForgeToast } from '../../../context/ForgeContext';
 import { createId } from '../../../utils/formatters';
+import { distributeTotalAcrossLines } from '../../../utils/pricing';
 import Modal from '../../common/Modal';
 import EditableNumberInput from '../../common/EditableNumberInput';
 import CustomSaleItemBuilder from './CustomSaleItemBuilder';
@@ -113,18 +114,28 @@ export default function RecordSaleModal({ onClose }) {
     return map;
   }, [cart]);
 
+  const getLineTotal = (l) =>
+    l.exactTotal !== undefined && l.exactTotal !== null
+      ? l.exactTotal
+      : Math.round((Number(l.unitSell) || 0) * (Number(l.qty) || 0));
+
   const totals = useMemo(() => {
     return cart.reduce(
       (acc, l) => {
-        const rev = Math.round(l.unitSell * l.qty);
-        const prof = Math.round((l.unitSell - l.unitCost) * l.qty);
+        const rev = getLineTotal(l);
+        const prof = Math.round(rev - l.unitCost * l.qty);
+        const baseUnit =
+          l.catalogUnitSell !== undefined ? l.catalogUnitSell : l.unitSell;
+        const baseRev = Math.round(baseUnit * l.qty);
         return {
           units: acc.units + l.qty,
           revenue: acc.revenue + rev,
-          profit: acc.profit + prof
+          catalogRevenue: acc.catalogRevenue + baseRev,
+          profit: acc.profit + prof,
+          hasAlteredPrices: acc.hasAlteredPrices || rev !== baseRev
         };
       },
-      { units: 0, revenue: 0, profit: 0 }
+      { units: 0, revenue: 0, catalogRevenue: 0, profit: 0, hasAlteredPrices: false }
     );
   }, [cart]);
 
@@ -140,7 +151,9 @@ export default function RecordSaleModal({ onClose }) {
       }
 
       if (existing) {
-        return prev.map((l) => (l.lineId === existing.lineId ? { ...l, qty: finalQty } : l));
+        return prev.map((l) =>
+          l.lineId === existing.lineId ? { ...l, qty: finalQty, exactTotal: null } : l
+        );
       }
 
       return [
@@ -154,6 +167,8 @@ export default function RecordSaleModal({ onClose }) {
           subCategory: item.subCategory || '',
           qty: finalQty,
           unitSell: item.sellPrice,
+          catalogUnitSell: item.sellPrice,
+          exactTotal: null,
           unitCost: item.materialCost,
           totalMaterialsMap: item.totalMaterialsMap || {}
         }
@@ -163,32 +178,72 @@ export default function RecordSaleModal({ onClose }) {
 
   const handleSetLineQty = (lineId, qty) => {
     const clean = Math.max(1, Math.floor(Number(qty) || 1));
-    setCart((prev) => prev.map((l) => (l.lineId === lineId ? { ...l, qty: clean } : l)));
+    setCart((prev) =>
+      prev.map((l) => (l.lineId === lineId ? { ...l, qty: clean, exactTotal: null } : l))
+    );
   };
 
   const handleSetLineUnitSell = (lineId, unitSell) => {
     const clean = Math.max(0, Number(unitSell) || 0);
-    setCart((prev) => prev.map((l) => (l.lineId === lineId ? { ...l, unitSell: clean } : l)));
+    setCart((prev) =>
+      prev.map((l) => (l.lineId === lineId ? { ...l, unitSell: clean, exactTotal: null } : l))
+    );
   };
 
   const handleSetLineTotalSell = (lineId, rawTotal) => {
-    const total = Math.max(0, Number(rawTotal) || 0);
+    const total = Math.max(0, Math.round(Number(rawTotal) || 0));
     setCart((prev) =>
       prev.map((l) => {
         if (l.lineId !== lineId) return l;
         const unitSell = l.qty > 0 ? Math.round((total / l.qty) * 100) / 100 : 0;
-        return { ...l, unitSell };
+        return { ...l, unitSell, exactTotal: total };
       })
+    );
+  };
+
+  const handleSetGrandTotal = (rawTargetTotal) => {
+    setCart((prev) => {
+      if (prev.length === 0) return prev;
+      const allocated = distributeTotalAcrossLines(
+        prev.map((l) => {
+          const cur = getLineTotal(l);
+          const base =
+            l.catalogUnitSell !== undefined
+              ? Math.round(l.catalogUnitSell * l.qty)
+              : cur;
+          return { qty: l.qty, weight: cur > 0 ? cur : base };
+        }),
+        rawTargetTotal
+      );
+      return prev.map((l, idx) => {
+        const total = allocated[idx];
+        const unitSell = l.qty > 0 ? Math.round((total / l.qty) * 100) / 100 : 0;
+        return { ...l, unitSell, exactTotal: total };
+      });
+    });
+  };
+
+  const handleResetTicketPrices = () => {
+    setCart((prev) =>
+      prev.map((l) =>
+        l.catalogUnitSell !== undefined
+          ? { ...l, unitSell: l.catalogUnitSell, exactTotal: null }
+          : { ...l, exactTotal: null }
+      )
     );
   };
 
   const completeSale = () => {
     const customDraft = mode === 'custom' ? customDraftGetterRef.current?.() : null;
-    const lines = customDraft ? [...cart, customDraft] : [...cart];
-    if (lines.length === 0) {
+    const rawLines = customDraft ? [...cart, customDraft] : [...cart];
+    if (rawLines.length === 0) {
       showToast('Enter a quantity or type e.g. "3 steel sword" + Enter.', 'error');
       return;
     }
+    const lines = rawLines.map((l) => ({
+      ...l,
+      totalRevenue: getLineTotal(l)
+    }));
     const ok = recordSaleLines({
       lines,
       customer,
@@ -470,20 +525,64 @@ export default function RecordSaleModal({ onClose }) {
 
         {/* RIGHT COLUMN: Live Sale Ticket */}
         <div className="lg:col-span-5 p-4 sm:p-5 bg-zinc-950/60 flex flex-col justify-between gap-3 overflow-hidden max-h-[44vh] lg:max-h-[76vh]">
-          {/* Big Clear Revenue & Profit Banner */}
+          {/* Big Clear Revenue & Profit Banner (Directly Editable Total!) */}
           <div className="p-3.5 rounded-xl bg-zinc-900/95 border border-amber-500/35 flex items-center justify-between gap-3 shrink-0 tabular-nums">
-            <div>
-              <div className="text-[10px] uppercase tracking-wider font-bold text-zinc-400 flex items-center gap-1">
-                <Coins className="w-3 h-3 text-amber-400" />
+            <div className="min-w-0">
+              <div className="text-[10px] uppercase tracking-wider font-bold text-zinc-400 flex items-center gap-1.5">
+                <Coins className="w-3 h-3 text-amber-400 shrink-0" />
                 <span>Total Sale</span>
+                {totals.hasAlteredPrices && (
+                  <button
+                    type="button"
+                    onClick={handleResetTicketPrices}
+                    title="Reset sale prices back to catalog rates"
+                    className="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[9px] font-semibold text-amber-300 normal-case inline-flex items-center gap-0.5 cursor-pointer"
+                  >
+                    <RotateCcw className="w-2.5 h-2.5" />
+                    <span>Reset</span>
+                  </button>
+                )}
               </div>
-              <div className="text-[11px] text-emerald-400 font-semibold mt-0.5">
-                +{totals.profit.toLocaleString()}g net profit
+              <div
+                className={`text-[11px] font-semibold mt-0.5 ${
+                  totals.profit >= 0 ? 'text-emerald-400' : 'text-red-400'
+                }`}
+              >
+                {totals.profit >= 0 ? '+' : ''}
+                {totals.profit.toLocaleString()}g net profit
               </div>
             </div>
-            <div className="text-2xl font-serif font-bold text-amber-300">
-              +{totals.revenue.toLocaleString()}g
-            </div>
+
+            {cart.length > 0 ? (
+              <div className="flex flex-col items-end shrink-0">
+                <div className="relative">
+                  <EditableNumberInput
+                    value={totals.revenue}
+                    min={0}
+                    commitOnChange
+                    onCommit={handleSetGrandTotal}
+                    title="Click to type a custom total price for this entire sale"
+                    className={`w-28 pl-2 pr-5 py-1 rounded-lg border text-right text-xl font-serif font-bold focus:outline-none ${
+                      totals.hasAlteredPrices
+                        ? 'bg-amber-500/15 border-amber-500/60 text-amber-200'
+                        : 'bg-zinc-950 border-amber-500/35 focus:border-amber-400 text-amber-300'
+                    }`}
+                  />
+                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-400/80 pointer-events-none">
+                    g
+                  </span>
+                </div>
+                {totals.hasAlteredPrices && (
+                  <span className="text-[10px] text-zinc-500 line-through mt-0.5">
+                    Catalog: {totals.catalogRevenue.toLocaleString()}g
+                  </span>
+                )}
+              </div>
+            ) : (
+              <div className="text-2xl font-serif font-bold text-amber-300">
+                +{totals.revenue.toLocaleString()}g
+              </div>
+            )}
           </div>
 
           {/* Buyer Name + Quick Recent Buyer Pills */}
@@ -539,7 +638,7 @@ export default function RecordSaleModal({ onClose }) {
             ) : (
               <div className="space-y-1.5 overflow-y-auto pr-1 flex-1 min-h-0">
                 {cart.map((line) => {
-                  const lineTotal = Math.round(line.qty * line.unitSell);
+                  const lineTotal = getLineTotal(line);
                   return (
                     <div
                       key={line.lineId}

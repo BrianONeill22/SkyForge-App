@@ -76,13 +76,19 @@ export function useOrderActions({
             entry.item || enrichedCatalog.find((i) => i.id === entry.itemId);
           if (!item) return null;
           const qty = Math.max(1, Math.floor(Number(entry.qty) || 1));
+          const agreedUnitPrice =
+            entry.agreedUnitPrice !== undefined &&
+            entry.agreedUnitPrice !== null &&
+            Number.isFinite(Number(entry.agreedUnitPrice))
+              ? Math.max(0, Number(entry.agreedUnitPrice))
+              : Number(item.sellPrice) || 0;
           return {
             itemId: item.id,
             itemName: item.name,
             category: item.category || 'Unsorted',
             subCategory: item.subCategory || '',
             qty,
-            agreedUnitPrice: Number(item.sellPrice) || 0,
+            agreedUnitPrice,
             unitCost: Number(item.materialCost) || 0
           };
         })

@@ -52,6 +52,12 @@ const TIER_ACCENTS = {
     glow: 'from-amber-700/[0.09]',
     badge: 'text-amber-300/90 border-amber-800/70 bg-amber-950/50'
   },
+  leather: {
+    dot: 'bg-amber-600',
+    bar: 'from-amber-600/70',
+    glow: 'from-amber-600/[0.09]',
+    badge: 'text-amber-200 border-amber-700/65 bg-amber-950/45'
+  },
   steel: {
     dot: 'bg-slate-300',
     bar: 'from-slate-300/60',

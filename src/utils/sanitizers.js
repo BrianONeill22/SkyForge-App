@@ -13,7 +13,8 @@ const SEED_PACK_ORDER = [
   'skyrim_base_pack_v3',
   'skyrim_base_pack_v4',
   'skyrim_base_pack_v5',
-  'skyrim_base_pack_v6'
+  'skyrim_base_pack_v6',
+  'skyrim_base_pack_v7'
 ];
 
 function getSeedPackRank(version) {
@@ -165,6 +166,23 @@ export function mergeMissingSeedPack({
     autoCreatedSetsCount = synced.createdSets.length;
   }
 
+  // One-time v7 upgrade: move existing Leather armor items from Hide/blank to Leather tier & sync Leather Armor Set
+  let migratedLeatherTierCount = 0;
+  if (!isFreshDefault && currentRank < getSeedPackRank('skyrim_base_pack_v7')) {
+    mergedCatalog = mergedCatalog.map((item) => {
+      if (item.category !== 'Armor') return item;
+      const sub = (item.subCategory || '').trim().toLowerCase();
+      if ((sub === '' || sub === 'hide') && /\bleather\b/i.test(item.name || '')) {
+        migratedLeatherTierCount += 1;
+        return { ...item, subCategory: 'Leather' };
+      }
+      return item;
+    });
+    const syncedLeather = syncAutoArmorSets(mergedCatalog, { onlyKeys: ['leather'] });
+    mergedCatalog = syncedLeather.items;
+    autoCreatedSetsCount += syncedLeather.createdSets.length;
+  }
+
   const baseCategories = Array.isArray(categories) && categories.length > 0 ? [...categories] : [...DEFAULT_CATEGORIES];
   let categoriesChanged = false;
   DEFAULT_CATEGORIES.forEach((defaultCat) => {
@@ -186,11 +204,26 @@ export function mergeMissingSeedPack({
   const baseSub = subCategories && typeof subCategories === 'object' ? { ...subCategories } : {};
   let subChanged = false;
   Object.entries(DEFAULT_SUBCATEGORIES).forEach(([cat, defaultTiers]) => {
-    const current = Array.isArray(baseSub[cat]) ? baseSub[cat] : [];
+    const current = Array.isArray(baseSub[cat]) ? [...baseSub[cat]] : [];
     const currentSet = new Set(current.map((t) => String(t).toLowerCase()));
     const toAdd = defaultTiers.filter((t) => !currentSet.has(t.toLowerCase()));
     if (toAdd.length > 0) {
-      baseSub[cat] = [...current, ...toAdd];
+      toAdd.forEach((tier) => {
+        if (cat === 'Armor' && tier === 'Leather') {
+          const hideIdx = current.findIndex((t) => String(t).toLowerCase() === 'hide');
+          const ironIdx = current.findIndex((t) => String(t).toLowerCase() === 'iron');
+          if (hideIdx >= 0) {
+            current.splice(hideIdx + 1, 0, tier);
+          } else if (ironIdx >= 0) {
+            current.splice(ironIdx, 0, tier);
+          } else {
+            current.push(tier);
+          }
+        } else {
+          current.push(tier);
+        }
+      });
+      baseSub[cat] = current;
       subChanged = true;
     }
   });
@@ -210,6 +243,7 @@ export function mergeMissingSeedPack({
       missingCatalog.length > 0 ||
       upgradedGlassEbonyCount > 0 ||
       autoCreatedSetsCount > 0 ||
+      migratedLeatherTierCount > 0 ||
       upgradedThresholdsCount > 0 ||
       categoriesChanged ||
       subChanged

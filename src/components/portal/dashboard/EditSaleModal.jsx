@@ -4,7 +4,47 @@ import { useForgeLedgerContext } from '../../../context/ForgeContext';
 
 export default function EditSaleModal({ sale, onClose }) {
   const { updateSale } = useForgeLedgerContext();
-  const [draft, setDraft] = useState({ ...sale });
+  const [draft, setDraft] = useState(() => ({
+    ...sale,
+    totalRevenue:
+      sale.totalRevenue !== undefined && sale.totalRevenue !== null
+        ? Math.round(Number(sale.totalRevenue) || 0)
+        : Math.round((Number(sale.unitSell) || 0) * Math.max(1, Number(sale.qty) || 1))
+  }));
+
+  const parsedQty = Math.max(1, Number(draft.qty) || 1);
+  const parsedTotal = Math.max(0, Math.round(Number(draft.totalRevenue) || 0));
+  const parsedCost = Math.max(0, Number(draft.unitCost) || 0);
+  const liveProfit = Math.round(parsedTotal - parsedCost * parsedQty);
+
+  const handleQtyChange = (rawQty) => {
+    const q = Math.max(1, Number(rawQty) || 1);
+    const unit = Math.max(0, Number(draft.unitSell) || 0);
+    setDraft((prev) => ({
+      ...prev,
+      qty: rawQty,
+      totalRevenue: Math.round(unit * q)
+    }));
+  };
+
+  const handleUnitSellChange = (rawUnit) => {
+    const unit = Math.max(0, Number(rawUnit) || 0);
+    setDraft((prev) => ({
+      ...prev,
+      unitSell: rawUnit,
+      totalRevenue: Math.round(unit * parsedQty)
+    }));
+  };
+
+  const handleTotalRevenueChange = (rawTotal) => {
+    const total = Math.max(0, Number(rawTotal) || 0);
+    const unit = Math.round((total / parsedQty) * 100) / 100;
+    setDraft((prev) => ({
+      ...prev,
+      totalRevenue: rawTotal,
+      unitSell: unit
+    }));
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -40,15 +80,15 @@ export default function EditSaleModal({ sale, onClose }) {
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div>
               <label className="block text-zinc-400 mb-1">Quantity</label>
               <input
                 type="number"
                 min="1"
                 value={draft.qty}
-                onChange={(e) => setDraft({ ...draft, qty: e.target.value })}
-                className="w-full px-3 py-2 rounded bg-zinc-950 border border-zinc-800 text-zinc-100 focus:outline-none"
+                onChange={(e) => handleQtyChange(e.target.value)}
+                className="w-full px-2.5 py-2 rounded bg-zinc-950 border border-zinc-800 text-zinc-100 focus:outline-none"
               />
             </div>
             <div>
@@ -56,9 +96,20 @@ export default function EditSaleModal({ sale, onClose }) {
               <input
                 type="number"
                 min="0"
+                step="any"
                 value={draft.unitSell}
-                onChange={(e) => setDraft({ ...draft, unitSell: e.target.value })}
-                className="w-full px-3 py-2 rounded bg-zinc-950 border border-zinc-800 text-amber-300 font-bold focus:outline-none"
+                onChange={(e) => handleUnitSellChange(e.target.value)}
+                className="w-full px-2.5 py-2 rounded bg-zinc-950 border border-zinc-800 text-zinc-200 font-semibold focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-zinc-400 mb-1">Total Sale (g)</label>
+              <input
+                type="number"
+                min="0"
+                value={draft.totalRevenue}
+                onChange={(e) => handleTotalRevenueChange(e.target.value)}
+                className="w-full px-2.5 py-2 rounded bg-zinc-950 border border-amber-500/45 text-amber-300 font-bold focus:outline-none"
               />
             </div>
             <div>
@@ -66,11 +117,20 @@ export default function EditSaleModal({ sale, onClose }) {
               <input
                 type="number"
                 min="0"
+                step="any"
                 value={draft.unitCost}
                 onChange={(e) => setDraft({ ...draft, unitCost: e.target.value })}
-                className="w-full px-3 py-2 rounded bg-zinc-950 border border-zinc-800 text-zinc-200 focus:outline-none"
+                className="w-full px-2.5 py-2 rounded bg-zinc-950 border border-zinc-800 text-zinc-200 focus:outline-none"
               />
             </div>
+          </div>
+
+          <div className="px-3 py-2 rounded-lg bg-zinc-950/80 border border-zinc-800 flex items-center justify-between text-[11px] tabular-nums">
+            <span className="text-zinc-400">Net Profit Preview</span>
+            <span className={`font-bold ${liveProfit >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+              {liveProfit >= 0 ? '+' : ''}
+              {liveProfit.toLocaleString()}g
+            </span>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">

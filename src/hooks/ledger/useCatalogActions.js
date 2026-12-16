@@ -42,7 +42,8 @@ function inferCategoryAndTier(name) {
     ['Scaled', /\bscaled\b/],
     ['Steel', /\bsteel\b/],
     ['Iron', /\biron\b/],
-    ['Hide', /\b(hide|leather|fur|studded)\b/]
+    ['Leather', /\bleather\b/],
+    ['Hide', /\b(hide|fur|studded)\b/]
   ];
 
   let subCategory = category === 'Ingots & Materials' ? 'Smelted Ingots' : '';
