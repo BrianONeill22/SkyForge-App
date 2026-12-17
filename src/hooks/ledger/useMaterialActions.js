@@ -98,6 +98,29 @@ export function useMaterialActions({
     [setMaterials]
   );
 
+  const batchUpdateMaterialLowThresholds = useCallback(
+    (updates = []) => {
+      const valid = (updates || []).filter((u) => u && u.materialId);
+      if (valid.length === 0) return false;
+      const byId = {};
+      valid.forEach((u) => {
+        byId[u.materialId] = Math.max(0, Math.floor(Number(u.target) || 0));
+      });
+      setMaterials((prev) =>
+        prev.map((m) =>
+          byId[m.id] !== undefined ? { ...m, lowThreshold: byId[m.id] } : m
+        )
+      );
+      showToast(
+        valid.length === 1
+          ? `Updated desired stock target for ${valid[0].name || 'resource'} to ${byId[valid[0].materialId]}.`
+          : `Updated desired stock targets for ${valid.length} resources!`
+      );
+      return true;
+    },
+    [setMaterials, showToast]
+  );
+
   const resetMaterialThresholdsToDefaults = useCallback(() => {
     const defaultById = {};
     INITIAL_MATERIALS.forEach((m) => {
@@ -222,6 +245,7 @@ export function useMaterialActions({
     smeltBatch,
     updateMaterialBuyPrice,
     updateMaterialLowThreshold,
+    batchUpdateMaterialLowThresholds,
     resetMaterialThresholdsToDefaults,
     adjustMaterialStock,
     setMaterialStockDirect,

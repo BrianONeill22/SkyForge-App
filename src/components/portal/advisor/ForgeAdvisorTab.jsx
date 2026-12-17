@@ -1,18 +1,21 @@
 import React, { useState, useMemo } from 'react';
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowRight,
+  ArrowUp,
+  Check,
   CheckCircle2,
   Flame,
-  Hammer,
+  Layers,
   PackagePlus,
   ScrollText,
-  Sparkles,
+  Target,
   TrendingUp
 } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
 import { buildForgeAdvisorReport } from '../../../utils/forgeAdvisor';
-import SearchInput from '../../common/SearchInput';
+import EditableNumberInput from '../../common/EditableNumberInput';
 
 const TIMEFRAME_OPTIONS = [
   { days: 7, label: '7 Days' },
@@ -21,13 +24,19 @@ const TIMEFRAME_OPTIONS = [
   { days: 0, label: 'All Time' }
 ];
 
+const BUFFER_OPTIONS = [
+  { days: 7, label: '7d Buffer' },
+  { days: 14, label: '14d Buffer' },
+  { days: 30, label: '30d Buffer' }
+];
+
 const STATUS_META = {
   urgent_smelt: {
     label: 'Urgent — Order Waiting',
     badgeClass: 'bg-red-500/20 border-red-500/45 text-red-200'
   },
   smelt_now: {
-    label: 'Smelt Now',
+    label: 'Smelt First',
     badgeClass: 'bg-amber-500/20 border-amber-500/45 text-amber-200'
   },
   need_materials: {
@@ -56,17 +65,17 @@ export default function ForgeAdvisorTab({
     resolvedMaterials,
     materialMap,
     smeltableVaultIngots,
-    forgeItemToStock
+    updateMaterialLowThreshold,
+    batchUpdateMaterialLowThresholds
   } = useForgeLedgerContext();
   const { canEditStock, canLogSalesPurchases } = useForgeAuth();
 
   const [timeframeDays, setTimeframeDays] = useState(30);
+  const [bufferDays, setBufferDays] = useState(14);
   const [ingotView, setIngotView] = useState('smelt_first'); // 'smelt_first' | 'all_need' | 'blocked'
-  const [craftAvailFilter, setCraftAvailFilter] = useState('with_smelt'); // 'now' | 'with_smelt' | 'all'
-  const [craftSort, setCraftSort] = useState('recommended'); // 'recommended' | 'profit' | 'sellers' | 'roi'
-  const [craftCatFilter, setCraftCatFilter] = useState('All');
-  const [craftSearch, setCraftSearch] = useState('');
-  const [showAllCrafts, setShowAllCrafts] = useState(false);
+  const [oreFilter, setOreFilter] = useState('all'); // 'all' | 'ores' | 'fuel'
+  const [targetFilter, setTargetFilter] = useState('all'); // 'all' | 'adjust'
+  const [targetCatFilter, setTargetCatFilter] = useState('All');
 
   const report = useMemo(
     () =>
@@ -77,7 +86,8 @@ export default function ForgeAdvisorTab({
         resolvedMaterials,
         materialMap,
         smeltableVaultIngots,
-        timeframeDays
+        timeframeDays,
+        bufferDays
       }),
     [
       sales,
@@ -86,7 +96,8 @@ export default function ForgeAdvisorTab({
       resolvedMaterials,
       materialMap,
       smeltableVaultIngots,
-      timeframeDays
+      timeframeDays,
+      bufferDays
     ]
   );
 
@@ -96,65 +107,48 @@ export default function ForgeAdvisorTab({
     return report.ingotsByNeed;
   }, [ingotView, report]);
 
-  const craftCategories = useMemo(() => {
+  const displayedOres = useMemo(() => {
+    return report.orePriorities.filter((entry) => {
+      if (oreFilter === 'fuel') return entry.category === 'Fuel';
+      if (oreFilter === 'ores') return entry.category !== 'Fuel';
+      return true;
+    });
+  }, [report.orePriorities, oreFilter]);
+
+  const resourceTargetCategories = useMemo(() => {
     const seen = new Set();
     const list = ['All'];
-    report.craftRecommendations.forEach((c) => {
-      const key = c.isSet ? 'Sets' : c.category;
-      if (key && !seen.has(key)) {
-        seen.add(key);
-        list.push(key);
+    report.resourceStockAdvice.forEach((r) => {
+      if (r.category && !seen.has(r.category)) {
+        seen.add(r.category);
+        list.push(r.category);
       }
     });
     return list;
-  }, [report.craftRecommendations]);
+  }, [report.resourceStockAdvice]);
 
-  const displayedCrafts = useMemo(() => {
-    const q = craftSearch.trim().toLowerCase();
-    const filtered = report.craftRecommendations.filter((entry) => {
-      if (craftAvailFilter === 'now' && entry.craftableNow <= 0) return false;
-      if (craftAvailFilter === 'with_smelt' && entry.craftableWithSmelt <= 0) return false;
-      if (craftCatFilter === 'Sets' && !entry.isSet) return false;
-      if (craftCatFilter !== 'All' && craftCatFilter !== 'Sets' && entry.category !== craftCatFilter) {
+  const displayedStockAdvice = useMemo(() => {
+    return report.resourceStockAdvice.filter((entry) => {
+      if (targetFilter === 'adjust' && entry.recommendation !== 'raise' && entry.recommendation !== 'lower') {
         return false;
       }
-      if (q) {
-        const matchName = entry.name.toLowerCase().includes(q);
-        const matchSub = entry.subCategory.toLowerCase().includes(q);
-        const matchMat = entry.recipeLines.some((r) => r.name.toLowerCase().includes(q));
-        if (!matchName && !matchSub && !matchMat) return false;
+      if (targetCatFilter !== 'All' && entry.category !== targetCatFilter) {
+        return false;
       }
       return true;
     });
+  }, [report.resourceStockAdvice, targetFilter, targetCatFilter]);
 
-    if (craftSort === 'profit') {
-      return [...filtered].sort(
-        (a, b) =>
-          b.profitPerUnit - a.profitPerUnit ||
-          b.unitsSold - a.unitsSold ||
-          b.craftableWithSmelt - a.craftableWithSmelt
-      );
-    }
-    if (craftSort === 'sellers') {
-      return [...filtered].sort(
-        (a, b) =>
-          b.unitsSold - a.unitsSold ||
-          b.salesProfit - a.salesProfit ||
-          b.profitPerUnit - a.profitPerUnit
-      );
-    }
-    if (craftSort === 'roi') {
-      return [...filtered].sort(
-        (a, b) =>
-          b.roiPct - a.roiPct ||
-          b.profitPerUnit - a.profitPerUnit ||
-          b.unitsSold - a.unitsSold
-      );
-    }
-    return filtered;
-  }, [report.craftRecommendations, craftAvailFilter, craftCatFilter, craftSearch, craftSort]);
-
-  const visibleCrafts = showAllCrafts ? displayedCrafts : displayedCrafts.slice(0, 12);
+  const handleApplyAllSuggestedTargets = () => {
+    if (!canEditStock || report.adjustableTargets.length === 0) return;
+    batchUpdateMaterialLowThresholds(
+      report.adjustableTargets.map((r) => ({
+        materialId: r.materialId,
+        name: r.name,
+        target: r.suggestedTarget
+      }))
+    );
+  };
 
   const handleBuyMissingForIngot = (ing) => {
     if (!onOpenBuyDraft || !ing.missingInputsToCoverShortage?.length) return;
@@ -168,23 +162,23 @@ export default function ForgeAdvisorTab({
     });
   };
 
-  const handleBuyMissingForWare = (entry) => {
-    if (!onOpenBuyDraft || !entry.missingAfterSmelt?.length) return;
+  const handleBuySingleResource = (oreEntry) => {
+    if (!onOpenBuyDraft || !oreEntry) return;
+    const qty = Math.max(1, oreEntry.missingForShortages || oreEntry.targetStock || 20);
     onOpenBuyDraft({
-      title: `Buy Materials for ${entry.name}`,
-      subtitle: `Supplies needed to forge 1× ${entry.name}.`,
-      items: entry.missingAfterSmelt.map((m) => ({
-        materialId: m.materialId,
-        qty: m.deficit
-      }))
+      title: `Restock ${oreEntry.name}`,
+      subtitle: `High-demand smelting input used primarily for ${
+        oreEntry.primaryTarget?.ingotName || 'your ingots'
+      }.`,
+      items: [{ materialId: oreEntry.materialId, qty }]
     });
   };
 
-  const { topSmeltPick, topNeededIngot, topCraftPick } = report;
+  const { topSmeltPick, topNeededIngot, topBottleneck } = report;
 
   return (
     <div className="space-y-4">
-      {/* Header + Sales Window Switcher */}
+      {/* Top Header + Timeframe + 3-Card Priority Summary */}
       <div className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 space-y-3.5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
@@ -193,55 +187,43 @@ export default function ForgeAdvisorTab({
                 <TrendingUp className="w-4 h-4" />
               </div>
               <h2 className="text-base font-serif font-bold text-amber-200">
-                Forge Advisor — Smelt &amp; Craft Priority
+                Smelt &amp; Ingot Priority Advisor
               </h2>
             </div>
             <p className="text-xs text-zinc-400">
-              Analyzes your Vault ores, ingots, pending orders, and sales history to tell you what
-              to smelt first and what is most profitable to forge next.
+              Looks at what you actually sell, how many ingots your sales burn through, and what
+              ores &amp; fuel you have in the Vault to tell you which ores to smelt first and which
+              ingots to prioritize.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex p-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs">
-              {TIMEFRAME_OPTIONS.map((opt) => (
-                <button
-                  key={opt.days}
-                  type="button"
-                  onClick={() => setTimeframeDays(opt.days)}
-                  className={`px-2.5 py-1 rounded font-semibold cursor-pointer transition-colors ${
-                    timeframeDays === opt.days
-                      ? 'bg-amber-500 text-zinc-950'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+          <div className="inline-flex p-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs shrink-0">
+            {TIMEFRAME_OPTIONS.map((opt) => (
+              <button
+                key={opt.days}
+                type="button"
+                onClick={() => setTimeframeDays(opt.days)}
+                className={`px-2.5 py-1 rounded font-semibold cursor-pointer transition-colors ${
+                  timeframeDays === opt.days
+                    ? 'bg-amber-500 text-zinc-950'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Context strip */}
+        {/* Sales Burn Context Strip */}
         <div className="pt-2.5 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400 tabular-nums">
           {report.hasSalesData ? (
             <span>
-              Analyzing{' '}
-              <strong className="text-zinc-200">{report.windowSalesCount}</strong> sales (
-              <strong className="text-zinc-200">{report.totalWindowUnits}</strong> wares •{' '}
+              Based on <strong className="text-zinc-200">{report.windowSalesCount}</strong> sales (
               <strong className="text-amber-300">
-                {report.totalWindowRevenue.toLocaleString()}g
+                {report.totalIngotsBurnedInSales.toLocaleString()} ingots
               </strong>{' '}
-              rev •{' '}
-              <strong
-                className={
-                  report.totalWindowProfit >= 0 ? 'text-emerald-400' : 'text-red-400'
-                }
-              >
-                {report.totalWindowProfit >= 0 ? '+' : ''}
-                {report.totalWindowProfit.toLocaleString()}g
-              </strong>{' '}
-              profit)
+              consumed over {report.spanDays} {report.spanDays === 1 ? 'day' : 'days'})
               {report.pendingOrdersCount > 0 && (
                 <>
                   {' '}
@@ -253,8 +235,8 @@ export default function ForgeAdvisorTab({
             </span>
           ) : (
             <span className="text-amber-300/90">
-              No sales logged in this timeframe yet — ranking by pending orders, Vault stock
-              targets, and profit per craft until sales history builds up.
+              No sales logged in this timeframe yet — prioritizing by pending orders and your Vault
+              stock targets until sales history builds up.
             </span>
           )}
 
@@ -270,9 +252,9 @@ export default function ForgeAdvisorTab({
           )}
         </div>
 
-        {/* 3-Card Hero: Your Best Next Move */}
+        {/* 3-Card Summary: Smelt First | Most Needed Ingot | Biggest Bottleneck */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-          {/* Card 1: Top Ore to Smelt First */}
+          {/* Card 1: Smelt First */}
           <div className="p-3.5 rounded-xl bg-gradient-to-br from-amber-500/[0.11] via-zinc-950/90 to-zinc-950 border border-amber-500/35 flex flex-col justify-between gap-3">
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
@@ -301,8 +283,9 @@ export default function ForgeAdvisorTab({
                       </>
                     ) : topSmeltPick.salesUsed > 0 ? (
                       <>
-                        Used <strong className="text-zinc-200">{topSmeltPick.salesUsed}×</strong> in
-                        recent sales • only{' '}
+                        Your sales used{' '}
+                        <strong className="text-zinc-200">{topSmeltPick.salesUsed} bars</strong> (
+                        {topSmeltPick.usageSharePct}% of burn) • only{' '}
                         <strong className="text-amber-200">{topSmeltPick.currentStock}</strong> in
                         Vault.
                       </>
@@ -324,8 +307,8 @@ export default function ForgeAdvisorTab({
                   </div>
                   <p className="text-[11px] text-zinc-500">
                     {topNeededIngot?.bottleneck
-                      ? `Blocked on ${topNeededIngot.bottleneck.name} for ${topNeededIngot.name}.`
-                      : 'Add raw ores & fuel to your Vault to unlock smelting.'}
+                      ? `Need ${topNeededIngot.bottleneck.name} before smelting ${topNeededIngot.name}.`
+                      : 'Add raw ores & fuel to your Vault to start smelting.'}
                   </p>
                 </>
               )}
@@ -360,12 +343,12 @@ export default function ForgeAdvisorTab({
             ) : null}
           </div>
 
-          {/* Card 2: Most Needed Ingot Overall */}
+          {/* Card 2: Highest-Priority Ingot */}
           <div className="p-3.5 rounded-xl bg-zinc-950/90 border border-zinc-800/90 flex flex-col justify-between gap-3">
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1">
-                  <AlertTriangle className="w-3 h-3" />
+                  <Layers className="w-3 h-3" />
                   <span>2. Most Needed Ingot</span>
                 </span>
                 {topNeededIngot && (
@@ -382,12 +365,11 @@ export default function ForgeAdvisorTab({
                   <p className="text-[11px] text-zinc-400 leading-relaxed tabular-nums">
                     {topNeededIngot.salesUsed > 0 ? (
                       <>
-                        <strong className="text-amber-300">{topNeededIngot.salesUsed} bars</strong>{' '}
-                        consumed in sales (
-                        <strong className="text-emerald-400">
-                          +{topNeededIngot.salesProfitDriven.toLocaleString()}g
+                        <strong className="text-amber-300">
+                          {topNeededIngot.salesUsed} bars used
                         </strong>{' '}
-                        profit driven).
+                        ({topNeededIngot.usageSharePct}% of all ingot burn •{' '}
+                        {topNeededIngot.dailyBurnRate}/day).
                       </>
                     ) : topNeededIngot.shortage > 0 ? (
                       <>
@@ -397,7 +379,7 @@ export default function ForgeAdvisorTab({
                         of your {topNeededIngot.desiredStock}-bar target.
                       </>
                     ) : (
-                      <>Currently covering your active sales &amp; stock targets.</>
+                      <>Vault stock is currently covering your targets.</>
                     )}
                   </p>
                 </>
@@ -406,119 +388,108 @@ export default function ForgeAdvisorTab({
               )}
             </div>
 
-            {topNeededIngot?.topItemsDriven?.length > 0 ? (
-              <div className="text-[10px] text-zinc-400 pt-2 border-t border-zinc-800/80 truncate">
-                Top draw:{' '}
-                <strong className="text-zinc-200">
-                  {topNeededIngot.topItemsDriven
-                    .slice(0, 2)
-                    .map((d) => `${d.name} (${d.matQty}×)`)
-                    .join(', ')}
-                </strong>
-              </div>
-            ) : topNeededIngot?.bottleneck ? (
-              <div className="text-[10px] text-zinc-400 pt-2 border-t border-zinc-800/80 truncate">
-                Limiting input:{' '}
-                <strong className="text-amber-300">
-                  {topNeededIngot.bottleneck.name} ({topNeededIngot.bottleneck.have} in Vault)
-                </strong>
-              </div>
-            ) : null}
-          </div>
-
-          {/* Card 3: Best Ware to Craft Next */}
-          <div className="p-3.5 rounded-xl bg-gradient-to-br from-emerald-500/[0.09] via-zinc-950/90 to-zinc-950 border border-emerald-500/30 flex flex-col justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1">
-                  <Sparkles className="w-3 h-3" />
-                  <span>3. Best Ware to Make</span>
+            {topNeededIngot && (
+              <div className="text-[10px] text-zinc-400 pt-2 border-t border-zinc-800/80 flex items-center justify-between gap-2 tabular-nums">
+                <span className="truncate">
+                  {topNeededIngot.daysOfStockLeft !== null ? (
+                    <>
+                      Runway:{' '}
+                      <strong
+                        className={
+                          topNeededIngot.daysOfStockLeft <= 2
+                            ? 'text-red-300'
+                            : topNeededIngot.daysOfStockLeft <= 7
+                            ? 'text-amber-300'
+                            : 'text-emerald-300'
+                        }
+                      >
+                        ~{topNeededIngot.daysOfStockLeft} days
+                      </strong>
+                    </>
+                  ) : (
+                    <>Target: {topNeededIngot.desiredStock} bars</>
+                  )}
                 </span>
-                {topCraftPick && (
-                  <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-bold text-emerald-300 tabular-nums">
-                    +{topCraftPick.profitPerUnit.toLocaleString()}g / ea
+                {topNeededIngot.shortage > 0 && (
+                  <span className="text-amber-300 font-semibold shrink-0">
+                    Need +{topNeededIngot.shortage}
                   </span>
                 )}
               </div>
-              {topCraftPick ? (
+            )}
+          </div>
+
+          {/* Card 3: Biggest Ore / Fuel Bottleneck */}
+          <div className="p-3.5 rounded-xl bg-zinc-950/90 border border-zinc-800/90 flex flex-col justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-400 flex items-center gap-1">
+                  <AlertTriangle className="w-3 h-3" />
+                  <span>3. Biggest Bottleneck</span>
+                </span>
+                {topBottleneck && (
+                  <span className="text-[10px] font-bold text-zinc-400 tabular-nums">
+                    Have: {topBottleneck.stock}
+                  </span>
+                )}
+              </div>
+              {topBottleneck ? (
                 <>
-                  <div className="text-sm font-serif font-bold text-zinc-100 truncate">
-                    {topCraftPick.name}
+                  <div className="text-sm font-serif font-bold text-zinc-100">
+                    {topBottleneck.name}
                   </div>
                   <p className="text-[11px] text-zinc-400 leading-relaxed tabular-nums">
-                    {topCraftPick.unitsSold > 0 ? (
-                      <>
-                        <strong className="text-zinc-200">{topCraftPick.unitsSold} sold</strong> •{' '}
-                      </>
-                    ) : null}
-                    <strong className="text-amber-200">{topCraftPick.armoryStock} ready</strong> •{' '}
-                    {topCraftPick.craftableNow > 0 ? (
-                      <strong className="text-emerald-300">
-                        can forge {topCraftPick.craftableNow} now
-                      </strong>
-                    ) : (
-                      <strong className="text-amber-300">
-                        can forge {topCraftPick.craftableWithSmelt} after smelting
-                      </strong>
-                    )}
+                    Short by{' '}
+                    <strong className="text-rose-300">
+                      {topBottleneck.missingForShortages} units
+                    </strong>{' '}
+                    — needed most for{' '}
+                    <strong className="text-amber-200">
+                      {topBottleneck.primaryTarget?.ingotName}
+                    </strong>
                     .
                   </p>
                 </>
               ) : (
                 <>
-                  <div className="text-sm font-serif font-bold text-zinc-300">
-                    Restock Materials to Craft
+                  <div className="text-sm font-serif font-bold text-emerald-300">
+                    No Bottlenecks
                   </div>
                   <p className="text-[11px] text-zinc-500">
-                    None of your recipes have enough materials in the Vault yet.
+                    Your current Vault ores &amp; fuel cover your active ingot shortages.
                   </p>
                 </>
               )}
             </div>
 
-            {topCraftPick && canEditStock ? (
-              topCraftPick.craftableNow > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => forgeItemToStock(topCraftPick.item, 1)}
-                  className="w-full py-1.5 px-3 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/45 text-emerald-200 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                >
-                  <Hammer className="w-3.5 h-3.5" />
-                  <span>Forge 1 to Armory Stock</span>
-                </button>
-              ) : topCraftPick.smeltNeededForOne[0] ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    onOpenSmeltBatch?.(
-                      topCraftPick.smeltNeededForOne[0].ingotId,
-                      topCraftPick.smeltNeededForOne[0].bars
-                    )
-                  }
-                  className="w-full py-1.5 px-3 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/45 text-amber-200 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                >
-                  <Flame className="w-3.5 h-3.5" />
-                  <span>
-                    Smelt {topCraftPick.smeltNeededForOne[0].bars}×{' '}
-                    {topCraftPick.smeltNeededForOne[0].ingotName.replace(/\s+Ingot$/i, '')} First
-                  </span>
-                </button>
-              ) : null
-            ) : null}
+            {topBottleneck && canLogSalesPurchases ? (
+              <button
+                type="button"
+                onClick={() => handleBuySingleResource(topBottleneck)}
+                className="w-full py-1.5 px-3 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <PackagePlus className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Buy {topBottleneck.name}</span>
+              </button>
+            ) : (
+              <div className="text-[10px] text-emerald-400/80 pt-2 border-t border-zinc-800/80">
+                Ready to smelt straight from your Vault.
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      {/* SECTION 1: ORE SMELTING QUEUE & MOST NEEDED INGOTS */}
+      {/* SECTION 1: INGOT PRIORITY & SMELT QUEUE */}
       <section className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-800 pb-3">
           <div>
             <h3 className="text-sm font-serif font-bold text-amber-200 flex items-center gap-1.5">
               <Flame className="w-4 h-4 text-amber-400" />
-              <span>Ore Smelting Queue &amp; Ingot Demand</span>
+              <span>Ingot Priority &amp; Smelt Order</span>
             </h3>
             <p className="text-[11px] text-zinc-400">
-              Ranked by pending orders, sales history ingot burn, and Vault shortages.
+              Ranked by how much each ingot is used in your sales, open orders, and Vault shortage.
             </p>
           </div>
 
@@ -595,8 +566,8 @@ export default function ForgeAdvisorTab({
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    {/* Left: Rank + Name + Status + Stats */}
-                    <div className="space-y-1.5 min-w-0 flex-1">
+                    <div className="space-y-2 min-w-0 flex-1">
+                      {/* Title Row */}
                       <div className="flex flex-wrap items-center gap-2">
                         <span
                           className={`px-2 py-0.5 rounded text-[10px] font-extrabold tabular-nums ${
@@ -624,52 +595,94 @@ export default function ForgeAdvisorTab({
                         )}
                       </div>
 
-                      {/* Key Metrics Row */}
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-zinc-400 tabular-nums">
-                        <span>
-                          Vault:{' '}
-                          <strong
-                            className={
-                              ing.currentStock <= 0
-                                ? 'text-red-400'
-                                : ing.shortage > 0
-                                ? 'text-amber-300'
-                                : 'text-emerald-300'
-                            }
-                          >
-                            {ing.currentStock}
-                          </strong>
-                          {ing.desiredStock > 0 && (
-                            <span className="text-zinc-500"> / {ing.desiredStock} goal</span>
-                          )}
-                        </span>
-                        <span>
-                          Used in Sales:{' '}
-                          <strong className="text-zinc-200">{ing.salesUsed} bars</strong>
-                          {ing.salesProfitDriven > 0 && (
-                            <span className="text-emerald-400">
-                              {' '}
-                              (+{ing.salesProfitDriven.toLocaleString()}g)
+                      {/* Sales Usage & Vault Coverage Bar */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] tabular-nums">
+                        <div className="px-2.5 py-1.5 rounded-lg bg-zinc-900/75 border border-zinc-800/80">
+                          <div className="text-[9px] uppercase tracking-wider text-zinc-500">
+                            Used in Sales
+                          </div>
+                          <div className="font-bold text-zinc-100 mt-0.5">
+                            {ing.salesUsed} bars
+                            {ing.usageSharePct > 0 && (
+                              <span className="ml-1 text-[10px] font-semibold text-amber-300">
+                                ({ing.usageSharePct}%)
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="px-2.5 py-1.5 rounded-lg bg-zinc-900/75 border border-zinc-800/80">
+                          <div className="text-[9px] uppercase tracking-wider text-zinc-500">
+                            In Vault
+                          </div>
+                          <div className="font-bold mt-0.5">
+                            <span
+                              className={
+                                ing.currentStock <= 0
+                                  ? 'text-red-400'
+                                  : ing.shortage > 0
+                                  ? 'text-amber-300'
+                                  : 'text-emerald-300'
+                              }
+                            >
+                              {ing.currentStock}
                             </span>
-                          )}
-                        </span>
-                        <span>
-                          Can Smelt Now:{' '}
-                          <strong
-                            className={
+                            {ing.desiredStock > 0 && (
+                              <span className="text-zinc-500 font-normal">
+                                {' '}
+                                / {ing.desiredStock}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="px-2.5 py-1.5 rounded-lg bg-zinc-900/75 border border-zinc-800/80">
+                          <div className="text-[9px] uppercase tracking-wider text-zinc-500">
+                            Burn Pace
+                          </div>
+                          <div className="font-bold text-zinc-200 mt-0.5">
+                            {ing.dailyBurnRate > 0 ? (
+                              <>
+                                {ing.dailyBurnRate}/day
+                                {ing.daysOfStockLeft !== null && (
+                                  <span
+                                    className={`ml-1 text-[10px] font-semibold ${
+                                      ing.daysOfStockLeft <= 2
+                                        ? 'text-red-400'
+                                        : ing.daysOfStockLeft <= 7
+                                        ? 'text-amber-300'
+                                        : 'text-zinc-400'
+                                    }`}
+                                  >
+                                    (~{ing.daysOfStockLeft}d left)
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              <span className="text-zinc-500 font-normal">No burn yet</span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="px-2.5 py-1.5 rounded-lg bg-zinc-900/75 border border-zinc-800/80">
+                          <div className="text-[9px] uppercase tracking-wider text-zinc-500">
+                            Can Smelt Now
+                          </div>
+                          <div
+                            className={`font-bold mt-0.5 ${
                               ing.maxSmeltable > 0 ? 'text-emerald-300' : 'text-zinc-500'
-                            }
+                            }`}
                           >
-                            {ing.maxSmeltable > 0 ? `+${ing.maxSmeltable} bars` : '0'}
-                          </strong>
-                        </span>
+                            {ing.maxSmeltable > 0 ? `+${ing.maxSmeltable} bars` : '0 (need ore/fuel)'}
+                          </div>
+                        </div>
                       </div>
 
-                      {/* Ore & Fuel Recipe Chips */}
+                      {/* Ore & Fuel Inputs */}
                       {ing.recipeBreakdown.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-[10px] uppercase tracking-wider font-semibold text-zinc-500">
-                            Uses:
+                            Smelt Recipe:
                           </span>
                           {ing.recipeBreakdown.map((rb) => {
                             const hasEnoughForOne = rb.have >= rb.perBar;
@@ -690,29 +703,29 @@ export default function ForgeAdvisorTab({
                         </div>
                       )}
 
-                      {/* Shared Ore / Fuel Priority Hint + Top Items Driven */}
+                      {/* Shared Ore Priority Advice + Sales Source Breakdown */}
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
-                        {ing.topItemsDriven.length > 0 && (
-                          <span className="text-zinc-400">
-                            Powers:{' '}
-                            <span className="text-zinc-200">
-                              {ing.topItemsDriven
-                                .map((d) => `${d.name} (${d.matQty}×)`)
-                                .join(', ')}
-                            </span>
+                        {ing.prioritizeOverIngots?.length > 0 && ing.maxSmeltable > 0 && (
+                          <span className="text-amber-300 font-medium">
+                            Prioritize shared{' '}
+                            {ing.sharedResources.map((s) => s.materialName).join(' & ')} here before{' '}
+                            {ing.prioritizeOverIngots.slice(0, 2).join(', ')}.
                           </span>
                         )}
-                        {ing.sharedResources.length > 0 && ing.maxSmeltable > 0 && idx < 3 && (
-                          <span className="text-amber-300/85">
-                            Shares{' '}
-                            {ing.sharedResources.map((s) => s.materialName).join(' & ')} with{' '}
-                            {ing.competingIngots.slice(0, 2).join(', ')}
+                        {ing.topItemsDriven.length > 0 && (
+                          <span className="text-zinc-400">
+                            Used in sales of:{' '}
+                            <span className="text-zinc-300">
+                              {ing.topItemsDriven
+                                .map((d) => `${d.name} (${d.matQty} bars)`)
+                                .join(', ')}
+                            </span>
                           </span>
                         )}
                       </div>
                     </div>
 
-                    {/* Right: Direct Action Buttons */}
+                    {/* Action Buttons */}
                     <div className="flex flex-wrap items-center gap-2 shrink-0 ml-auto">
                       {ing.maxSmeltable > 0 && canEditStock && (
                         <button
@@ -726,9 +739,7 @@ export default function ForgeAdvisorTab({
                           className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                         >
                           <Flame className="w-3.5 h-3.5" />
-                          <span>
-                            Smelt {ing.recommendedSmeltQty || ing.maxSmeltable}
-                          </span>
+                          <span>Smelt {ing.recommendedSmeltQty || ing.maxSmeltable}</span>
                         </button>
                       )}
                       {ing.missingInputsToCoverShortage.length > 0 && canLogSalesPurchases && (
@@ -750,36 +761,171 @@ export default function ForgeAdvisorTab({
         )}
       </section>
 
-      {/* SECTION 2: MOST BENEFICIAL WARES TO FORGE NEXT */}
+      {/* SECTION 2: RAW ORE & FUEL ALLOCATION GUIDE */}
       <section className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-800 pb-3">
           <div>
             <h3 className="text-sm font-serif font-bold text-amber-200 flex items-center gap-1.5">
-              <Hammer className="w-4 h-4 text-amber-400" />
-              <span>Most Beneficial Wares to Forge Next</span>
+              <Layers className="w-4 h-4 text-amber-400" />
+              <span>Where Your Ores &amp; Fuel Should Go First</span>
             </h3>
             <p className="text-[11px] text-zinc-400">
-              Combines your current Vault materials (including raw ores you can smelt) with sales
-              history and profit per craft.
+              Shows which ingot each raw ore or fuel in your Vault should be smelted into first
+              based on your sales usage.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex p-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs">
+            {[
+              { id: 'all', label: 'All Inputs' },
+              { id: 'ores', label: 'Ores & Scrap' },
+              { id: 'fuel', label: 'Fuel' }
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setOreFilter(opt.id)}
+                className={`px-2.5 py-1 rounded font-semibold cursor-pointer ${
+                  oreFilter === opt.id
+                    ? 'bg-amber-500 text-zinc-950'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {displayedOres.length === 0 ? (
+          <div className="py-8 text-center text-xs text-zinc-500 border border-dashed border-zinc-800 rounded-xl">
+            No raw ores or fuel with stock or sales burn yet.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+            {displayedOres.map((ore) => {
+              const primary = ore.primaryTarget;
+              return (
+                <div
+                  key={ore.materialId}
+                  className="p-3.5 rounded-xl bg-zinc-950/75 border border-zinc-800/90 flex flex-col justify-between gap-2.5"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-serif font-bold text-zinc-100 truncate">
+                          {ore.name}
+                        </div>
+                        <div className="text-[10px] text-zinc-500">{ore.category}</div>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 tabular-nums ${
+                          ore.stock > 0
+                            ? 'bg-zinc-900 border border-zinc-700 text-amber-200'
+                            : 'bg-red-950/60 border border-red-500/40 text-red-300'
+                        }`}
+                      >
+                        {ore.stock} in Vault
+                      </span>
+                    </div>
+
+                    <div className="text-[11px] text-zinc-400 tabular-nums">
+                      Sales burn:{' '}
+                      <strong className="text-zinc-200">
+                        {ore.salesBurn > 0 ? `${ore.salesBurn} units` : '0 yet'}
+                      </strong>
+                      {ore.missingForShortages > 0 && (
+                        <>
+                          {' '}
+                          •{' '}
+                          <strong className="text-rose-300">
+                            short {ore.missingForShortages}
+                          </strong>
+                        </>
+                      )}
+                    </div>
+
+                    {primary && (
+                      <div className="p-2 rounded-lg bg-zinc-900/80 border border-zinc-800/80 space-y-1 text-[11px]">
+                        <div className="flex items-center gap-1.5 text-amber-200 font-semibold">
+                          <span className="text-[10px] uppercase tracking-wider text-zinc-500">
+                            #1 Use:
+                          </span>
+                          <ArrowRight className="w-3 h-3 text-amber-400 shrink-0" />
+                          <span className="truncate">{primary.ingotName}</span>
+                          {primary.maxSmeltable > 0 && (
+                            <span className="ml-auto text-[10px] text-emerald-300 tabular-nums shrink-0">
+                              +{primary.maxSmeltable} ready
+                            </span>
+                          )}
+                        </div>
+                        {ore.secondaryTargets.length > 0 && (
+                          <div className="text-[10px] text-zinc-500 truncate">
+                            Then:{' '}
+                            {ore.secondaryTargets.map((t) => t.ingotName).join(', ')}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-end gap-1.5 pt-1">
+                    {primary && primary.maxSmeltable > 0 && canEditStock && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenSmeltBatch?.(
+                            primary.ingotId,
+                            primary.recommendedSmeltQty || primary.maxSmeltable
+                          )
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <Flame className="w-3 h-3 text-amber-400" />
+                        <span>Smelt {primary.ingotName.replace(/\s+Ingot$/i, '')}</span>
+                      </button>
+                    )}
+                    {ore.missingForShortages > 0 && canLogSalesPurchases && (
+                      <button
+                        type="button"
+                        onClick={() => handleBuySingleResource(ore)}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <PackagePlus className="w-3 h-3 text-emerald-400" />
+                        <span>Buy</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* SECTION 3: DESIRED STOCK TARGET ADVISOR (ALL RESOURCES) */}
+      <section className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 space-y-3.5">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800 pb-3">
+          <div className="space-y-1">
+            <h3 className="text-sm font-serif font-bold text-amber-200 flex items-center gap-1.5">
+              <Target className="w-4 h-4 text-amber-400" />
+              <span>Desired Stock Targets — Healthy Buffer per Resource</span>
+            </h3>
+            <p className="text-[11px] text-zinc-400">
+              Compares your current Vault target for every ingot, ore, fuel, and pelt against your
+              actual sales burn so you always keep a sensible amount on hand.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <div className="inline-flex p-1 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px]">
-              {[
-                { id: 'now', label: 'Craftable Now' },
-                { id: 'with_smelt', label: 'Ready + After Smelt' },
-                { id: 'all', label: 'All Recipes' }
-              ].map((opt) => (
+              {BUFFER_OPTIONS.map((opt) => (
                 <button
-                  key={opt.id}
+                  key={opt.days}
                   type="button"
-                  onClick={() => {
-                    setCraftAvailFilter(opt.id);
-                    setShowAllCrafts(false);
-                  }}
-                  className={`px-2.5 py-1 rounded font-semibold cursor-pointer ${
-                    craftAvailFilter === opt.id
+                  onClick={() => setBufferDays(opt.days)}
+                  className={`px-2.5 py-1 rounded font-semibold cursor-pointer transition-colors ${
+                    bufferDays === opt.days
                       ? 'bg-amber-500 text-zinc-950'
                       : 'text-zinc-400 hover:text-zinc-200'
                   }`}
@@ -788,22 +934,30 @@ export default function ForgeAdvisorTab({
                 </button>
               ))}
             </div>
+
+            {canEditStock && report.adjustableTargets.length > 0 && (
+              <button
+                type="button"
+                onClick={handleApplyAllSuggestedTargets}
+                className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Apply All Suggested ({report.adjustableTargets.length})</span>
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Category Pills + Sort + Search */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+        {/* Filter Bar: Needs Adjustment vs All + Category Pills */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            {craftCategories.map((cat) => (
+            {resourceTargetCategories.map((cat) => (
               <button
                 key={cat}
                 type="button"
-                onClick={() => {
-                  setCraftCatFilter(cat);
-                  setShowAllCrafts(false);
-                }}
+                onClick={() => setTargetCatFilter(cat)}
                 className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
-                  craftCatFilter === cat
+                  targetCatFilter === cat
                     ? 'bg-amber-500/20 text-amber-200 border border-amber-500/50'
                     : 'bg-zinc-950 text-zinc-400 border border-zinc-800 hover:text-zinc-200'
                 }`}
@@ -813,245 +967,220 @@ export default function ForgeAdvisorTab({
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Rank wares by"
-              value={craftSort}
-              onChange={(e) => setCraftSort(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-semibold text-zinc-200 focus:outline-none cursor-pointer"
+          <div className="inline-flex p-1 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setTargetFilter('all')}
+              className={`px-2.5 py-1 rounded font-semibold cursor-pointer ${
+                targetFilter === 'all'
+                  ? 'bg-zinc-800 text-amber-200'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
             >
-              <option value="recommended">Rank: Best Overall</option>
-              <option value="profit">Rank: Most Profit / Craft</option>
-              <option value="sellers">Rank: Most Sold</option>
-              <option value="roi">Rank: Best ROI %</option>
-            </select>
-
-            <SearchInput
-              value={craftSearch}
-              onChange={setCraftSearch}
-              placeholder="Filter wares or ingot..."
-              className="w-48"
-            />
+              All ({report.resourceStockAdvice.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTargetFilter('adjust')}
+              className={`px-2.5 py-1 rounded font-semibold cursor-pointer ${
+                targetFilter === 'adjust'
+                  ? 'bg-amber-500 text-zinc-950'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              Needs Adjustment ({report.adjustableTargets.length})
+            </button>
           </div>
         </div>
 
-        {visibleCrafts.length === 0 ? (
-          <div className="py-10 text-center border border-dashed border-zinc-800 rounded-xl space-y-2">
-            <Hammer className="w-6 h-6 text-zinc-600 mx-auto" />
-            <p className="text-xs font-semibold text-zinc-300">
-              No wares match this availability filter right now.
+        {displayedStockAdvice.length === 0 ? (
+          <div className="py-8 text-center border border-dashed border-zinc-800 rounded-xl space-y-1.5">
+            <CheckCircle2 className="w-6 h-6 text-emerald-400/70 mx-auto" />
+            <p className="text-xs font-semibold text-zinc-200">
+              All resource targets in this view are already well balanced!
             </p>
-            {craftAvailFilter !== 'all' && (
-              <button
-                type="button"
-                onClick={() => setCraftAvailFilter('all')}
-                className="text-xs text-amber-300 hover:text-amber-200 underline cursor-pointer"
-              >
-                Show all catalog recipes to see what materials you need →
-              </button>
-            )}
           </div>
         ) : (
-          <div className="space-y-2.5">
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5">
-              {visibleCrafts.map((entry, idx) => (
-                <div
-                  key={entry.id}
-                  className={`p-3.5 rounded-xl border flex flex-col justify-between gap-3 transition-colors ${
-                    entry.unfulfilledOrders > 0
-                      ? 'bg-sky-500/[0.06] border-sky-500/40'
-                      : idx < 2 && entry.craftableWithSmelt > 0
-                      ? 'bg-zinc-950/90 border-amber-500/35'
-                      : 'bg-zinc-950/75 border-zinc-800/90 hover:border-zinc-700'
-                  }`}
-                >
-                  {/* Top Header */}
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                        <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] font-bold text-zinc-400 tabular-nums">
-                          #{idx + 1}
-                        </span>
-                        <span className="text-xs font-serif font-bold text-zinc-100 truncate">
-                          {entry.name}
-                        </span>
-                        {entry.subCategory && (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[10px] font-semibold text-amber-300">
-                            {entry.subCategory}
+          <div className="rounded-xl border border-zinc-800/90 bg-zinc-950/50 overflow-x-auto">
+            <div className="min-w-[680px]">
+              <div className="grid grid-cols-[minmax(0,1.5fr)_90px_86px_100px_118px_112px] items-center gap-2 px-3.5 py-2 bg-zinc-900/80 border-b border-zinc-800/90 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                <span>Resource &amp; Reasoning</span>
+                <span className="text-right">Sales Burn</span>
+                <span className="text-right">In Vault</span>
+                <span className="text-center">Current Goal</span>
+                <span className="text-center text-amber-300/90">Suggested Goal</span>
+                <span className="text-right">Action</span>
+              </div>
+
+              <div className="divide-y divide-zinc-800/60">
+                {displayedStockAdvice.map((res) => {
+                  const isRaise = res.recommendation === 'raise';
+                  const isLower = res.recommendation === 'lower';
+                  const canApply =
+                    canEditStock && (isRaise || isLower) && res.suggestedTarget !== res.currentTarget;
+
+                  return (
+                    <div
+                      key={res.materialId}
+                      className={`grid grid-cols-[minmax(0,1.5fr)_90px_86px_100px_118px_112px] items-center gap-2 px-3.5 py-2.5 text-xs transition-colors ${
+                        isRaise
+                          ? 'bg-amber-500/[0.04] hover:bg-amber-500/[0.08]'
+                          : 'hover:bg-zinc-900/60'
+                      }`}
+                    >
+                      {/* Resource Name + Status Badge + Reason */}
+                      <div className="min-w-0 space-y-0.5 pr-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-zinc-100 truncate">{res.name}</span>
+                          <span className="px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-800 text-[9px] text-zinc-400">
+                            {res.category}
                           </span>
-                        )}
-                        {entry.unfulfilledOrders > 0 && (
-                          <span className="px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-500/45 text-[10px] font-bold text-sky-200 tabular-nums">
-                            Order: {entry.unfulfilledOrders} needed
-                          </span>
+                          {isRaise && (
+                            <span className="px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-500/45 text-[9px] font-bold text-amber-200 inline-flex items-center gap-0.5">
+                              <ArrowUp className="w-2.5 h-2.5" />
+                              Raise
+                            </span>
+                          )}
+                          {isLower && (
+                            <span className="px-1.5 py-0.2 rounded bg-sky-500/15 border border-sky-500/40 text-[9px] font-bold text-sky-200 inline-flex items-center gap-0.5">
+                              <ArrowDown className="w-2.5 h-2.5" />
+                              Could Lower
+                            </span>
+                          )}
+                          {res.recommendation === 'rare' && (
+                            <span className="px-1.5 py-0.2 rounded bg-violet-500/15 border border-violet-500/35 text-[9px] font-bold text-violet-300">
+                              Rare
+                            </span>
+                          )}
+                          {res.recommendation === 'bounty' && (
+                            <span className="px-1.5 py-0.2 rounded bg-teal-500/15 border border-teal-500/35 text-[9px] font-bold text-teal-300">
+                              Any Qty
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-zinc-400 leading-snug">{res.reason}</p>
+                      </div>
+
+                      {/* Sales Burn */}
+                      <div className="text-right tabular-nums">
+                        <div className="font-semibold text-zinc-200">
+                          {res.totalSalesBurn > 0 ? res.totalSalesBurn : '—'}
+                        </div>
+                        {res.dailyBurn > 0 && (
+                          <div className="text-[10px] text-zinc-500">{res.dailyBurn}/day</div>
                         )}
                       </div>
 
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 tabular-nums ${
-                          entry.armoryStock > 0
-                            ? 'bg-emerald-500/15 border border-emerald-500/35 text-emerald-300'
-                            : 'bg-zinc-900 border border-zinc-800 text-zinc-500'
-                        }`}
-                      >
-                        {entry.armoryStock} ready
-                      </span>
-                    </div>
-
-                    {/* Sales + Profit + Craftability Strip */}
-                    <div className="grid grid-cols-3 gap-2 text-[11px] tabular-nums">
-                      <div className="px-2.5 py-1.5 rounded-lg bg-zinc-900/80 border border-zinc-800/80">
-                        <div className="text-[9px] uppercase tracking-wider text-zinc-500">
-                          Sales History
-                        </div>
-                        <div className="font-bold text-zinc-100 mt-0.5">
-                          {entry.unitsSold > 0 ? `${entry.unitsSold} sold` : 'No sales yet'}
-                        </div>
-                      </div>
-                      <div className="px-2.5 py-1.5 rounded-lg bg-zinc-900/80 border border-zinc-800/80">
-                        <div className="text-[9px] uppercase tracking-wider text-zinc-500">
-                          Profit / Craft
-                        </div>
+                      {/* In Vault */}
+                      <div className="text-right tabular-nums">
                         <div
-                          className={`font-bold mt-0.5 ${
-                            entry.profitPerUnit >= 0 ? 'text-emerald-400' : 'text-red-400'
+                          className={`font-bold ${
+                            res.stockGapVsSuggested > 0 && !res.isRare
+                              ? res.currentStock <= 0
+                                ? 'text-red-400'
+                                : 'text-amber-300'
+                              : 'text-emerald-300'
                           }`}
                         >
-                          {entry.profitPerUnit >= 0 ? '+' : ''}
-                          {entry.profitPerUnit.toLocaleString()}g
-                          {entry.roiPct > 0 && (
-                            <span className="ml-1 text-[10px] text-zinc-500 font-normal">
-                              ({entry.roiPct}%)
-                            </span>
-                          )}
+                          {res.currentStock}
                         </div>
+                        {res.stockRunwayDays !== null && (
+                          <div className="text-[10px] text-zinc-500">~{res.stockRunwayDays}d</div>
+                        )}
                       </div>
-                      <div className="px-2.5 py-1.5 rounded-lg bg-zinc-900/80 border border-zinc-800/80">
-                        <div className="text-[9px] uppercase tracking-wider text-zinc-500">
-                          Can Make
-                        </div>
-                        <div className="font-bold mt-0.5">
-                          {entry.craftableNow > 0 ? (
-                            <span className="text-emerald-300">
-                              {entry.craftableNow} now
-                              {entry.craftableWithSmelt > entry.craftableNow && (
-                                <span className="text-amber-300 font-normal">
-                                  {' '}
-                                  ({entry.craftableWithSmelt} w/ smelt)
-                                </span>
-                              )}
+
+                      {/* Current Goal (Editable) */}
+                      <div className="flex flex-col items-center tabular-nums">
+                        {canEditStock && !res.isRare ? (
+                          <EditableNumberInput
+                            value={res.currentTarget}
+                            min={0}
+                            onCommit={(val) => updateMaterialLowThreshold(res.materialId, val)}
+                            title="Edit desired stock target directly"
+                            className="w-16 py-0.5 px-1.5 rounded bg-zinc-900 border border-zinc-800 focus:border-amber-500 text-center text-xs font-bold text-zinc-200 focus:outline-none"
+                          />
+                        ) : (
+                          <span className="font-semibold text-zinc-400">{res.currentTarget}</span>
+                        )}
+                        {res.currentTargetDays !== null && (
+                          <span className="text-[9px] text-zinc-500 mt-0.5">
+                            ~{res.currentTargetDays}d
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Suggested Goal */}
+                      <div className="text-center tabular-nums">
+                        {res.isRare ? (
+                          <span className="text-[11px] text-violet-300 font-semibold">Any Qty</span>
+                        ) : res.isOpenBounty ? (
+                          <span className="text-[11px] text-teal-300 font-semibold">Open Bounty</span>
+                        ) : (
+                          <div className="inline-flex items-center gap-1">
+                            <span
+                              className={`font-bold ${
+                                isRaise
+                                  ? 'text-amber-200'
+                                  : isLower
+                                  ? 'text-sky-200'
+                                  : 'text-emerald-300'
+                              }`}
+                            >
+                              {res.suggestedTarget}
                             </span>
-                          ) : entry.craftableWithSmelt > 0 ? (
-                            <span className="text-amber-300">
-                              {entry.craftableWithSmelt} after smelt
-                            </span>
-                          ) : (
-                            <span className="text-zinc-500">0 (need mats)</span>
-                          )}
-                        </div>
+                            {res.targetDelta !== 0 && (isRaise || isLower) && (
+                              <span
+                                className={`text-[10px] font-semibold ${
+                                  res.targetDelta > 0 ? 'text-amber-400' : 'text-sky-400'
+                                }`}
+                              >
+                                ({res.targetDelta > 0 ? `+${res.targetDelta}` : res.targetDelta})
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
-                    </div>
 
-                    {/* Recipe Ingredients with Live Vault Stock */}
-                    <div className="flex flex-wrap gap-1.5">
-                      {entry.recipeLines.map((rl) => (
-                        <span
-                          key={rl.materialId}
-                          className={`px-2 py-0.5 rounded border text-[10px] tabular-nums ${
-                            rl.enoughNow
-                              ? 'bg-zinc-900/90 border-zinc-800 text-zinc-300'
-                              : entry.craftableWithSmelt > 0
-                              ? 'bg-amber-500/10 border-amber-500/35 text-amber-200'
-                              : 'bg-red-950/40 border-red-500/35 text-red-200'
-                          }`}
-                        >
-                          {rl.qty}× {rl.name}{' '}
-                          <span className="opacity-70">(have {rl.have})</span>
-                        </span>
-                      ))}
-                    </div>
-
-                    {entry.needsSmeltFirst && entry.smeltNeededForOne.length > 0 && (
-                      <div className="text-[11px] text-amber-300/90 flex items-center gap-1">
-                        <Flame className="w-3 h-3 shrink-0" />
-                        <span>
-                          Smelt{' '}
-                          {entry.smeltNeededForOne
-                            .map((s) => `${s.bars}× ${s.ingotName}`)
-                            .join(' + ')}{' '}
-                          first to forge 1.
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Action Footer */}
-                  <div className="pt-2.5 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
-                    <span className="text-zinc-500">
-                      Sell <strong className="text-amber-200">{entry.sellPrice}g</strong> • Cost{' '}
-                      <strong className="text-zinc-300">{entry.materialCost}g</strong>
-                    </span>
-
-                    <div className="flex items-center gap-1.5">
-                      {entry.craftableNow > 0 && canEditStock && (
-                        <button
-                          type="button"
-                          onClick={() => forgeItemToStock(entry.item, 1)}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
-                        >
-                          <Hammer className="w-3 h-3" />
-                          <span>Forge +1</span>
-                        </button>
-                      )}
-                      {entry.needsSmeltFirst &&
-                        canEditStock &&
-                        entry.smeltNeededForOne[0] && (
+                      {/* Action */}
+                      <div className="flex justify-end">
+                        {canApply ? (
                           <button
                             type="button"
                             onClick={() =>
-                              onOpenSmeltBatch?.(
-                                entry.smeltNeededForOne[0].ingotId,
-                                entry.smeltNeededForOne[0].bars
-                              )
+                              batchUpdateMaterialLowThresholds([
+                                {
+                                  materialId: res.materialId,
+                                  name: res.name,
+                                  target: res.suggestedTarget
+                                }
+                              ])
                             }
-                            className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/45 text-amber-200 font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors tabular-nums ${
+                              isRaise
+                                ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-500/45 text-amber-200'
+                                : 'bg-sky-500/15 hover:bg-sky-500/25 border-sky-500/40 text-sky-200'
+                            }`}
                           >
-                            <Flame className="w-3 h-3" />
+                            Set {res.suggestedTarget}
+                          </button>
+                        ) : (
+                          <span className="text-[10px] font-semibold text-emerald-400/80 inline-flex items-center gap-1">
+                            <CheckCircle2 className="w-3 h-3" />
                             <span>
-                              Smelt {entry.smeltNeededForOne[0].bars}×
+                              {res.isRare
+                                ? 'Rare'
+                                : res.isOpenBounty
+                                ? 'Bounty'
+                                : 'Good'}
                             </span>
-                            <ArrowRight className="w-3 h-3" />
-                          </button>
+                          </span>
                         )}
-                      {entry.craftableWithSmelt === 0 &&
-                        entry.missingAfterSmelt.length > 0 &&
-                        canLogSalesPurchases && (
-                          <button
-                            type="button"
-                            onClick={() => handleBuyMissingForWare(entry)}
-                            className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
-                          >
-                            <PackagePlus className="w-3 h-3 text-emerald-400" />
-                            <span>Buy Missing</span>
-                          </button>
-                        )}
+                      </div>
                     </div>
-                  </div>
-                </div>
-              ))}
+                  );
+                })}
+              </div>
             </div>
-
-            {displayedCrafts.length > 12 && (
-              <button
-                type="button"
-                onClick={() => setShowAllCrafts((prev) => !prev)}
-                className="w-full py-2 rounded-lg bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 cursor-pointer transition-colors"
-              >
-                {showAllCrafts
-                  ? 'Show top 12 recommendations'
-                  : `Show all ${displayedCrafts.length} matching wares`}
-              </button>
-            )}
           </div>
         )}
       </section>

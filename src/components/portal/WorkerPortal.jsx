@@ -37,7 +37,7 @@ import RecordPurchaseModal from './dashboard/RecordPurchaseModal';
 const WORKER_TABS = [
   { id: 'dashboard', label: 'Sales & Ledger', shortLabel: 'Ledger', icon: Coins },
   { id: 'orders', label: 'Customer Orders', shortLabel: 'Orders', icon: Scroll },
-  { id: 'advisor', label: 'Forge Advisor', shortLabel: 'Advisor', icon: TrendingUp },
+  { id: 'advisor', label: 'Smelt Advisor', shortLabel: 'Advisor', icon: TrendingUp },
   { id: 'stock', label: 'Vault & Materials', shortLabel: 'Vault', icon: Package },
   { id: 'pricing', label: 'Armory & Recipes', shortLabel: 'Armory', icon: Hammer },
   { id: 'profiles', label: 'Guild & Admin', shortLabel: 'Guild', icon: Users }

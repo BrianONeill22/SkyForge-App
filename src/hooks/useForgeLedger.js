@@ -353,63 +353,6 @@ export function useForgeLedger({ showToast }) {
     showToast
   });
 
-  const forgeItemToStock = useCallback(
-    (itemOrId, rawQty = 1) => {
-      const target =
-        typeof itemOrId === 'string'
-          ? enrichedCatalog.find((c) => c.id === itemOrId)
-          : itemOrId;
-      if (!target?.id) return false;
-
-      const qty = Math.max(1, Math.floor(Number(rawQty) || 1));
-      const reqEntries = Object.entries(target.totalMaterialsMap || {}).filter(
-        ([, perUnit]) => (Number(perUnit) || 0) > 0
-      );
-
-      const shortages = reqEntries
-        .map(([matId, perUnit]) => {
-          const mat = materialMap[matId];
-          const needed = perUnit * qty;
-          const have = Math.max(0, Number(mat?.stock) || 0);
-          return have < needed
-            ? `${mat?.name || matId} (need ${needed}, have ${have})`
-            : null;
-        })
-        .filter(Boolean);
-
-      if (shortages.length > 0) {
-        showToast(`Not enough Vault materials to forge: ${shortages.join(', ')}`, 'error');
-        return false;
-      }
-
-      if (reqEntries.length > 0) {
-        const deductions = {};
-        reqEntries.forEach(([matId, perUnit]) => {
-          deductions[matId] = perUnit * qty;
-        });
-        setMaterials((prev) =>
-          prev.map((m) =>
-            deductions[m.id]
-              ? { ...m, stock: Math.max(0, (Number(m.stock) || 0) - deductions[m.id]) }
-              : m
-          )
-        );
-      }
-
-      setCatalogItems((prev) =>
-        prev.map((c) =>
-          c.id === target.id ? { ...c, stock: (Number(c.stock) || 0) + qty } : c
-        )
-      );
-
-      showToast(
-        `Forged ${qty}× ${target.name} into Armory stock & deducted Vault materials!`
-      );
-      return true;
-    },
-    [enrichedCatalog, materialMap, showToast]
-  );
-
   return {
     materials,
     materialCategories,
@@ -438,7 +381,6 @@ export function useForgeLedger({ showToast }) {
     sevenDayChartData,
     applyLedgerData,
     resetForgeToCleanSlate,
-    forgeItemToStock,
     ...materialActions,
     ...catalogActions,
     ...transactionActions,

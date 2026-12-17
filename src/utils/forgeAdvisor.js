@@ -1,5 +1,15 @@
 import { getLocalDateString } from './formatters.js';
 import { isIngotOrMaterialCatalogItem } from './pricing.js';
+import { isRareMaterial, isOpenBountyMaterial } from './rareMaterials.js';
+
+function roundPracticalTarget(rawVal) {
+  const val = Math.max(0, Number(rawVal) || 0);
+  if (val <= 0) return 0;
+  if (val < 15) return Math.max(5, Math.ceil(val / 5) * 5);
+  if (val < 100) return Math.ceil(val / 10) * 10;
+  if (val < 300) return Math.ceil(val / 25) * 25;
+  return Math.ceil(val / 50) * 50;
+}
 
 function getOrderLinesSafe(ord) {
   if (!ord) return [];
@@ -27,125 +37,22 @@ function getOrderLinesSafe(ord) {
   ];
 }
 
-function simulateCraftCapacityWithSmelt({
-  requiredMap,
-  materialMap,
-  smeltRecipeByIngotId,
-  maxUnitsCap = 50
-}) {
-  const reqEntries = Object.entries(requiredMap || {}).filter(([, q]) => (Number(q) || 0) > 0);
-  if (reqEntries.length === 0) {
-    return { craftableNow: 0, craftableWithSmelt: 0, smeltNeededForOne: [], missingAfterSmelt: [] };
-  }
-
-  // 1. Direct craftable count from current Vault stock (no smelting)
-  let craftableNow = Infinity;
-  reqEntries.forEach(([matId, perUnit]) => {
-    const stock = Math.max(0, Number(materialMap[matId]?.stock) || 0);
-    craftableNow = Math.min(craftableNow, Math.floor(stock / perUnit));
-  });
-  if (!Number.isFinite(craftableNow)) craftableNow = 0;
-
-  // 2. Simulate crafting unit-by-unit while smelting ingot deficits from remaining raw ore + fuel
-  const simStock = {};
-  Object.entries(materialMap || {}).forEach(([id, mat]) => {
-    simStock[id] = Math.max(0, Number(mat?.stock) || 0);
-  });
-
-  let craftableWithSmelt = 0;
-  let smeltNeededForOne = [];
-  let missingAfterSmelt = [];
-
-  for (let unitIdx = 0; unitIdx < maxUnitsCap; unitIdx += 1) {
-    const unitSmeltUsed = {};
-    const tempStock = { ...simStock };
-    const unitShortages = [];
-    let ok = true;
-
-    for (const [matId, neededQty] of reqEntries) {
-      const avail = tempStock[matId] || 0;
-      if (avail >= neededQty) {
-        tempStock[matId] = avail - neededQty;
-        continue;
-      }
-
-      const deficit = neededQty - avail;
-      tempStock[matId] = 0;
-      const smeltRecipe = smeltRecipeByIngotId[matId];
-
-      if (!Array.isArray(smeltRecipe) || smeltRecipe.length === 0) {
-        ok = false;
-        unitShortages.push({
-          materialId: matId,
-          name: materialMap[matId]?.name || matId,
-          deficit,
-          have: avail,
-          need: neededQty
-        });
-        continue;
-      }
-
-      let canSmeltDeficit = true;
-      for (const sReq of smeltRecipe) {
-        const oreNeed = (Number(sReq.qty) || 0) * deficit;
-        const oreHave = tempStock[sReq.materialId] || 0;
-        if (oreHave < oreNeed) {
-          canSmeltDeficit = false;
-          unitShortages.push({
-            materialId: sReq.materialId,
-            name: materialMap[sReq.materialId]?.name || sReq.materialId,
-            deficit: oreNeed - oreHave,
-            have: oreHave,
-            need: oreNeed,
-            forIngotName: materialMap[matId]?.name || matId
-          });
-        }
-      }
-
-      if (canSmeltDeficit) {
-        for (const sReq of smeltRecipe) {
-          const oreNeed = (Number(sReq.qty) || 0) * deficit;
-          tempStock[sReq.materialId] = Math.max(0, (tempStock[sReq.materialId] || 0) - oreNeed);
-        }
-        unitSmeltUsed[matId] = (unitSmeltUsed[matId] || 0) + deficit;
-      } else {
-        ok = false;
-      }
-    }
-
-    if (!ok) {
-      if (unitIdx === 0) {
-        missingAfterSmelt = unitShortages;
-      }
-      break;
-    }
-
-    // Commit simulated consumption for this unit
-    Object.keys(tempStock).forEach((k) => {
-      simStock[k] = tempStock[k];
-    });
-    craftableWithSmelt += 1;
-
-    if (unitIdx === 0) {
-      smeltNeededForOne = Object.entries(unitSmeltUsed).map(([ingotId, bars]) => ({
-        ingotId,
-        ingotName: materialMap[ingotId]?.name || ingotId,
-        bars
-      }));
-    }
-  }
-
-  return {
-    craftableNow,
-    craftableWithSmelt,
-    smeltNeededForOne,
-    missingAfterSmelt
-  };
+function computeActiveSpanDays(sales, timeframeDays) {
+  if (timeframeDays > 0) return timeframeDays;
+  const dates = sales
+    .map((s) => s.date)
+    .filter((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort();
+  if (dates.length === 0) return 1;
+  const oldest = new Date(`${dates[0]}T12:00:00`);
+  const newest = new Date(`${dates[dates.length - 1]}T12:00:00`);
+  const diffDays = Math.round((newest - oldest) / (1000 * 60 * 60 * 24)) + 1;
+  return Math.max(1, diffDays);
 }
 
 /**
- * Computes Forge Advisor recommendations from Vault materials, smeltable ingots,
- * sales history, pending customer orders, and catalog recipes.
+ * Analyzes sales history, pending orders, and Vault ore/fuel/ingot stock
+ * to advise which ores to smelt first and which ingots to prioritize.
  */
 export function buildForgeAdvisorReport({
   sales = [],
@@ -154,13 +61,15 @@ export function buildForgeAdvisorReport({
   resolvedMaterials = [],
   materialMap = {},
   smeltableVaultIngots = [],
-  timeframeDays = 30
+  timeframeDays = 30,
+  bufferDays = 14
 }) {
   const cutoffDateStr = timeframeDays > 0 ? getLocalDateString(-(timeframeDays - 1)) : '';
   const windowSales =
     timeframeDays > 0
       ? sales.filter((s) => (s.date || '') >= cutoffDateStr)
       : sales;
+  const spanDays = computeActiveSpanDays(windowSales, timeframeDays);
 
   const catalogById = {};
   const catalogByName = {};
@@ -176,15 +85,7 @@ export function buildForgeAdvisorReport({
     if (key && !materialByName[key]) materialByName[key] = m;
   });
 
-  const smeltRecipeByIngotId = {};
-  smeltableVaultIngots.forEach((ing) => {
-    if (Array.isArray(ing.smeltRecipe) && ing.smeltRecipe.length > 0) {
-      smeltRecipeByIngotId[ing.id] = ing.smeltRecipe;
-    }
-  });
-
-  // 1. Aggregate sales history per catalog item & per Vault material consumed
-  const itemSalesStats = {};
+  // 1. Track how much of each Vault material/ingot was consumed by sales history
   const materialSalesUsage = {}; // { [matId]: { qty, revenue, profit, salesCount, byItem: { [name]: { name, unitsSold, matQty } } } }
 
   const addMaterialUsage = (matId, matQty, revenueShare, profitShare, itemName, unitsSold) => {
@@ -204,7 +105,7 @@ export function buildForgeAdvisorReport({
     bucket.profit += profitShare;
     bucket.salesCount += 1;
 
-    const itemKey = itemName || 'Other Ware';
+    const itemKey = itemName || 'Other Sale';
     if (!bucket.byItem[itemKey]) {
       bucket.byItem[itemKey] = { name: itemKey, unitsSold: 0, matQty: 0 };
     }
@@ -232,23 +133,6 @@ export function buildForgeAdvisorReport({
       (saleNameLower ? catalogByName[saleNameLower] : null);
 
     if (matchedItem) {
-      if (!itemSalesStats[matchedItem.id]) {
-        itemSalesStats[matchedItem.id] = {
-          unitsSold: 0,
-          salesCount: 0,
-          revenue: 0,
-          profit: 0,
-          lastSoldDate: ''
-        };
-      }
-      const stat = itemSalesStats[matchedItem.id];
-      stat.unitsSold += qty;
-      stat.salesCount += 1;
-      stat.revenue += rev;
-      stat.profit += prof;
-      if ((sale.date || '') > stat.lastSoldDate) stat.lastSoldDate = sale.date || '';
-
-      // If this sold item IS a smelted ingot directly (e.g. Steel Ingot sold over the counter)
       const directMat = materialByName[(matchedItem.name || '').trim().toLowerCase()];
       if (isIngotOrMaterialCatalogItem(matchedItem) && directMat) {
         addMaterialUsage(directMat.id, qty, rev, prof, `${matchedItem.name} (Direct)`, qty);
@@ -261,7 +145,11 @@ export function buildForgeAdvisorReport({
       if (matEntries.length > 0) {
         const weightedCosts = matEntries.map(([matId, perUnit]) => {
           const unitCost = Number(materialMap[matId]?.buyPrice) || 0;
-          return { matId, perUnit: Number(perUnit) || 0, weight: unitCost * (Number(perUnit) || 0) };
+          return {
+            matId,
+            perUnit: Number(perUnit) || 0,
+            weight: unitCost * (Number(perUnit) || 0)
+          };
         });
         const totalWeight = weightedCosts.reduce((s, w) => s + w.weight, 0);
         const totalQtyWeight = weightedCosts.reduce((s, w) => s + w.perUnit, 0);
@@ -282,9 +170,8 @@ export function buildForgeAdvisorReport({
     }
   });
 
-  // 2. Aggregate pending customer orders (immediate commitments)
+  // 2. Track immediate ingot demand from pending customer orders
   const pendingOrders = orders.filter((o) => o.status === 'pending');
-  const pendingByItemId = {};
   const pendingMaterialNeed = {};
   const remainingArmoryStock = {};
   enrichedCatalog.forEach((c) => {
@@ -299,7 +186,6 @@ export function buildForgeAdvisorReport({
       const qty = Math.max(1, Number(line.qty) || 1);
 
       if (catItem) {
-        pendingByItemId[catItem.id] = (pendingByItemId[catItem.id] || 0) + qty;
         const avail = remainingArmoryStock[catItem.id] || 0;
         const usedFromStock = Math.min(avail, qty);
         remainingArmoryStock[catItem.id] = avail - usedFromStock;
@@ -328,23 +214,28 @@ export function buildForgeAdvisorReport({
     });
   });
 
-  // 3. Detect shared ores & fuel across smeltable ingots (contention map)
-  const oreUsersMap = {}; // { [oreOrFuelId]: [{ ingotId, ingotName }] }
+  // Total smeltable ingot bars consumed in sales (for usage share %)
+  const totalIngotsBurnedInSales = smeltableVaultIngots.reduce(
+    (sum, ing) => sum + Math.round(materialSalesUsage[ing.id]?.qty || 0),
+    0
+  );
+
+  // Map which ingots share each ore or fuel
+  const oreUsersMap = {};
   smeltableVaultIngots.forEach((ing) => {
     (ing.smeltRecipe || []).forEach((req) => {
       if (!req.materialId) return;
       if (!oreUsersMap[req.materialId]) oreUsersMap[req.materialId] = [];
-      oreUsersMap[req.materialId].push({ ingotId: ing.id, ingotName: ing.name });
+      oreUsersMap[req.materialId].push({ ingotId: ing.id, ingotName: ing.name, perBar: req.qty });
     });
   });
 
-  // 4. Score & rank every smeltable ingot (What ingot do I need most / What ore to smelt first)
+  // 3. Score & rank every smeltable ingot
   const ingotRankings = smeltableVaultIngots.map((ing) => {
     const currentStock = Math.max(0, Number(ing.stock) || 0);
     const targetStock = Math.max(0, Number(ing.lowThreshold) || 0);
     const recipe = Array.isArray(ing.smeltRecipe) ? ing.smeltRecipe : [];
 
-    // Compute maxSmeltable and exact bottleneck ingredient
     let maxSmeltable = recipe.length > 0 ? Infinity : 0;
     let bottleneck = null;
     const recipeBreakdown = recipe.map((req) => {
@@ -385,8 +276,12 @@ export function buildForgeAdvisorReport({
     const salesUsed = Math.round(usage.qty);
     const salesProfitDriven = Math.round(usage.profit);
     const salesRevenueDriven = Math.round(usage.revenue);
+    const usageSharePct =
+      totalIngotsBurnedInSales > 0 ? Math.round((salesUsed / totalIngotsBurnedInSales) * 100) : 0;
+    const dailyBurnRate = salesUsed > 0 ? Math.round((salesUsed / spanDays) * 10) / 10 : 0;
+    const daysOfStockLeft =
+      dailyBurnRate > 0 ? Math.round((currentStock / dailyBurnRate) * 10) / 10 : null;
 
-    // Desired bars on hand: cover pending orders, target threshold, or 1.25x window sales burn
     const desiredStock = Math.max(
       pendingNeed,
       targetStock,
@@ -394,7 +289,6 @@ export function buildForgeAdvisorReport({
     );
     const shortage = Math.max(0, desiredStock - currentStock);
 
-    // How many bars we recommend smelting right now from available ore/fuel
     let recommendedSmeltQty = 0;
     if (maxSmeltable > 0) {
       if (shortage > 0) {
@@ -404,14 +298,8 @@ export function buildForgeAdvisorReport({
       }
     }
 
-    // Coverage ratio (how well stocked relative to demand)
-    const demandBaseline = Math.max(pendingNeed, salesUsed, targetStock);
-    const coveragePct =
-      demandBaseline > 0 ? Math.min(200, Math.round((currentStock / demandBaseline) * 100)) : 100;
-
-    // Shared ore/fuel contention notes
-    const competingSet = new Set();
     const sharedResources = [];
+    const competingSet = new Set();
     recipeBreakdown.forEach((rb) => {
       const others = (oreUsersMap[rb.materialId] || []).filter((u) => u.ingotId !== ing.id);
       if (others.length > 0) {
@@ -424,7 +312,7 @@ export function buildForgeAdvisorReport({
       }
     });
 
-    // Urgency score: Pending deficits > Sales burn with low stock > Target stock deficits > Idle ore
+    // Urgency ranking: Pending order deficits > High sales burn with low stock > Target shortages > Idle ores
     let urgencyScore = 0;
     if (pendingDeficit > 0) {
       urgencyScore += 1000 + pendingDeficit * 35;
@@ -438,28 +326,28 @@ export function buildForgeAdvisorReport({
           : currentStock < salesUsed
           ? 1.25
           : 0.65;
-      urgencyScore += (salesUsed * 10 + Math.max(0, salesProfitDriven) / 20) * scarcityMultiplier;
+      urgencyScore += (salesUsed * 12 + Math.max(0, salesProfitDriven) / 25) * scarcityMultiplier;
     }
     if (shortage > 0 && targetStock > 0) {
       const missingRatio = shortage / Math.max(1, targetStock);
       urgencyScore += missingRatio * 45 + Math.min(60, shortage * 0.5);
     }
     if (maxSmeltable > 0 && urgencyScore === 0) {
-      // Has idle raw ore that can be converted even without sales yet
       urgencyScore += Math.min(15, maxSmeltable * 0.25);
     }
 
-    // Determine clear actionable status
     let status = 'stocked'; // 'urgent_smelt' | 'smelt_now' | 'need_materials' | 'idle_smelt' | 'stocked'
     if (pendingDeficit > 0) {
       status = maxSmeltable > 0 ? 'urgent_smelt' : 'need_materials';
-    } else if ((salesUsed > 0 && currentStock < Math.ceil(salesUsed * 1.1)) || (shortage > 0 && targetStock > 0)) {
+    } else if (
+      (salesUsed > 0 && currentStock < Math.ceil(salesUsed * 1.1)) ||
+      (shortage > 0 && targetStock > 0)
+    ) {
       status = maxSmeltable > 0 ? 'smelt_now' : 'need_materials';
     } else if (maxSmeltable > 0) {
       status = 'idle_smelt';
     }
 
-    // Exact missing ingredients to smelt the remaining shortage (for 1-click Buy Missing)
     const barsStillMissing = Math.max(0, shortage - maxSmeltable);
     const missingInputsToCoverShortage =
       barsStillMissing > 0
@@ -489,10 +377,12 @@ export function buildForgeAdvisorReport({
       pendingNeed,
       pendingDeficit,
       salesUsed,
+      usageSharePct,
+      dailyBurnRate,
+      daysOfStockLeft,
       salesCount: usage.salesCount,
       salesRevenueDriven,
       salesProfitDriven,
-      coveragePct,
       maxSmeltable,
       recommendedSmeltQty,
       recipeBreakdown,
@@ -506,7 +396,6 @@ export function buildForgeAdvisorReport({
     };
   });
 
-  // Ranked by overall need (answers: "What ingot do I need most?")
   const ingotsByNeed = [...ingotRankings].sort(
     (a, b) =>
       b.urgencyScore - a.urgencyScore ||
@@ -515,169 +404,272 @@ export function buildForgeAdvisorReport({
       a.name.localeCompare(b.name)
   );
 
-  // Filtered to ingots you have ore & fuel to smelt right now (answers: "What ores should I smelt first?")
-  const smeltQueue = ingotsByNeed.filter((ing) => ing.maxSmeltable > 0);
+  // Attach explicit lower-priority competing ingots so the UI can say "Use X here BEFORE Y"
+  const ingotRankIndex = {};
+  ingotsByNeed.forEach((ing, idx) => {
+    ingotRankIndex[ing.id] = idx;
+  });
 
-  // Ingots needed but currently blocked by missing ore or fuel
+  ingotsByNeed.forEach((ing) => {
+    const lowerPriorityCompetitors = [];
+    ing.sharedResources.forEach((sr) => {
+      const users = oreUsersMap[sr.materialId] || [];
+      users.forEach((u) => {
+        if (u.ingotId !== ing.id && (ingotRankIndex[u.ingotId] ?? 999) > ingotRankIndex[ing.id]) {
+          if (!lowerPriorityCompetitors.includes(u.ingotName)) {
+            lowerPriorityCompetitors.push(u.ingotName);
+          }
+        }
+      });
+    });
+    ing.prioritizeOverIngots = lowerPriorityCompetitors;
+  });
+
+  const smeltQueue = ingotsByNeed.filter((ing) => ing.maxSmeltable > 0);
   const blockedIngots = ingotsByNeed.filter(
     (ing) => ing.status === 'need_materials' && ing.maxSmeltable === 0
   );
 
-  // 5. Evaluate every forgeable ware (answers: "What is most beneficial for me to make?")
-  const craftCandidates = enrichedCatalog
-    .filter((item) => {
-      if (isIngotOrMaterialCatalogItem(item)) return false;
-      const mats = Object.entries(item.totalMaterialsMap || {}).filter(
-        ([, q]) => (Number(q) || 0) > 0
-      );
-      return mats.length > 0;
-    })
-    .map((item) => {
-      const sim = simulateCraftCapacityWithSmelt({
-        requiredMap: item.totalMaterialsMap,
-        materialMap,
-        smeltRecipeByIngotId,
-        maxUnitsCap: 50
+  // 4. Raw Ore & Fuel Allocation Advice ("Where should each ore & fuel go first?")
+  const orePriorityMap = {};
+  ingotsByNeed.forEach((ing, rankIdx) => {
+    ing.recipeBreakdown.forEach((rb) => {
+      if (!orePriorityMap[rb.materialId]) {
+        const mat = materialMap[rb.materialId];
+        orePriorityMap[rb.materialId] = {
+          materialId: rb.materialId,
+          name: rb.name,
+          category: mat?.category || rb.category || 'Raw Ore',
+          stock: rb.have,
+          targetStock: Number(mat?.lowThreshold) || 0,
+          salesBurn: 0,
+          missingForShortages: 0,
+          targets: []
+        };
+      }
+      const entry = orePriorityMap[rb.materialId];
+      entry.salesBurn += ing.salesUsed * rb.perBar;
+      entry.targets.push({
+        ingotId: ing.id,
+        ingotName: ing.name,
+        perBar: rb.perBar,
+        maxSmeltable: ing.maxSmeltable,
+        recommendedSmeltQty: ing.recommendedSmeltQty,
+        salesUsed: ing.salesUsed,
+        status: ing.status,
+        rank: rankIdx + 1
       });
-
-      const stats = itemSalesStats[item.id] || {
-        unitsSold: 0,
-        salesCount: 0,
-        revenue: 0,
-        profit: 0,
-        lastSoldDate: ''
-      };
-
-      const armoryStock = Math.max(0, Number(item.stock) || 0);
-      const pendingOrderQty = pendingByItemId[item.id] || 0;
-      const unfulfilledOrders = Math.max(0, pendingOrderQty - armoryStock);
-      const profitPerUnit = Number(item.profitPerUnit) || 0;
-      const materialCost = Number(item.materialCost) || 0;
-      const sellPrice = Number(item.sellPrice) || 0;
-      const roiPct = materialCost > 0 ? Math.round((profitPerUnit / materialCost) * 100) : 0;
-
-      // Suggested quantity to forge next
-      let targetReady = unfulfilledOrders;
-      if (stats.unitsSold > 0) {
-        const salesTarget = Math.max(1, Math.ceil(stats.unitsSold * 0.5));
-        targetReady = Math.max(targetReady, Math.max(0, salesTarget - armoryStock));
-      }
-      const suggestedMakeQty =
-        sim.craftableWithSmelt > 0
-          ? Math.max(1, Math.min(sim.craftableWithSmelt, targetReady || 1))
-          : 0;
-
-      // Composite benefit score
-      let benefitScore = 0;
-      if (unfulfilledOrders > 0) {
-        benefitScore += 1200 + unfulfilledOrders * 80;
-      }
-      if (stats.unitsSold > 0) {
-        const shelfFactor =
-          armoryStock === 0
-            ? 1.5
-            : armoryStock < stats.unitsSold * 0.5
-            ? 1.15
-            : 0.6;
-        benefitScore +=
-          (stats.unitsSold * 30 +
-            Math.max(0, stats.profit) * 0.15 +
-            Math.max(0, profitPerUnit) * 0.35) *
-          shelfFactor;
-      } else {
-        // Fallback when item has no sales in window: rank gently by unit profit & ROI
-        benefitScore += Math.max(0, profitPerUnit) * 0.12 + Math.min(25, roiPct * 0.1);
-      }
-
-      // Strong preference for items you can actually craft right now or after smelting
-      if (sim.craftableNow > 0) {
-        benefitScore += 50;
-      } else if (sim.craftableWithSmelt > 0) {
-        benefitScore += 28;
-      } else {
-        benefitScore *= 0.45;
-      }
-
-      const recipeLines = Object.entries(item.totalMaterialsMap || {})
-        .filter(([, q]) => (Number(q) || 0) > 0)
-        .map(([matId, qty]) => {
-          const mat = materialMap[matId];
-          const have = Math.max(0, Number(mat?.stock) || 0);
-          return {
-            materialId: matId,
-            name: mat?.name || matId,
-            qty,
-            have,
-            enoughNow: have >= qty
-          };
-        });
-
-      const isSet = (item.bundleItems || []).length > 0;
-
-      return {
-        id: item.id,
-        item,
-        name: item.name,
-        category: item.category,
-        subCategory: item.subCategory || '',
-        isSet,
-        armoryStock,
-        sellPrice,
-        materialCost,
-        profitPerUnit,
-        roiPct,
-        unitsSold: stats.unitsSold,
-        salesCount: stats.salesCount,
-        salesRevenue: Math.round(stats.revenue),
-        salesProfit: Math.round(stats.profit),
-        lastSoldDate: stats.lastSoldDate,
-        pendingOrderQty,
-        unfulfilledOrders,
-        craftableNow: sim.craftableNow,
-        craftableWithSmelt: sim.craftableWithSmelt,
-        needsSmeltFirst: sim.craftableNow === 0 && sim.craftableWithSmelt > 0,
-        smeltNeededForOne: sim.smeltNeededForOne,
-        missingAfterSmelt: sim.missingAfterSmelt,
-        suggestedMakeQty,
-        potentialProfitNow: Math.round(sim.craftableNow * Math.max(0, profitPerUnit)),
-        potentialProfitWithSmelt: Math.round(sim.craftableWithSmelt * Math.max(0, profitPerUnit)),
-        recipeLines,
-        benefitScore: Math.round(benefitScore * 10) / 10
-      };
     });
 
-  const craftRecommendations = [...craftCandidates].sort(
+    ing.missingInputsToCoverShortage.forEach((miss) => {
+      if (orePriorityMap[miss.materialId]) {
+        orePriorityMap[miss.materialId].missingForShortages += miss.qty;
+      }
+    });
+  });
+
+  const orePriorities = Object.values(orePriorityMap)
+    .map((entry) => {
+      const sortedTargets = [...entry.targets].sort((a, b) => a.rank - b.rank);
+      const primaryTarget = sortedTargets[0] || null;
+      const secondaryTargets = sortedTargets.slice(1);
+      const canSmeltAny = sortedTargets.some((t) => t.maxSmeltable > 0);
+      return {
+        ...entry,
+        primaryTarget,
+        secondaryTargets,
+        canSmeltAny
+      };
+    })
+    .filter((entry) => entry.stock > 0 || entry.salesBurn > 0 || entry.missingForShortages > 0)
+    .sort(
+      (a, b) =>
+        b.salesBurn - a.salesBurn ||
+        b.missingForShortages - a.missingForShortages ||
+        b.stock - a.stock ||
+        a.name.localeCompare(b.name)
+    );
+
+  // Biggest single missing ore/fuel bottleneck
+  const topBottleneck =
+    [...orePriorities]
+      .filter((o) => o.missingForShortages > 0)
+      .sort(
+        (a, b) =>
+          (b.primaryTarget ? 100 - b.primaryTarget.rank : 0) -
+            (a.primaryTarget ? 100 - a.primaryTarget.rank : 0) ||
+          b.salesBurn - a.salesBurn ||
+          b.missingForShortages - a.missingForShortages
+      )[0] || null;
+
+  // 5. Desired Stock Target Advisor for EVERY Vault resource (ingots, ores, fuel, leather, etc.)
+  const safeBufferDays = Math.max(1, Math.min(90, Math.floor(Number(bufferDays) || 14)));
+  const upstreamSmeltBurnByMatId = {};
+  const upstreamPendingByMatId = {};
+  ingotsByNeed.forEach((ing) => {
+    ing.recipeBreakdown.forEach((rb) => {
+      upstreamSmeltBurnByMatId[rb.materialId] =
+        (upstreamSmeltBurnByMatId[rb.materialId] || 0) + ing.salesUsed * rb.perBar;
+      upstreamPendingByMatId[rb.materialId] =
+        (upstreamPendingByMatId[rb.materialId] || 0) + ing.pendingNeed * rb.perBar;
+    });
+  });
+
+  const resourceStockAdvice = resolvedMaterials.map((mat) => {
+    const currentStock = Math.max(0, Number(mat.stock) || 0);
+    const currentTarget = Math.max(0, Number(mat.lowThreshold ?? 0));
+    const isRare = isRareMaterial(mat);
+    const isOpenBounty = !isRare && isOpenBountyMaterial(mat);
+
+    const directSalesBurn = Math.round(materialSalesUsage[mat.id]?.qty || 0);
+    const upstreamBurn = Math.round(upstreamSmeltBurnByMatId[mat.id] || 0);
+    const totalSalesBurn = directSalesBurn + upstreamBurn;
+    const directPending = Math.round(pendingMaterialNeed[mat.id] || 0);
+    const upstreamPending = Math.round(upstreamPendingByMatId[mat.id] || 0);
+    const totalPendingNeed = directPending + upstreamPending;
+
+    const dailyBurn =
+      totalSalesBurn > 0 ? Math.round((totalSalesBurn / spanDays) * 10) / 10 : 0;
+    const currentTargetDays =
+      dailyBurn > 0 && currentTarget > 0
+        ? Math.round((currentTarget / dailyBurn) * 10) / 10
+        : null;
+    const stockRunwayDays =
+      dailyBurn > 0 ? Math.round((currentStock / dailyBurn) * 10) / 10 : null;
+
+    let suggestedTarget = currentTarget;
+    let recommendation = 'good'; // 'raise' | 'lower' | 'good' | 'rare' | 'bounty'
+    let reason = '';
+
+    if (isRare) {
+      suggestedTarget = 0;
+      recommendation = 'rare';
+      reason =
+        totalSalesBurn > 0
+          ? `Rare material (${totalSalesBurn} used in sales) — kept at 0 routine target and always wanted in any quantity.`
+          : 'Rare material — kept at 0 routine target (always wanted in any quantity).';
+    } else if (isOpenBounty) {
+      suggestedTarget = currentTarget;
+      recommendation = 'bounty';
+      reason =
+        totalSalesBurn > 0
+          ? `Open bounty (${totalSalesBurn} used • ${dailyBurn}/day) — buy whenever available.`
+          : 'Open bounty material — buying any quantity available rather than a fixed cap.';
+    } else if (windowSales.length === 0 && totalPendingNeed === 0) {
+      // No sales data yet: keep current target as baseline
+      suggestedTarget = currentTarget;
+      recommendation = 'good';
+      reason =
+        currentTarget > 0
+          ? `Target set to ${currentTarget} — log sales to calibrate this to your real burn pace.`
+          : 'No sales history yet — set a starter target if you want low-stock alerts.';
+    } else if (totalSalesBurn > 0 || totalPendingNeed > 0) {
+      const rawBuffer = Math.max(totalPendingNeed, dailyBurn * safeBufferDays * 1.15);
+      suggestedTarget = roundPracticalTarget(rawBuffer);
+
+      if (currentTarget === 0 || (suggestedTarget > currentTarget * 1.25 && suggestedTarget - currentTarget >= 5)) {
+        recommendation = 'raise';
+        reason =
+          currentTargetDays !== null
+            ? `Burning ${dailyBurn}/day — current target (${currentTarget}) only covers ~${currentTargetDays}d. Raise to ${suggestedTarget} for a ${safeBufferDays}d buffer.`
+            : `Burning ${dailyBurn}/day (${totalSalesBurn} used) — set target to ${suggestedTarget} to keep a ${safeBufferDays}d buffer.`;
+      } else if (
+        currentTarget > 0 &&
+        suggestedTarget < currentTarget * 0.65 &&
+        currentTarget - suggestedTarget >= 15
+      ) {
+        recommendation = 'lower';
+        reason = `Burning ${dailyBurn}/day — current target (${currentTarget}) is ~${currentTargetDays}d of stock. ${suggestedTarget} gives a clean ${safeBufferDays}d buffer.`;
+      } else {
+        recommendation = 'good';
+        reason =
+          currentTargetDays !== null
+            ? `Burning ${dailyBurn}/day — current target (${currentTarget}) covers ~${currentTargetDays}d, right in line with your ${safeBufferDays}d buffer.`
+            : `Current target (${currentTarget}) matches active demand.`;
+      }
+    } else {
+      // Has sales in window, but 0 burn for this specific resource
+      const idleFloor =
+        mat.category === 'Raw Ore' || mat.category === 'Fuel'
+          ? 25
+          : mat.category === 'Smelted Ingots' || mat.category === 'Leather & Pelts'
+          ? 15
+          : 10;
+      if (currentTarget > idleFloor * 2 && currentTarget - idleFloor >= 20) {
+        suggestedTarget = idleFloor;
+        recommendation = 'lower';
+        reason = `0 used in your last ${timeframeDays > 0 ? `${timeframeDays} days` : 'sales'} — current target (${currentTarget}) can be trimmed to ${idleFloor} to avoid over-stocking.`;
+      } else {
+        suggestedTarget = currentTarget;
+        recommendation = 'good';
+        reason = `0 used recently — modest target (${currentTarget}) is fine as standby stock.`;
+      }
+    }
+
+    const targetDelta = suggestedTarget - currentTarget;
+    const stockGapVsSuggested = Math.max(0, suggestedTarget - currentStock);
+
+    // Importance rank: Raise targets & heavy-burn resources float to the top
+    const priorityRankScore =
+      (recommendation === 'raise' ? 500 : recommendation === 'lower' ? 120 : 0) +
+      totalSalesBurn * 4 +
+      totalPendingNeed * 10 +
+      Math.abs(targetDelta) * 0.5;
+
+    return {
+      materialId: mat.id,
+      name: mat.name,
+      category: mat.category || 'Other',
+      currentStock,
+      currentTarget,
+      suggestedTarget,
+      targetDelta,
+      stockGapVsSuggested,
+      directSalesBurn,
+      upstreamBurn,
+      totalSalesBurn,
+      totalPendingNeed,
+      dailyBurn,
+      currentTargetDays,
+      stockRunwayDays,
+      isRare,
+      isOpenBounty,
+      recommendation,
+      reason,
+      priorityRankScore: Math.round(priorityRankScore * 10) / 10
+    };
+  });
+
+  const sortedStockAdvice = [...resourceStockAdvice].sort(
     (a, b) =>
-      b.benefitScore - a.benefitScore ||
-      b.unitsSold - a.unitsSold ||
-      b.profitPerUnit - a.profitPerUnit ||
+      b.priorityRankScore - a.priorityRankScore ||
+      b.totalSalesBurn - a.totalSalesBurn ||
       a.name.localeCompare(b.name)
   );
 
-  // Best ware that can actually be made (now or after smelting)
-  const topCraftableNowOrSmelt =
-    craftRecommendations.find((c) => c.craftableNow > 0 || c.craftableWithSmelt > 0) || null;
-
-  // Urgent smelt count for sidebar badge
-  const urgentSmeltCount = smeltQueue.filter(
-    (ing) => ing.status === 'urgent_smelt' || ing.status === 'smelt_now'
-  ).length;
+  const adjustableTargets = sortedStockAdvice.filter(
+    (r) => r.recommendation === 'raise' || r.recommendation === 'lower'
+  );
 
   return {
     timeframeDays,
+    bufferDays: safeBufferDays,
+    spanDays,
     windowSalesCount: windowSales.length,
     totalWindowUnits,
     totalWindowRevenue: Math.round(totalWindowRevenue),
     totalWindowProfit: Math.round(totalWindowProfit),
+    totalIngotsBurnedInSales,
     hasSalesData: windowSales.length > 0,
     pendingOrdersCount: pendingOrders.length,
     smeltQueue,
     ingotsByNeed,
     blockedIngots,
-    craftRecommendations,
+    orePriorities,
+    resourceStockAdvice: sortedStockAdvice,
+    adjustableTargets,
     topSmeltPick: smeltQueue[0] || null,
     topNeededIngot: ingotsByNeed[0] || null,
-    topCraftPick: topCraftableNowOrSmelt,
-    urgentSmeltCount
+    topBottleneck
   };
 }
