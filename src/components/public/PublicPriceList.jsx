@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
+  Anvil,
   ArrowUpDown,
   Backpack,
   CheckCircle2,
@@ -22,6 +23,7 @@ import {
 import { useForgeAuth, useForgeLedgerContext } from '../../context/ForgeContext';
 import SearchInput from '../common/SearchInput';
 import PriceListCartDrawer from './PriceListCartDrawer';
+import PublicUpgradesSection from './PublicUpgradesSection';
 
 const SHOW_INGOTS_STORAGE_KEY = 'skyforge_pricelist_show_ingots';
 const VIEW_MODE_STORAGE_KEY = 'skyforge_pricelist_view_mode';
@@ -153,6 +155,8 @@ function getCategoryIcon(category) {
       return Sparkles;
     case 'Sets':
       return Layers;
+    case 'Upgrades':
+      return Anvil;
     case 'Weapons':
       return Swords;
     case 'Armor':
@@ -213,7 +217,7 @@ function GoldAmount({ amount, tone = 'sell', size = 'md' }) {
 }
 
 export default function PublicPriceList() {
-  const { enrichedCatalog, categories, subCategories } = useForgeLedgerContext();
+  const { enrichedCatalog, categories, subCategories, weaponUpgrades } = useForgeLedgerContext();
   const { workerProfile, canLogSalesPurchases, canManageOrders } = useForgeAuth();
 
   const [publicCategory, setPublicCategory] = useState('All');
@@ -238,9 +242,11 @@ export default function PublicPriceList() {
     }
   });
   const [cartQuantities, setCartQuantities] = useState({});
+  const [virtualCartItems, setVirtualCartItems] = useState({});
   const [showCartDrawer, setShowCartDrawer] = useState(false);
 
   const canCheckout = Boolean(workerProfile && (canLogSalesPurchases || canManageOrders));
+  const upgradeTiersCount = Array.isArray(weaponUpgrades?.tiers) ? weaponUpgrades.tiers.length : 0;
 
   useEffect(() => {
     try {
@@ -291,6 +297,7 @@ export default function PublicPriceList() {
     if (
       publicCategory !== 'All' &&
       publicCategory !== 'Sets' &&
+      publicCategory !== 'Upgrades' &&
       !visibleCategories.includes(publicCategory)
     ) {
       setPublicCategory('All');
@@ -302,7 +309,7 @@ export default function PublicPriceList() {
   }, [publicCategory, visibleCategories, setsCount]);
 
   const availablePublicSubTiers = useMemo(() => {
-    if (publicCategory === 'All') return [];
+    if (publicCategory === 'All' || publicCategory === 'Upgrades') return [];
     if (publicCategory === 'Sets') {
       const fromSets = baseVisibleCatalog
         .filter((i) => (i.bundleItems || []).length > 0 && i.subCategory)
@@ -478,11 +485,12 @@ export default function PublicPriceList() {
     return Object.entries(cartQuantities)
       .filter(([, qty]) => qty > 0)
       .map(([itemId, qty]) => {
-        const item = enrichedCatalog.find((c) => c.id === itemId);
+        const item =
+          enrichedCatalog.find((c) => c.id === itemId) || virtualCartItems[itemId];
         return item ? { item, qty } : null;
       })
       .filter(Boolean);
-  }, [cartQuantities, enrichedCatalog]);
+  }, [cartQuantities, enrichedCatalog, virtualCartItems]);
 
   const cartSummary = useMemo(() => {
     return cartItems.reduce(
@@ -494,15 +502,33 @@ export default function PublicPriceList() {
     );
   }, [cartItems]);
 
+  const handleAddVirtualCartItem = (virtualItem) => {
+    if (!virtualItem?.id) return;
+    setVirtualCartItems((prev) => ({ ...prev, [virtualItem.id]: virtualItem }));
+    setCartQuantities((prev) => ({
+      ...prev,
+      [virtualItem.id]: (prev[virtualItem.id] || 0) + 1
+    }));
+  };
+
   const handleStepCartQty = (itemId, delta) => {
+    let removed = false;
     setCartQuantities((prev) => {
       const next = (prev[itemId] || 0) + delta;
       if (next <= 0) {
+        removed = true;
         const { [itemId]: _removed, ...rest } = prev;
         return rest;
       }
       return { ...prev, [itemId]: next };
     });
+    if (removed) {
+      setVirtualCartItems((prev) => {
+        if (!prev[itemId]) return prev;
+        const { [itemId]: _removed, ...rest } = prev;
+        return rest;
+      });
+    }
   };
 
   const handleSetCartQty = (itemId, rawVal) => {
@@ -515,9 +541,17 @@ export default function PublicPriceList() {
       const { [itemId]: _removed, ...rest } = prev;
       return rest;
     });
+    setVirtualCartItems((prev) => {
+      if (!prev[itemId]) return prev;
+      const { [itemId]: _removed, ...rest } = prev;
+      return rest;
+    });
   };
 
-  const handleClearCart = () => setCartQuantities({});
+  const handleClearCart = () => {
+    setCartQuantities({});
+    setVirtualCartItems({});
+  };
 
   const hasActiveFilters =
     publicCategory !== 'All' ||
@@ -537,13 +571,19 @@ export default function PublicPriceList() {
   const categoryTabs = useMemo(() => {
     const tabs = [{ key: 'All', label: 'All Wares', count: categoryCounts.All || 0 }];
     if (setsCount > 0) {
-      tabs.push({ key: 'Sets', label: 'Sets', count: setsCount, isSets: true });
+      tabs.push({ key: 'Sets', label: 'Sets', count: setsCount, isAccent: true });
     }
     for (const cat of visibleCategories) {
       tabs.push({ key: cat, label: cat, count: categoryCounts[cat] || 0 });
     }
+    tabs.push({
+      key: 'Upgrades',
+      label: 'Upgrades',
+      count: upgradeTiersCount,
+      isAccent: true
+    });
     return tabs;
-  }, [visibleCategories, setsCount, categoryCounts]);
+  }, [visibleCategories, setsCount, categoryCounts, upgradeTiersCount]);
 
   return (
     <>
@@ -600,17 +640,28 @@ export default function PublicPriceList() {
               </div>
 
               <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-zinc-950/75 border border-zinc-800/90 text-xs tabular-nums">
-                <span className="font-bold text-zinc-100">{filteredPublicItems.length}</span>
-                <span className="text-zinc-400">
-                  {filteredPublicItems.length === 1 ? 'ware' : 'wares'}
-                </span>
-                {readyTotalCount > 0 && (
+                {publicCategory === 'Upgrades' ? (
                   <>
-                    <span className="text-zinc-700">•</span>
-                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                      {readyTotalCount} ready
+                    <span className="font-bold text-amber-200">{upgradeTiersCount}</span>
+                    <span className="text-zinc-400">
+                      upgrade {upgradeTiersCount === 1 ? 'tier' : 'tiers'}
                     </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="font-bold text-zinc-100">{filteredPublicItems.length}</span>
+                    <span className="text-zinc-400">
+                      {filteredPublicItems.length === 1 ? 'ware' : 'wares'}
+                    </span>
+                    {readyTotalCount > 0 && (
+                      <>
+                        <span className="text-zinc-700">•</span>
+                        <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                          {readyTotalCount} ready
+                        </span>
+                      </>
+                    )}
                   </>
                 )}
               </div>
@@ -638,14 +689,14 @@ export default function PublicPriceList() {
                       className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                         active
                           ? 'bg-gradient-to-b from-amber-400 to-amber-500 text-zinc-950 shadow-md shadow-amber-500/20'
-                          : tab.isSets
+                          : tab.isAccent
                           ? 'bg-zinc-950/80 text-amber-200 border border-amber-500/30 hover:border-amber-400/60 hover:bg-amber-500/10'
                           : 'bg-zinc-950/80 text-zinc-300 border border-zinc-800/90 hover:border-zinc-700 hover:text-zinc-100'
                       }`}
                     >
                       <Icon
                         className={`w-3.5 h-3.5 ${
-                          active ? 'text-zinc-950' : tab.isSets ? 'text-amber-400' : 'text-zinc-500'
+                          active ? 'text-zinc-950' : tab.isAccent ? 'text-amber-400' : 'text-zinc-500'
                         }`}
                       />
                       <span>{tab.label}</span>
@@ -666,7 +717,12 @@ export default function PublicPriceList() {
               <div className="flex items-center gap-2 w-full xl:w-auto">
                 <SearchInput
                   value={publicSearch}
-                  onChange={setPublicSearch}
+                  onChange={(val) => {
+                    setPublicSearch(val);
+                    if (val.trim() && publicCategory === 'Upgrades') {
+                      setPublicCategory('All');
+                    }
+                  }}
                   placeholder="Search sword, ebony, armor, ingot..."
                   className="flex-1 xl:w-72 2xl:w-84 shrink-0"
                   iconClassName="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2"
@@ -722,6 +778,10 @@ export default function PublicPriceList() {
                       );
                     })}
                   </>
+                ) : publicCategory === 'Upgrades' ? (
+                  <span className="text-[11px] text-zinc-400">
+                    Pick the upgrade material for the weapon at the bench to see live tier prices.
+                  </span>
                 ) : (
                   <span className="text-[11px] text-zinc-500 hidden sm:inline">
                     Select a category to filter by material tier, or switch to{' '}
@@ -739,7 +799,7 @@ export default function PublicPriceList() {
 
               {/* Right Utility Controls */}
               <div className="flex flex-wrap items-center gap-2 ml-auto">
-                {readyTotalCount > 0 && (
+                {publicCategory !== 'Upgrades' && readyTotalCount > 0 && (
                   <button
                     type="button"
                     onClick={() => setReadyOnly((prev) => !prev)}
@@ -754,39 +814,43 @@ export default function PublicPriceList() {
                   </button>
                 )}
 
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={showIngots}
-                  onClick={() => setShowIngots((prev) => !prev)}
-                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
-                    showIngots
-                      ? 'bg-amber-500/10 border-amber-500/35 text-amber-200'
-                      : 'bg-zinc-950/80 border-zinc-800 text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  <span
-                    className={`w-2 h-2 rounded-full transition-colors ${
-                      showIngots ? 'bg-amber-400' : 'bg-zinc-600'
+                {publicCategory !== 'Upgrades' && (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={showIngots}
+                    onClick={() => setShowIngots((prev) => !prev)}
+                    className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                      showIngots
+                        ? 'bg-amber-500/10 border-amber-500/35 text-amber-200'
+                        : 'bg-zinc-950/80 border-zinc-800 text-zinc-400 hover:text-zinc-200'
                     }`}
-                  />
-                  <span>Ingots</span>
-                </button>
-
-                <div className="relative inline-flex items-center">
-                  <ArrowUpDown className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 pointer-events-none" />
-                  <select
-                    aria-label="Sort wares"
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
-                    className="pl-7 pr-6 py-1.5 rounded-xl bg-zinc-950/80 border border-zinc-800 hover:border-zinc-700 focus:border-amber-500/50 text-xs font-medium text-zinc-300 focus:outline-none cursor-pointer"
                   >
-                    <option value="default">Tier Order</option>
-                    <option value="price_asc">Price: Low → High</option>
-                    <option value="price_desc">Price: High → Low</option>
-                    <option value="name_asc">Name: A → Z</option>
-                  </select>
-                </div>
+                    <span
+                      className={`w-2 h-2 rounded-full transition-colors ${
+                        showIngots ? 'bg-amber-400' : 'bg-zinc-600'
+                      }`}
+                    />
+                    <span>Ingots</span>
+                  </button>
+                )}
+
+                {publicCategory !== 'Upgrades' && (
+                  <div className="relative inline-flex items-center">
+                    <ArrowUpDown className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 pointer-events-none" />
+                    <select
+                      aria-label="Sort wares"
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value)}
+                      className="pl-7 pr-6 py-1.5 rounded-xl bg-zinc-950/80 border border-zinc-800 hover:border-zinc-700 focus:border-amber-500/50 text-xs font-medium text-zinc-300 focus:outline-none cursor-pointer"
+                    >
+                      <option value="default">Tier Order</option>
+                      <option value="price_asc">Price: Low → High</option>
+                      <option value="price_desc">Price: High → Low</option>
+                      <option value="name_asc">Name: A → Z</option>
+                    </select>
+                  </div>
+                )}
 
                 {/* Board / Ledger View Switcher */}
                 <div
@@ -838,8 +902,15 @@ export default function PublicPriceList() {
           </div>
         </section>
 
-        {/* Empty State */}
-        {filteredPublicItems.length === 0 ? (
+        {/* Upgrades Bench Section OR Catalog Wares */}
+        {publicCategory === 'Upgrades' ? (
+          <PublicUpgradesSection
+            viewMode={viewMode}
+            cartQuantities={cartQuantities}
+            onAddUpgradeToCart={handleAddVirtualCartItem}
+            onStepCartQty={handleStepCartQty}
+          />
+        ) : filteredPublicItems.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-zinc-800 bg-[#131317]/85 p-12 text-center space-y-3">
             <div className="w-12 h-12 rounded-2xl bg-zinc-900/90 border border-zinc-800 flex items-center justify-center mx-auto text-amber-500/70">
               <Flame className="w-5 h-5" />
@@ -1224,6 +1295,42 @@ export default function PublicPriceList() {
                 </section>
               );
             })}
+
+            {/* Bench Upgrades Callout in All Wares View */}
+            {publicCategory === 'All' && !publicSearch.trim() && !readyOnly && (
+              <section className="rounded-2xl border border-amber-500/25 bg-gradient-to-r from-[#191512] via-[#141418] to-[#131317] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-lg shadow-black/35">
+                <div className="flex items-start gap-3">
+                  <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 shrink-0">
+                    <Anvil className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-display text-base font-bold text-amber-100 tracking-[0.04em]">
+                        Weapon Bench Upgrades
+                      </h3>
+                      <span className="px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-[10px] font-semibold text-amber-300 tabular-nums">
+                        {upgradeTiersCount} {upgradeTiersCount === 1 ? 'tier' : 'tiers'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-zinc-400">
+                      Bringing a weapon to the bench? Pick its upgrade material to see live tier
+                      costs and add upgrades to your satchel.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPublicCategory('Upgrades');
+                    setPublicSubCategory('All');
+                  }}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-zinc-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-md shadow-amber-500/20 shrink-0"
+                >
+                  <span>Open Upgrade Bench</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </section>
+            )}
           </div>
         )}
       </main>

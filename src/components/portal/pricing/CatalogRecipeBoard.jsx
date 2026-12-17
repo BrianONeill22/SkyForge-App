@@ -37,15 +37,9 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
     [enrichedCatalog]
   );
 
-  const configuredUpgradesCount = useMemo(
-    () =>
-      enrichedCatalog.filter(
-        (item) =>
-          item.category === 'Weapons' &&
-          (item.bundleItems || []).length === 0 &&
-          (weaponUpgrades?.[item.id]?.tiers?.length || 0) > 0
-      ).length,
-    [enrichedCatalog, weaponUpgrades]
+  const upgradeTiersCount = useMemo(
+    () => (Array.isArray(weaponUpgrades?.tiers) ? weaponUpgrades.tiers.length : 0),
+    [weaponUpgrades]
   );
 
   const readyWaresUnits = useMemo(
@@ -132,7 +126,7 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
             <Swords className="w-3.5 h-3.5" />
             <span>
               Weapon Upgrades
-              {configuredUpgradesCount > 0 ? ` (${configuredUpgradesCount})` : ''}
+              {upgradeTiersCount > 0 ? ` (${upgradeTiersCount})` : ''}
             </span>
           </button>
         </div>

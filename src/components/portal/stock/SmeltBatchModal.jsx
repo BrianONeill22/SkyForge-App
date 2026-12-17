@@ -3,12 +3,12 @@ import { Flame, Minus, Plus } from 'lucide-react';
 import { useForgeLedgerContext } from '../../../context/ForgeContext';
 import Modal from '../../common/Modal';
 
-export default function SmeltBatchModal({ initialIngotId, onClose }) {
+export default function SmeltBatchModal({ initialIngotId, initialQty = 1, onClose }) {
   const { smeltableVaultIngots, materialMap, smeltBatch } = useForgeLedgerContext();
   const [ingotId, setIngotId] = useState(
     initialIngotId || smeltableVaultIngots[0]?.id || 'mat_iron_ingot'
   );
-  const [qty, setQty] = useState(1);
+  const [qty, setQty] = useState(() => Math.max(1, Math.floor(Number(initialQty) || 1)));
 
   const ingotsWithAvailability = useMemo(() => {
     return smeltableVaultIngots.map((ing) => {

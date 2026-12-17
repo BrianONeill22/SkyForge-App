@@ -1,53 +1,85 @@
 import { useCallback } from 'react';
+import { cloneDefaultWeaponUpgrades } from '../../utils/sanitizers';
 
 const MAX_UPGRADE_TIERS = 25;
 
 function makeTierId(index) {
-  return `tier_${Date.now()}_${index}_${Math.random().toString(36).slice(2, 6)}`;
+  return `upg_tier_${Date.now()}_${index}_${Math.random().toString(36).slice(2, 6)}`;
 }
 
-function createEmptyTier(index, customName = '') {
+function createTier(index, { name = '', qty = null } = {}) {
   return {
     id: makeTierId(index),
-    name: customName ? String(customName) : `Tier ${index + 1}`,
-    materials: [],
+    name: name ? String(name) : `Tier ${index + 1}`,
+    qty: Math.max(1, Math.floor(Number(qty ?? index + 1) || 1)),
+    materialId: '',
     customPrice: 0,
     useCustomPrice: false
   };
 }
 
 export function useWeaponUpgradeActions({ setWeaponUpgrades, showToast }) {
+  const setWeaponUpgradeDefaultMaterial = useCallback(
+    (materialId) => {
+      if (!materialId) return;
+      setWeaponUpgrades((prev) => ({
+        ...prev,
+        defaultMaterialId: String(materialId)
+      }));
+    },
+    [setWeaponUpgrades]
+  );
+
   const setWeaponUpgradeTierCount = useCallback(
-    (weaponId, rawCount, presetNames = null) => {
-      if (!weaponId) return;
+    (rawCount, presetNames = null) => {
       const count = Math.max(0, Math.min(MAX_UPGRADE_TIERS, Math.floor(Number(rawCount) || 0)));
-
       setWeaponUpgrades((prev) => {
-        if (count === 0) {
-          if (!prev[weaponId]) return prev;
-          const next = { ...prev };
-          delete next[weaponId];
-          return next;
-        }
-
-        const existingTiers = Array.isArray(prev[weaponId]?.tiers) ? prev[weaponId].tiers : [];
+        const existingTiers = Array.isArray(prev?.tiers) ? prev.tiers : [];
         let nextTiers;
+
         if (count < existingTiers.length) {
           nextTiers = existingTiers.slice(0, count);
         } else if (count > existingTiers.length) {
           nextTiers = [...existingTiers];
           for (let i = existingTiers.length; i < count; i += 1) {
+            const prevQty = nextTiers[i - 1]?.qty || 0;
             const suggestedName =
               Array.isArray(presetNames) && presetNames[i] ? presetNames[i] : `Tier ${i + 1}`;
-            nextTiers.push(createEmptyTier(i, suggestedName));
+            nextTiers.push(createTier(i, { name: suggestedName, qty: Math.max(1, prevQty + 1) }));
           }
+        } else if (Array.isArray(presetNames)) {
+          nextTiers = existingTiers.map((t, i) => ({
+            ...t,
+            name: presetNames[i] || t.name
+          }));
         } else {
           return prev;
         }
 
         return {
           ...prev,
-          [weaponId]: { tiers: nextTiers }
+          tiers: nextTiers
+        };
+      });
+    },
+    [setWeaponUpgrades]
+  );
+
+  const applyWeaponUpgradePreset = useCallback(
+    (presetNames) => {
+      if (!Array.isArray(presetNames) || presetNames.length === 0) return;
+      setWeaponUpgrades((prev) => {
+        const existing = Array.isArray(prev?.tiers) ? prev.tiers : [];
+        const nextTiers = presetNames.slice(0, MAX_UPGRADE_TIERS).map((name, idx) => {
+          const cur = existing[idx];
+          if (cur) {
+            return { ...cur, name };
+          }
+          return createTier(idx, { name, qty: idx + 1 });
+        });
+        return {
+          ...prev,
+          tiers: nextTiers
         };
       });
     },
@@ -55,18 +87,21 @@ export function useWeaponUpgradeActions({ setWeaponUpgrades, showToast }) {
   );
 
   const addWeaponUpgradeTier = useCallback(
-    (weaponId, customName = '') => {
-      if (!weaponId) return;
+    (customName = '') => {
       setWeaponUpgrades((prev) => {
-        const existingTiers = Array.isArray(prev[weaponId]?.tiers) ? prev[weaponId].tiers : [];
+        const existingTiers = Array.isArray(prev?.tiers) ? prev.tiers : [];
         if (existingTiers.length >= MAX_UPGRADE_TIERS) {
           showToast(`Maximum of ${MAX_UPGRADE_TIERS} upgrade tiers reached.`, 'error');
           return prev;
         }
-        const nextTier = createEmptyTier(existingTiers.length, customName);
+        const prevQty = existingTiers[existingTiers.length - 1]?.qty || 0;
+        const nextTier = createTier(existingTiers.length, {
+          name: customName,
+          qty: Math.max(1, prevQty + 1)
+        });
         return {
           ...prev,
-          [weaponId]: { tiers: [...existingTiers, nextTier] }
+          tiers: [...existingTiers, nextTier]
         };
       });
     },
@@ -74,19 +109,13 @@ export function useWeaponUpgradeActions({ setWeaponUpgrades, showToast }) {
   );
 
   const removeWeaponUpgradeTier = useCallback(
-    (weaponId, tierId) => {
-      if (!weaponId || !tierId) return;
+    (tierId) => {
+      if (!tierId) return;
       setWeaponUpgrades((prev) => {
-        const existingTiers = Array.isArray(prev[weaponId]?.tiers) ? prev[weaponId].tiers : [];
-        const nextTiers = existingTiers.filter((t) => t.id !== tierId);
-        if (nextTiers.length === 0) {
-          const next = { ...prev };
-          delete next[weaponId];
-          return next;
-        }
+        const existingTiers = Array.isArray(prev?.tiers) ? prev.tiers : [];
         return {
           ...prev,
-          [weaponId]: { tiers: nextTiers }
+          tiers: existingTiers.filter((t) => t.id !== tierId)
         };
       });
     },
@@ -94,18 +123,48 @@ export function useWeaponUpgradeActions({ setWeaponUpgrades, showToast }) {
   );
 
   const renameWeaponUpgradeTier = useCallback(
-    (weaponId, tierId, nextName) => {
-      if (!weaponId || !tierId) return;
+    (tierId, nextName) => {
+      if (!tierId) return;
       setWeaponUpgrades((prev) => {
-        const existingTiers = Array.isArray(prev[weaponId]?.tiers) ? prev[weaponId].tiers : [];
-        if (existingTiers.length === 0) return prev;
+        const existingTiers = Array.isArray(prev?.tiers) ? prev.tiers : [];
         return {
           ...prev,
-          [weaponId]: {
-            tiers: existingTiers.map((t) =>
-              t.id === tierId ? { ...t, name: String(nextName) } : t
-            )
-          }
+          tiers: existingTiers.map((t) => (t.id === tierId ? { ...t, name: String(nextName) } : t))
+        };
+      });
+    },
+    [setWeaponUpgrades]
+  );
+
+  const setWeaponUpgradeTierQty = useCallback(
+    (tierId, rawQty) => {
+      if (!tierId) return;
+      const qty = Math.max(1, Math.min(99999, Math.floor(Number(rawQty) || 1)));
+      setWeaponUpgrades((prev) => {
+        const existingTiers = Array.isArray(prev?.tiers) ? prev.tiers : [];
+        return {
+          ...prev,
+          tiers: existingTiers.map((t) => (t.id === tierId ? { ...t, qty } : t))
+        };
+      });
+    },
+    [setWeaponUpgrades]
+  );
+
+  const stepWeaponUpgradeTierQty = useCallback(
+    (tierId, delta) => {
+      if (!tierId) return;
+      const step = Math.trunc(Number(delta) || 0);
+      if (step === 0) return;
+      setWeaponUpgrades((prev) => {
+        const existingTiers = Array.isArray(prev?.tiers) ? prev.tiers : [];
+        return {
+          ...prev,
+          tiers: existingTiers.map((t) => {
+            if (t.id !== tierId) return t;
+            const nextQty = Math.max(1, Math.min(99999, (Number(t.qty) || 1) + step));
+            return { ...t, qty: nextQty };
+          })
         };
       });
     },
@@ -113,106 +172,16 @@ export function useWeaponUpgradeActions({ setWeaponUpgrades, showToast }) {
   );
 
   const setWeaponUpgradeTierMaterial = useCallback(
-    (weaponId, tierId, materialId, rawQty) => {
-      if (!weaponId || !tierId || !materialId) return;
-      const qty = Math.max(0, Math.floor(Number(rawQty) || 0));
+    (tierId, materialId) => {
+      if (!tierId) return;
+      const cleanId = String(materialId || '').trim();
       setWeaponUpgrades((prev) => {
-        const existingTiers = Array.isArray(prev[weaponId]?.tiers) ? prev[weaponId].tiers : [];
-        if (existingTiers.length === 0) return prev;
+        const existingTiers = Array.isArray(prev?.tiers) ? prev.tiers : [];
         return {
           ...prev,
-          [weaponId]: {
-            tiers: existingTiers.map((t) => {
-              if (t.id !== tierId) return t;
-              const list = Array.isArray(t.materials) ? t.materials : [];
-              const exists = list.some((m) => m.materialId === materialId);
-              let nextMats;
-              if (qty <= 0) {
-                nextMats = list.filter((m) => m.materialId !== materialId);
-              } else if (exists) {
-                nextMats = list.map((m) => (m.materialId === materialId ? { ...m, qty } : m));
-              } else {
-                nextMats = [...list, { materialId, qty }];
-              }
-              return { ...t, materials: nextMats };
-            })
-          }
-        };
-      });
-    },
-    [setWeaponUpgrades]
-  );
-
-  const stepWeaponUpgradeTierMaterial = useCallback(
-    (weaponId, tierId, materialId, delta) => {
-      if (!weaponId || !tierId || !materialId) return;
-      const step = Math.trunc(Number(delta) || 0);
-      if (step === 0) return;
-      setWeaponUpgrades((prev) => {
-        const existingTiers = Array.isArray(prev[weaponId]?.tiers) ? prev[weaponId].tiers : [];
-        if (existingTiers.length === 0) return prev;
-        return {
-          ...prev,
-          [weaponId]: {
-            tiers: existingTiers.map((t) => {
-              if (t.id !== tierId) return t;
-              const list = Array.isArray(t.materials) ? t.materials : [];
-              const existing = list.find((m) => m.materialId === materialId);
-              let nextMats;
-              if (existing) {
-                const nextQty = existing.qty + step;
-                nextMats =
-                  nextQty <= 0
-                    ? list.filter((m) => m.materialId !== materialId)
-                    : list.map((m) =>
-                        m.materialId === materialId ? { ...m, qty: nextQty } : m
-                      );
-              } else if (step > 0) {
-                nextMats = [...list, { materialId, qty: step }];
-              } else {
-                nextMats = list;
-              }
-              return { ...t, materials: nextMats };
-            })
-          }
-        };
-      });
-    },
-    [setWeaponUpgrades]
-  );
-
-  const swapWeaponUpgradeTierMaterial = useCallback(
-    (weaponId, tierId, oldMaterialId, newMaterialId) => {
-      if (!weaponId || !tierId || !oldMaterialId || !newMaterialId) return;
-      if (oldMaterialId === newMaterialId) return;
-      setWeaponUpgrades((prev) => {
-        const existingTiers = Array.isArray(prev[weaponId]?.tiers) ? prev[weaponId].tiers : [];
-        if (existingTiers.length === 0) return prev;
-        return {
-          ...prev,
-          [weaponId]: {
-            tiers: existingTiers.map((t) => {
-              if (t.id !== tierId) return t;
-              const list = Array.isArray(t.materials) ? t.materials : [];
-              const oldItem = list.find((m) => m.materialId === oldMaterialId);
-              if (!oldItem) return t;
-              const hasNew = list.some((m) => m.materialId === newMaterialId);
-              const nextMats = hasNew
-                ? list
-                    .filter((m) => m.materialId !== oldMaterialId)
-                    .map((m) =>
-                      m.materialId === newMaterialId
-                        ? { ...m, qty: m.qty + oldItem.qty }
-                        : m
-                    )
-                : list.map((m) =>
-                    m.materialId === oldMaterialId
-                      ? { ...m, materialId: newMaterialId }
-                      : m
-                  );
-              return { ...t, materials: nextMats };
-            })
-          }
+          tiers: existingTiers.map((t) =>
+            t.id === tierId ? { ...t, materialId: cleanId } : t
+          )
         };
       });
     },
@@ -220,19 +189,16 @@ export function useWeaponUpgradeActions({ setWeaponUpgrades, showToast }) {
   );
 
   const setWeaponUpgradeTierManualPrice = useCallback(
-    (weaponId, tierId, rawPrice) => {
-      if (!weaponId || !tierId) return;
+    (tierId, rawPrice) => {
+      if (!tierId) return;
       const val = Math.max(0, Math.round(Number(rawPrice) || 0));
       setWeaponUpgrades((prev) => {
-        const existingTiers = Array.isArray(prev[weaponId]?.tiers) ? prev[weaponId].tiers : [];
-        if (existingTiers.length === 0) return prev;
+        const existingTiers = Array.isArray(prev?.tiers) ? prev.tiers : [];
         return {
           ...prev,
-          [weaponId]: {
-            tiers: existingTiers.map((t) =>
-              t.id === tierId ? { ...t, customPrice: val, useCustomPrice: true } : t
-            )
-          }
+          tiers: existingTiers.map((t) =>
+            t.id === tierId ? { ...t, customPrice: val, useCustomPrice: true } : t
+          )
         };
       });
     },
@@ -240,18 +206,15 @@ export function useWeaponUpgradeActions({ setWeaponUpgrades, showToast }) {
   );
 
   const resetWeaponUpgradeTierAutoPrice = useCallback(
-    (weaponId, tierId) => {
-      if (!weaponId || !tierId) return;
+    (tierId) => {
+      if (!tierId) return;
       setWeaponUpgrades((prev) => {
-        const existingTiers = Array.isArray(prev[weaponId]?.tiers) ? prev[weaponId].tiers : [];
-        if (existingTiers.length === 0) return prev;
+        const existingTiers = Array.isArray(prev?.tiers) ? prev.tiers : [];
         return {
           ...prev,
-          [weaponId]: {
-            tiers: existingTiers.map((t) =>
-              t.id === tierId ? { ...t, useCustomPrice: false } : t
-            )
-          }
+          tiers: existingTiers.map((t) =>
+            t.id === tierId ? { ...t, useCustomPrice: false } : t
+          )
         };
       });
       showToast('Reset tier price back to auto-calculated margin.');
@@ -259,64 +222,23 @@ export function useWeaponUpgradeActions({ setWeaponUpgrades, showToast }) {
     [setWeaponUpgrades, showToast]
   );
 
-  const copyWeaponUpgradePlan = useCallback(
-    (sourceWeaponId, targetWeaponId, sourceWeaponName = '') => {
-      if (!sourceWeaponId || !targetWeaponId || sourceWeaponId === targetWeaponId) return;
-      setWeaponUpgrades((prev) => {
-        const sourceTiers = Array.isArray(prev[sourceWeaponId]?.tiers)
-          ? prev[sourceWeaponId].tiers
-          : [];
-        if (sourceTiers.length === 0) return prev;
-        const clonedTiers = sourceTiers.map((t, idx) => ({
-          id: makeTierId(idx),
-          name: t.name,
-          materials: (t.materials || []).map((m) => ({ ...m })),
-          customPrice: t.customPrice || 0,
-          useCustomPrice: Boolean(t.useCustomPrice)
-        }));
-        return {
-          ...prev,
-          [targetWeaponId]: { tiers: clonedTiers }
-        };
-      });
-      showToast(
-        sourceWeaponName
-          ? `Copied upgrade tiers from ${sourceWeaponName}.`
-          : 'Copied weapon upgrade tiers.'
-      );
-    },
-    [setWeaponUpgrades, showToast]
-  );
-
-  const clearWeaponUpgradePlan = useCallback(
-    (weaponId, weaponName = '') => {
-      if (!weaponId) return;
-      setWeaponUpgrades((prev) => {
-        if (!prev[weaponId]) return prev;
-        const next = { ...prev };
-        delete next[weaponId];
-        return next;
-      });
-      showToast(
-        weaponName
-          ? `Cleared upgrade tiers for ${weaponName}.`
-          : 'Cleared weapon upgrade tiers.'
-      );
-    },
-    [setWeaponUpgrades, showToast]
-  );
+  const resetWeaponUpgradesToDefault = useCallback(() => {
+    setWeaponUpgrades(cloneDefaultWeaponUpgrades());
+    showToast('Reset weapon upgrade tiers to defaults.');
+  }, [setWeaponUpgrades, showToast]);
 
   return {
+    setWeaponUpgradeDefaultMaterial,
     setWeaponUpgradeTierCount,
+    applyWeaponUpgradePreset,
     addWeaponUpgradeTier,
     removeWeaponUpgradeTier,
     renameWeaponUpgradeTier,
+    setWeaponUpgradeTierQty,
+    stepWeaponUpgradeTierQty,
     setWeaponUpgradeTierMaterial,
-    stepWeaponUpgradeTierMaterial,
-    swapWeaponUpgradeTierMaterial,
     setWeaponUpgradeTierManualPrice,
     resetWeaponUpgradeTierAutoPrice,
-    copyWeaponUpgradePlan,
-    clearWeaponUpgradePlan
+    resetWeaponUpgradesToDefault
   };
 }

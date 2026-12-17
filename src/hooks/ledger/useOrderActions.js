@@ -11,7 +11,11 @@ export function getOrderItems(ord) {
       subCategory: line.subCategory || '',
       qty: Math.max(1, Number(line.qty) || 1),
       agreedUnitPrice: Number(line.agreedUnitPrice) || 0,
-      unitCost: Number(line.unitCost) || 0
+      unitCost: Number(line.unitCost) || 0,
+      totalMaterialsMap:
+        line.totalMaterialsMap && typeof line.totalMaterialsMap === 'object'
+          ? line.totalMaterialsMap
+          : null
     }));
   }
   return [
@@ -22,7 +26,11 @@ export function getOrderItems(ord) {
       subCategory: ord.subCategory || '',
       qty: Math.max(1, Number(ord.qty) || 1),
       agreedUnitPrice: Number(ord.agreedUnitPrice) || 0,
-      unitCost: Number(ord.unitCost) || 0
+      unitCost: Number(ord.unitCost) || 0,
+      totalMaterialsMap:
+        ord.totalMaterialsMap && typeof ord.totalMaterialsMap === 'object'
+          ? ord.totalMaterialsMap
+          : null
     }
   ];
 }
@@ -89,7 +97,8 @@ export function useOrderActions({
             subCategory: item.subCategory || '',
             qty,
             agreedUnitPrice,
-            unitCost: Number(item.materialCost) || 0
+            unitCost: Number(item.materialCost) || 0,
+            ...(item.totalMaterialsMap ? { totalMaterialsMap: item.totalMaterialsMap } : {})
           };
         })
         .filter(Boolean);
@@ -239,6 +248,11 @@ export function useOrderActions({
                 (materialDeductions[matId] || 0) + (Number(perUnit) || 0) * unitsToForge;
             });
           }
+        } else if (line.totalMaterialsMap) {
+          Object.entries(line.totalMaterialsMap).forEach(([matId, perUnit]) => {
+            materialDeductions[matId] =
+              (materialDeductions[matId] || 0) + (Number(perUnit) || 0) * qty;
+          });
         }
 
         newSaleRecords.push({

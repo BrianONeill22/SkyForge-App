@@ -57,39 +57,118 @@ export function sanitizeMaterialsArray(list) {
     }));
 }
 
-export function sanitizeWeaponUpgradesMap(raw) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-  const clean = {};
-  Object.entries(raw).forEach(([weaponId, config]) => {
-    if (!weaponId || !config || typeof config !== 'object') return;
-    const rawTiers = Array.isArray(config.tiers) ? config.tiers : [];
-    const tiers = rawTiers
-      .filter((t) => t && typeof t === 'object')
-      .map((t, idx) => {
-        const mergedMats = new Map();
-        (Array.isArray(t.materials) ? t.materials : []).forEach((m) => {
-          if (!m || typeof m !== 'object' || !m.materialId) return;
-          const qty = Math.max(0, Math.floor(Number(m.qty) || 0));
-          if (qty <= 0) return;
-          mergedMats.set(m.materialId, (mergedMats.get(m.materialId) || 0) + qty);
-        });
-        return {
-          id: String(t.id || `tier_${idx + 1}`),
-          name: String(t.name || `Tier ${idx + 1}`),
-          materials: Array.from(mergedMats.entries()).map(([materialId, qty]) => ({
-            materialId,
-            qty
-          })),
-          customPrice: Math.max(0, Math.round(Number(t.customPrice) || 0)),
-          useCustomPrice: Boolean(t.useCustomPrice)
-        };
-      });
-    if (tiers.length > 0) {
-      clean[weaponId] = { tiers };
+export const DEFAULT_WEAPON_UPGRADES = {
+  defaultMaterialId: 'mat_iron_ingot',
+  tiers: [
+    {
+      id: 'upg_tier_1',
+      name: 'Tier 1',
+      qty: 1,
+      materialId: '',
+      customPrice: 0,
+      useCustomPrice: false
+    },
+    {
+      id: 'upg_tier_2',
+      name: 'Tier 2',
+      qty: 2,
+      materialId: '',
+      customPrice: 0,
+      useCustomPrice: false
+    },
+    {
+      id: 'upg_tier_3',
+      name: 'Tier 3',
+      qty: 3,
+      materialId: '',
+      customPrice: 0,
+      useCustomPrice: false
+    },
+    {
+      id: 'upg_tier_4',
+      name: 'Tier 4',
+      qty: 4,
+      materialId: '',
+      customPrice: 0,
+      useCustomPrice: false
     }
-  });
-  return clean;
+  ]
+};
+
+export function cloneDefaultWeaponUpgrades() {
+  return {
+    defaultMaterialId: DEFAULT_WEAPON_UPGRADES.defaultMaterialId,
+    tiers: DEFAULT_WEAPON_UPGRADES.tiers.map((t) => ({ ...t }))
+  };
 }
+
+function sanitizeUpgradeTierList(rawTiers) {
+  return (Array.isArray(rawTiers) ? rawTiers : [])
+    .filter((t) => t && typeof t === 'object')
+    .slice(0, 25)
+    .map((t, idx) => {
+      // Support migrating legacy per-tier materials[] array into single materialId + qty
+      const legacyFirstMat =
+        Array.isArray(t.materials) && t.materials.length > 0 && t.materials[0]
+          ? t.materials[0]
+          : null;
+      const rawQty = t.qty !== undefined ? t.qty : legacyFirstMat?.qty;
+      const qty = Math.max(1, Math.floor(Number(rawQty) || 1));
+      const materialId =
+        typeof t.materialId === 'string'
+          ? t.materialId.trim()
+          : legacyFirstMat?.materialId
+          ? String(legacyFirstMat.materialId).trim()
+          : '';
+      return {
+        id: String(t.id || `upg_tier_${idx + 1}`),
+        name: String(t.name || `Tier ${idx + 1}`),
+        qty,
+        materialId,
+        customPrice: Math.max(0, Math.round(Number(t.customPrice) || 0)),
+        useCustomPrice: Boolean(t.useCustomPrice)
+      };
+    });
+}
+
+export function sanitizeWeaponUpgrades(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return cloneDefaultWeaponUpgrades();
+  }
+
+  // New bench-level shape: { defaultMaterialId, tiers: [...] }
+  if (Array.isArray(raw.tiers)) {
+    return {
+      defaultMaterialId:
+        typeof raw.defaultMaterialId === 'string' && raw.defaultMaterialId.trim()
+          ? raw.defaultMaterialId.trim()
+          : DEFAULT_WEAPON_UPGRADES.defaultMaterialId,
+      tiers: sanitizeUpgradeTierList(raw.tiers)
+    };
+  }
+
+  // Legacy per-weapon map shape: { [weaponId]: { tiers: [...] } }
+  const legacyEntries = Object.values(raw).filter(
+    (cfg) => cfg && typeof cfg === 'object' && Array.isArray(cfg.tiers) && cfg.tiers.length > 0
+  );
+  if (legacyEntries.length > 0) {
+    const firstTiers = sanitizeUpgradeTierList(legacyEntries[0].tiers);
+    const detectedDefault =
+      firstTiers.find((t) => t.materialId)?.materialId ||
+      DEFAULT_WEAPON_UPGRADES.defaultMaterialId;
+    return {
+      defaultMaterialId: detectedDefault,
+      tiers: firstTiers.map((t) => ({
+        ...t,
+        materialId: t.materialId === detectedDefault ? '' : t.materialId
+      }))
+    };
+  }
+
+  return cloneDefaultWeaponUpgrades();
+}
+
+export const sanitizeWeaponUpgradesMap = sanitizeWeaponUpgrades;
 
 export function mergeMissingSeedPack({
   materials,

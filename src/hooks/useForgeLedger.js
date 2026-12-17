@@ -10,7 +10,8 @@ import {
 import {
   sanitizeCatalogArray,
   sanitizeMaterialsArray,
-  sanitizeWeaponUpgradesMap,
+  sanitizeWeaponUpgrades,
+  cloneDefaultWeaponUpgrades,
   mergeMissingSeedPack
 } from '../utils/sanitizers';
 import { extractArmorPieceInfo, syncAutoArmorSets } from '../utils/armorSets';
@@ -95,7 +96,7 @@ export function useForgeLedger({ showToast }) {
   const [orders, setOrders] = useState(() => readLocalLedger('orders', []));
   const [managedUsers, setManagedUsers] = useState(() => readLocalLedger('managedUsers', []));
   const [weaponUpgrades, setWeaponUpgrades] = useState(() =>
-    sanitizeWeaponUpgradesMap(readLocalLedger('weaponUpgrades', {}))
+    sanitizeWeaponUpgrades(readLocalLedger('weaponUpgrades', null))
   );
 
   const ledgerSnapshot = useMemo(
@@ -278,7 +279,7 @@ export function useForgeLedger({ showToast }) {
     if (Array.isArray(data.orders)) setOrders(data.orders);
     if (Array.isArray(data.managedUsers)) setManagedUsers(data.managedUsers);
     if (data.weaponUpgrades && typeof data.weaponUpgrades === 'object') {
-      setWeaponUpgrades(sanitizeWeaponUpgradesMap(data.weaponUpgrades));
+      setWeaponUpgrades(sanitizeWeaponUpgrades(data.weaponUpgrades));
     }
   }, []);
 
@@ -297,7 +298,7 @@ export function useForgeLedger({ showToast }) {
     setPurchases([]);
     setOrders([]);
     setManagedUsers([]);
-    setWeaponUpgrades({});
+    setWeaponUpgrades(cloneDefaultWeaponUpgrades());
     showToast('Forge wiped to a clean slate!');
   }, [showToast]);
 
@@ -352,17 +353,61 @@ export function useForgeLedger({ showToast }) {
     showToast
   });
 
-  const deleteCatalogItemWithCleanup = useCallback(
-    (itemId) => {
-      catalogActions.deleteCatalogItem(itemId);
-      setWeaponUpgrades((prev) => {
-        if (!prev[itemId]) return prev;
-        const next = { ...prev };
-        delete next[itemId];
-        return next;
-      });
+  const forgeItemToStock = useCallback(
+    (itemOrId, rawQty = 1) => {
+      const target =
+        typeof itemOrId === 'string'
+          ? enrichedCatalog.find((c) => c.id === itemOrId)
+          : itemOrId;
+      if (!target?.id) return false;
+
+      const qty = Math.max(1, Math.floor(Number(rawQty) || 1));
+      const reqEntries = Object.entries(target.totalMaterialsMap || {}).filter(
+        ([, perUnit]) => (Number(perUnit) || 0) > 0
+      );
+
+      const shortages = reqEntries
+        .map(([matId, perUnit]) => {
+          const mat = materialMap[matId];
+          const needed = perUnit * qty;
+          const have = Math.max(0, Number(mat?.stock) || 0);
+          return have < needed
+            ? `${mat?.name || matId} (need ${needed}, have ${have})`
+            : null;
+        })
+        .filter(Boolean);
+
+      if (shortages.length > 0) {
+        showToast(`Not enough Vault materials to forge: ${shortages.join(', ')}`, 'error');
+        return false;
+      }
+
+      if (reqEntries.length > 0) {
+        const deductions = {};
+        reqEntries.forEach(([matId, perUnit]) => {
+          deductions[matId] = perUnit * qty;
+        });
+        setMaterials((prev) =>
+          prev.map((m) =>
+            deductions[m.id]
+              ? { ...m, stock: Math.max(0, (Number(m.stock) || 0) - deductions[m.id]) }
+              : m
+          )
+        );
+      }
+
+      setCatalogItems((prev) =>
+        prev.map((c) =>
+          c.id === target.id ? { ...c, stock: (Number(c.stock) || 0) + qty } : c
+        )
+      );
+
+      showToast(
+        `Forged ${qty}× ${target.name} into Armory stock & deducted Vault materials!`
+      );
+      return true;
     },
-    [catalogActions]
+    [enrichedCatalog, materialMap, showToast]
   );
 
   return {
@@ -393,9 +438,9 @@ export function useForgeLedger({ showToast }) {
     sevenDayChartData,
     applyLedgerData,
     resetForgeToCleanSlate,
+    forgeItemToStock,
     ...materialActions,
     ...catalogActions,
-    deleteCatalogItem: deleteCatalogItemWithCleanup,
     ...transactionActions,
     ...orderActions,
     ...accountActions,

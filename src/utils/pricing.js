@@ -147,6 +147,161 @@ export function calculateAutoSellPrice(
   return roundToNearestFive(cost * (1 + (Number(profitMarginPct) || 0) / 100));
 }
 
+export function resolveWeaponUpgradeTiers({
+  tiers = [],
+  activeMaterialId = '',
+  materialMap = {},
+  profitMarginPct = 0,
+  lowCostThreshold = 50,
+  lowCostFlatProfit = 0
+}) {
+  let runningCost = 0;
+  let runningSell = 0;
+  const runningMaterialsMap = {};
+
+  return (Array.isArray(tiers) ? tiers : []).map((tier, index) => {
+    const qty = Math.max(1, Math.floor(Number(tier.qty) || 1));
+    const hasOwnMaterial = Boolean(tier.materialId && materialMap[tier.materialId]);
+    const effectiveMaterialId = hasOwnMaterial ? tier.materialId : activeMaterialId;
+    const material = effectiveMaterialId ? materialMap[effectiveMaterialId] || null : null;
+    const unitPrice = Number(material?.buyPrice) || 0;
+    const materialCost = Math.round(unitPrice * qty);
+    const autoSellPrice = calculateAutoSellPrice(
+      materialCost,
+      profitMarginPct,
+      lowCostThreshold,
+      lowCostFlatProfit,
+      { category: 'Weapons' }
+    );
+    const sellPrice = tier.useCustomPrice
+      ? Math.max(0, Math.round(Number(tier.customPrice) || 0))
+      : autoSellPrice;
+    const profit = sellPrice - materialCost;
+
+    runningCost += materialCost;
+    runningSell += sellPrice;
+    if (effectiveMaterialId) {
+      runningMaterialsMap[effectiveMaterialId] =
+        (runningMaterialsMap[effectiveMaterialId] || 0) + qty;
+    }
+
+    return {
+      ...tier,
+      index,
+      qty,
+      hasOwnMaterial,
+      effectiveMaterialId,
+      material,
+      materialName: material?.name || 'Select Material',
+      unitPrice,
+      vaultStock: Number(material?.stock) || 0,
+      materialCost,
+      autoSellPrice,
+      sellPrice,
+      profit,
+      totalMaterialsMap: effectiveMaterialId ? { [effectiveMaterialId]: qty } : {},
+      cumulativeCost: runningCost,
+      cumulativeSellPrice: runningSell,
+      cumulativeProfit: runningSell - runningCost,
+      cumulativeMaterialsMap: { ...runningMaterialsMap }
+    };
+  });
+}
+
+export function summarizeUpgradeSlice(enrichedTiers = [], fromLevel = 0, toLevel = 0) {
+  const safeFrom = Math.max(0, Math.min(enrichedTiers.length, Math.floor(Number(fromLevel) || 0)));
+  const safeTo = Math.max(safeFrom, Math.min(enrichedTiers.length, Math.floor(Number(toLevel) || 0)));
+  const includedTiers = enrichedTiers.slice(safeFrom, safeTo);
+
+  const materialsMap = {};
+  const materialLinesMap = new Map();
+  let materialCost = 0;
+  let sellPrice = 0;
+
+  includedTiers.forEach((tier) => {
+    materialCost += tier.materialCost;
+    sellPrice += tier.sellPrice;
+    if (tier.effectiveMaterialId) {
+      materialsMap[tier.effectiveMaterialId] =
+        (materialsMap[tier.effectiveMaterialId] || 0) + tier.qty;
+      const existing = materialLinesMap.get(tier.effectiveMaterialId);
+      if (existing) {
+        existing.qty += tier.qty;
+      } else {
+        materialLinesMap.set(tier.effectiveMaterialId, {
+          materialId: tier.effectiveMaterialId,
+          name: tier.materialName,
+          qty: tier.qty,
+          unitPrice: tier.unitPrice,
+          vaultStock: tier.vaultStock
+        });
+      }
+    }
+  });
+
+  return {
+    fromLevel: safeFrom,
+    toLevel: safeTo,
+    includedTiers,
+    materialCost,
+    sellPrice,
+    profit: sellPrice - materialCost,
+    totalMaterialsMap: materialsMap,
+    materialLines: Array.from(materialLinesMap.values())
+  };
+}
+
+export function guessUpgradeMaterialForWeapon(weapon, resolvedMaterials = []) {
+  if (!weapon || !Array.isArray(resolvedMaterials) || resolvedMaterials.length === 0) return '';
+
+  const byId = new Map(resolvedMaterials.map((m) => [m.id, m]));
+  // 1. Prefer primary ingot or non-strap material from the weapon's own forging recipe
+  const recipeMats = (weapon.recipe || [])
+    .map((r) => ({ ...r, mat: byId.get(r.materialId) }))
+    .filter((r) => r.mat);
+
+  const primaryIngot = recipeMats.find(
+    (r) => r.mat.category === 'Smelted Ingots' || String(r.mat.id).endsWith('_ingot')
+  );
+  if (primaryIngot) return primaryIngot.materialId;
+
+  const nonStrapMat = recipeMats.find(
+    (r) => !/leather\s*strips|firewood/i.test(r.mat.name || '')
+  );
+  if (nonStrapMat) return nonStrapMat.materialId;
+
+  // 2. Fallback: match by weapon subCategory / name keywords
+  const hint = `${weapon.subCategory || ''} ${weapon.name || ''}`.toLowerCase();
+  const keywordMap = [
+    ['ebony', 'mat_ebony_ingot'],
+    ['daedric', 'mat_ebony_ingot'],
+    ['glass', 'mat_malachite_ingot'],
+    ['malachite', 'mat_malachite_ingot'],
+    ['elven', 'mat_moonstone_ingot'],
+    ['moonstone', 'mat_moonstone_ingot'],
+    ['orichalcum', 'mat_orichalcum_ingot'],
+    ['orcish', 'mat_orichalcum_ingot'],
+    ['dwarven', 'mat_dwarven_ingot'],
+    ['dwemer', 'mat_dwarven_ingot'],
+    ['quicksilver', 'mat_quicksilver_ingot'],
+    ['nordic', 'mat_quicksilver_ingot'],
+    ['stalhrim', 'mat_stalhrim_ingot'],
+    ['silver', 'mat_silver_ingot'],
+    ['corundum', 'mat_corundum_ingot'],
+    ['steel', 'mat_steel_ingot'],
+    ['iron', 'mat_iron_ingot'],
+    ['dragon', 'mat_dragon_scales'],
+    ['leather', 'mat_leather'],
+    ['hide', 'mat_leather']
+  ];
+  for (const [token, matId] of keywordMap) {
+    if (hint.includes(token) && byId.has(matId)) {
+      return matId;
+    }
+  }
+  return '';
+}
+
 export function distributeTotalAcrossLines(lines = [], rawTargetTotal = 0) {
   const target = Math.max(0, Math.round(Number(rawTargetTotal) || 0));
   if (!Array.isArray(lines) || lines.length === 0) return [];

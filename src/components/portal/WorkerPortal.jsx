@@ -8,6 +8,7 @@ import {
   PackagePlus,
   Scroll,
   ScrollText,
+  TrendingUp,
   Users
 } from 'lucide-react';
 import {
@@ -23,6 +24,7 @@ import {
 import { isRoutineLowStock } from '../../utils/rareMaterials';
 import DashboardTab from './dashboard/DashboardTab';
 import OrdersTab from './orders/OrdersTab';
+import ForgeAdvisorTab from './advisor/ForgeAdvisorTab';
 import StockTab from './stock/StockTab';
 import PricingTab from './pricing/PricingTab';
 import ProfilesTab from './profiles/ProfilesTab';
@@ -35,6 +37,7 @@ import RecordPurchaseModal from './dashboard/RecordPurchaseModal';
 const WORKER_TABS = [
   { id: 'dashboard', label: 'Sales & Ledger', shortLabel: 'Ledger', icon: Coins },
   { id: 'orders', label: 'Customer Orders', shortLabel: 'Orders', icon: Scroll },
+  { id: 'advisor', label: 'Forge Advisor', shortLabel: 'Advisor', icon: TrendingUp },
   { id: 'stock', label: 'Vault & Materials', shortLabel: 'Vault', icon: Package },
   { id: 'pricing', label: 'Armory & Recipes', shortLabel: 'Armory', icon: Hammer },
   { id: 'profiles', label: 'Guild & Admin', shortLabel: 'Guild', icon: Users }
@@ -67,6 +70,7 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
     enrichedCatalog,
     orders,
     resolvedMaterials,
+    materialMap,
     smeltableVaultIngots
   } = useForgeLedgerContext();
   const { showToast } = useForgeToast();
@@ -75,7 +79,7 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
   const [showSmeltRecipesModal, setShowSmeltRecipesModal] = useState(false);
   const [showRecordSaleModal, setShowRecordSaleModal] = useState(false);
   const [purchaseDraft, setPurchaseDraft] = useState(null);
-  const [smeltModalIngotId, setSmeltModalIngotId] = useState(null);
+  const [smeltModalState, setSmeltModalState] = useState(null); // null | { ingotId, qty }
   const [parchmentModalOpts, setParchmentModalOpts] = useState(null);
 
   const handleGenerateParchment = useCallback(async () => {
@@ -133,15 +137,27 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
   const tabBadges = useMemo(() => {
     const pendingOrdersCount = orders.filter((o) => o.status === 'pending').length;
     const lowStockCount = resolvedMaterials.filter((m) => isRoutineLowStock(m)).length;
+    const readyToSmeltCount = smeltableVaultIngots.filter((ing) => {
+      const reqs = ing.smeltRecipe || [];
+      if (reqs.length === 0) return false;
+      const canSmelt = reqs.every((r) => (Number(materialMap[r.materialId]?.stock) || 0) >= r.qty);
+      if (!canSmelt) return false;
+      const target = Number(ing.lowThreshold) || 0;
+      return target > 0 && (Number(ing.stock) || 0) < target;
+    }).length;
     return {
       orders: pendingOrdersCount,
+      advisor: readyToSmeltCount,
       stock: lowStockCount
     };
-  }, [orders, resolvedMaterials]);
+  }, [orders, resolvedMaterials, smeltableVaultIngots, materialMap]);
 
   const handleOpenSmeltBatch = useCallback(
-    (ingotId) => {
-      setSmeltModalIngotId(ingotId || smeltableVaultIngots[0]?.id || 'mat_iron_ingot');
+    (ingotId, qty = 1) => {
+      setSmeltModalState({
+        ingotId: ingotId || smeltableVaultIngots[0]?.id || 'mat_iron_ingot',
+        qty: Math.max(1, Math.floor(Number(qty) || 1))
+      });
     },
     [smeltableVaultIngots]
   );
@@ -329,6 +345,13 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
             />
           )}
           {activeTab === 'orders' && <OrdersTab />}
+          {activeTab === 'advisor' && (
+            <ForgeAdvisorTab
+              onOpenSmeltBatch={handleOpenSmeltBatch}
+              onOpenBuyDraft={setPurchaseDraft}
+              onGenerateParchment={handleGenerateParchment}
+            />
+          )}
           {activeTab === 'stock' && (
             <StockTab
               onOpenSmeltRecipes={() => setShowSmeltRecipesModal(true)}
@@ -345,12 +368,12 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
         </div>
       </div>
 
-      {/* Mobile & Tablet Sticky Bottom Tab Bar (5 crisp tabs) */}
+      {/* Mobile & Tablet Sticky Bottom Tab Bar (6 crisp tabs) */}
       <nav
         aria-label="Mobile portal navigation"
         className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#111114]/95 backdrop-blur-md border-t border-zinc-800/90 px-2 py-1.5 shadow-2xl shadow-black/60"
       >
-        <div className="grid grid-cols-5 gap-1 max-w-2xl mx-auto">
+        <div className="grid grid-cols-6 gap-1 max-w-2xl mx-auto">
           {WORKER_TABS.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -393,10 +416,11 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
           onClose={() => setPurchaseDraft(null)}
         />
       )}
-      {smeltModalIngotId && canEditStock && (
+      {smeltModalState && canEditStock && (
         <SmeltBatchModal
-          initialIngotId={smeltModalIngotId}
-          onClose={() => setSmeltModalIngotId(null)}
+          initialIngotId={smeltModalState.ingotId}
+          initialQty={smeltModalState.qty}
+          onClose={() => setSmeltModalState(null)}
         />
       )}
       {showSmeltRecipesModal && (
