@@ -287,9 +287,12 @@ export function buildTopNeededSupplies({
   enrichedCatalog = [],
   resolvedMaterials = [],
   maxItems = 12,
-  variationId = 'all'
+  variationId = 'all',
+  parchmentPriceModes = {}
 }) {
   const variation = getParchmentVariation(variationId);
+  const priceModes =
+    parchmentPriceModes && typeof parchmentPriceModes === 'object' ? parchmentPriceModes : {};
 
   // Lookup catalog fallback prices in case a material's Vault buyPrice is 0 but its Catalog price was set
   const catalogById = {};
@@ -328,15 +331,19 @@ export function buildTopNeededSupplies({
       const stock = Number(m.stock) || 0;
       const min = Math.max(1, Number(m.lowThreshold ?? 5));
       const needQty = getSuggestedRestockQty(m, 0);
-      const unitPrice = resolveMyUnitPrice(m);
+      const rawUnitPrice = resolveMyUnitPrice(m);
+      const askAtForge = priceModes[m.id] === 'ask';
+      const unitPrice = askAtForge ? 0 : rawUnitPrice;
       return {
         matId: m.id,
         name: m.name,
         category: m.category || '',
         needQty,
         currentStock: stock,
+        rawUnitPrice,
+        askAtForge,
         unitPrice,
-        estGold: Math.round(needQty * unitPrice),
+        estGold: askAtForge ? 0 : Math.round(needQty * rawUnitPrice),
         priority: stock === 0 ? 'urgent' : stock <= Math.ceil(min / 2) ? 'high' : 'normal'
       };
     })
@@ -365,12 +372,18 @@ export function buildTopNeededSupplies({
 
   const openBountyItems = resolvedMaterials
     .filter((m) => isOpenBountyMaterial(m) && matchesParchmentVariationBounty(m, variation.id))
-    .map((m) => ({
-      matId: m.id,
-      name: m.name,
-      category: m.category || '',
-      unitPrice: resolveMyUnitPrice(m)
-    }))
+    .map((m) => {
+      const rawUnitPrice = resolveMyUnitPrice(m);
+      const askAtForge = priceModes[m.id] === 'ask';
+      return {
+        matId: m.id,
+        name: m.name,
+        category: m.category || '',
+        rawUnitPrice,
+        askAtForge,
+        unitPrice: askAtForge ? 0 : rawUnitPrice
+      };
+    })
     .sort((a, b) => {
       const ia = orderList.indexOf(a.matId);
       const ib = orderList.indexOf(b.matId);
@@ -390,8 +403,11 @@ export function buildTopNeededSupplies({
   const totalEstGold = sliced.reduce((s, r) => s + r.estGold, 0);
 
   const unpricedCount =
-    sliced.filter((r) => r.unitPrice <= 0).length +
-    openBountyItems.filter((r) => r.unitPrice <= 0).length;
+    sliced.filter((r) => !r.askAtForge && r.rawUnitPrice <= 0).length +
+    openBountyItems.filter((r) => !r.askAtForge && r.rawUnitPrice <= 0).length;
+  const askAtForgeCount =
+    sliced.filter((r) => r.askAtForge).length +
+    openBountyItems.filter((r) => r.askAtForge).length;
 
   return {
     variationId: variation.id,
@@ -403,6 +419,7 @@ export function buildTopNeededSupplies({
     totalUnits,
     totalEstGold,
     unpricedCount,
+    askAtForgeCount,
     sourceLabel,
     hasLowStock: lowStockRows.length > 0
   };
@@ -1080,7 +1097,7 @@ export function buildParchmentInGameText({
     const bountyList = openBountyItems
       .map((b) => {
         if (!showPrices) return b.name;
-        return b.unitPrice > 0 ? `${b.name} (${b.unitPrice}g/ea)` : `${b.name} (Ask)`;
+        return b.unitPrice > 0 ? `${b.name} (${b.unitPrice}g/ea)` : `${b.name} (Ask at Forge)`;
       })
       .join(', ');
     lines.push(`Open Bounty (Any Qty): ${bountyList}`);

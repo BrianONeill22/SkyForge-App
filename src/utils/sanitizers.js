@@ -170,6 +170,18 @@ export function sanitizeWeaponUpgrades(raw) {
 
 export const sanitizeWeaponUpgradesMap = sanitizeWeaponUpgrades;
 
+export function sanitizeParchmentPriceModes(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const clean = {};
+  Object.entries(raw).forEach(([matId, mode]) => {
+    if (!matId) return;
+    if (mode === 'ask') {
+      clean[String(matId)] = 'ask';
+    }
+  });
+  return clean;
+}
+
 export function mergeMissingSeedPack({
   materials,
   catalogItems,

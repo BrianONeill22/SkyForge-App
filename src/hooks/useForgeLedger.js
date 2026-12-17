@@ -11,6 +11,7 @@ import {
   sanitizeCatalogArray,
   sanitizeMaterialsArray,
   sanitizeWeaponUpgrades,
+  sanitizeParchmentPriceModes,
   cloneDefaultWeaponUpgrades,
   mergeMissingSeedPack
 } from '../utils/sanitizers';
@@ -98,6 +99,9 @@ export function useForgeLedger({ showToast }) {
   const [weaponUpgrades, setWeaponUpgrades] = useState(() =>
     sanitizeWeaponUpgrades(readLocalLedger('weaponUpgrades', null))
   );
+  const [parchmentPriceModes, setParchmentPriceModes] = useState(() =>
+    sanitizeParchmentPriceModes(readLocalLedger('parchmentPriceModes', {}))
+  );
 
   const ledgerSnapshot = useMemo(
     () => ({
@@ -115,6 +119,7 @@ export function useForgeLedger({ showToast }) {
       orders,
       managedUsers,
       weaponUpgrades,
+      parchmentPriceModes,
       seedCatalogPackVersion
     }),
     [
@@ -132,6 +137,7 @@ export function useForgeLedger({ showToast }) {
       orders,
       managedUsers,
       weaponUpgrades,
+      parchmentPriceModes,
       seedCatalogPackVersion
     ]
   );
@@ -281,6 +287,9 @@ export function useForgeLedger({ showToast }) {
     if (data.weaponUpgrades && typeof data.weaponUpgrades === 'object') {
       setWeaponUpgrades(sanitizeWeaponUpgrades(data.weaponUpgrades));
     }
+    if (data.parchmentPriceModes && typeof data.parchmentPriceModes === 'object') {
+      setParchmentPriceModes(sanitizeParchmentPriceModes(data.parchmentPriceModes));
+    }
   }, []);
 
   const resetForgeToCleanSlate = useCallback(() => {
@@ -299,6 +308,7 @@ export function useForgeLedger({ showToast }) {
     setOrders([]);
     setManagedUsers([]);
     setWeaponUpgrades(cloneDefaultWeaponUpgrades());
+    setParchmentPriceModes({});
     showToast('Forge wiped to a clean slate!');
   }, [showToast]);
 
@@ -353,6 +363,36 @@ export function useForgeLedger({ showToast }) {
     showToast
   });
 
+  const setParchmentMaterialPriceMode = useCallback((materialId, mode) => {
+    if (!materialId) return;
+    setParchmentPriceModes((prev) => {
+      if (mode === 'ask') {
+        if (prev[materialId] === 'ask') return prev;
+        return { ...prev, [materialId]: 'ask' };
+      }
+      if (!prev[materialId]) return prev;
+      const next = { ...prev };
+      delete next[materialId];
+      return next;
+    });
+  }, []);
+
+  const setBatchParchmentPriceModes = useCallback((materialIds = [], mode = 'gold') => {
+    if (!Array.isArray(materialIds) || materialIds.length === 0) return;
+    setParchmentPriceModes((prev) => {
+      const next = { ...prev };
+      materialIds.forEach((id) => {
+        if (!id) return;
+        if (mode === 'ask') {
+          next[id] = 'ask';
+        } else {
+          delete next[id];
+        }
+      });
+      return next;
+    });
+  }, []);
+
   return {
     materials,
     materialCategories,
@@ -372,6 +412,9 @@ export function useForgeLedger({ showToast }) {
     orders,
     managedUsers,
     weaponUpgrades,
+    parchmentPriceModes,
+    setParchmentMaterialPriceMode,
+    setBatchParchmentPriceModes,
     ledgerSnapshot,
     resolvedMaterials,
     materialMap,

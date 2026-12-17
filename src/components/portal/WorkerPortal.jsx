@@ -71,7 +71,8 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
     orders,
     resolvedMaterials,
     materialMap,
-    smeltableVaultIngots
+    smeltableVaultIngots,
+    parchmentPriceModes
   } = useForgeLedgerContext();
   const { showToast } = useForgeToast();
 
@@ -86,7 +87,8 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
     const needed = buildTopNeededSupplies({
       enrichedCatalog,
       resolvedMaterials,
-      maxItems: 10
+      maxItems: 10,
+      parchmentPriceModes
     });
     const canvas = renderParchmentNoticeCanvas({
       items: needed.items,
@@ -102,7 +104,7 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
       showToast('Parchment notice copied to clipboard! Paste anywhere with Ctrl+V.');
     }
     setParchmentModalOpts({ initialCopied: copyRes.ok });
-  }, [enrichedCatalog, resolvedMaterials, showToast]);
+  }, [enrichedCatalog, resolvedMaterials, parchmentPriceModes, showToast]);
 
   const setActiveTab = useCallback((tabId) => {
     if (!VALID_TAB_IDS.has(tabId)) return;
