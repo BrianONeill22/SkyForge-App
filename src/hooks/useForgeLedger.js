@@ -10,6 +10,7 @@ import {
 import {
   sanitizeCatalogArray,
   sanitizeMaterialsArray,
+  sanitizeWeaponUpgradesMap,
   mergeMissingSeedPack
 } from '../utils/sanitizers';
 import { extractArmorPieceInfo, syncAutoArmorSets } from '../utils/armorSets';
@@ -26,6 +27,7 @@ import { useCatalogActions } from './ledger/useCatalogActions';
 import { useTransactionActions } from './ledger/useTransactionActions';
 import { useOrderActions } from './ledger/useOrderActions';
 import { useAccountActions } from './ledger/useAccountActions';
+import { useWeaponUpgradeActions } from './ledger/useWeaponUpgradeActions';
 
 export function useForgeLedger({ showToast }) {
   const initialLocalSeedState = useMemo(() => {
@@ -92,6 +94,9 @@ export function useForgeLedger({ showToast }) {
   const [purchases, setPurchases] = useState(() => readLocalLedger('purchases', []));
   const [orders, setOrders] = useState(() => readLocalLedger('orders', []));
   const [managedUsers, setManagedUsers] = useState(() => readLocalLedger('managedUsers', []));
+  const [weaponUpgrades, setWeaponUpgrades] = useState(() =>
+    sanitizeWeaponUpgradesMap(readLocalLedger('weaponUpgrades', {}))
+  );
 
   const ledgerSnapshot = useMemo(
     () => ({
@@ -108,6 +113,7 @@ export function useForgeLedger({ showToast }) {
       purchases,
       orders,
       managedUsers,
+      weaponUpgrades,
       seedCatalogPackVersion
     }),
     [
@@ -124,6 +130,7 @@ export function useForgeLedger({ showToast }) {
       purchases,
       orders,
       managedUsers,
+      weaponUpgrades,
       seedCatalogPackVersion
     ]
   );
@@ -270,6 +277,9 @@ export function useForgeLedger({ showToast }) {
     if (Array.isArray(data.purchases)) setPurchases(data.purchases);
     if (Array.isArray(data.orders)) setOrders(data.orders);
     if (Array.isArray(data.managedUsers)) setManagedUsers(data.managedUsers);
+    if (data.weaponUpgrades && typeof data.weaponUpgrades === 'object') {
+      setWeaponUpgrades(sanitizeWeaponUpgradesMap(data.weaponUpgrades));
+    }
   }, []);
 
   const resetForgeToCleanSlate = useCallback(() => {
@@ -287,6 +297,7 @@ export function useForgeLedger({ showToast }) {
     setPurchases([]);
     setOrders([]);
     setManagedUsers([]);
+    setWeaponUpgrades({});
     showToast('Forge wiped to a clean slate!');
   }, [showToast]);
 
@@ -336,6 +347,24 @@ export function useForgeLedger({ showToast }) {
     showToast
   });
 
+  const weaponUpgradeActions = useWeaponUpgradeActions({
+    setWeaponUpgrades,
+    showToast
+  });
+
+  const deleteCatalogItemWithCleanup = useCallback(
+    (itemId) => {
+      catalogActions.deleteCatalogItem(itemId);
+      setWeaponUpgrades((prev) => {
+        if (!prev[itemId]) return prev;
+        const next = { ...prev };
+        delete next[itemId];
+        return next;
+      });
+    },
+    [catalogActions]
+  );
+
   return {
     materials,
     materialCategories,
@@ -354,6 +383,7 @@ export function useForgeLedger({ showToast }) {
     purchases,
     orders,
     managedUsers,
+    weaponUpgrades,
     ledgerSnapshot,
     resolvedMaterials,
     materialMap,
@@ -365,8 +395,10 @@ export function useForgeLedger({ showToast }) {
     resetForgeToCleanSlate,
     ...materialActions,
     ...catalogActions,
+    deleteCatalogItem: deleteCatalogItemWithCleanup,
     ...transactionActions,
     ...orderActions,
-    ...accountActions
+    ...accountActions,
+    ...weaponUpgradeActions
   };
 }

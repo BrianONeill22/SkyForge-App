@@ -1,9 +1,10 @@
 import React, { useState, useMemo } from 'react';
-import { Edit3, Layers, Plus, RotateCcw } from 'lucide-react';
+import { Edit3, Layers, Plus, RotateCcw, Swords } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
 import SearchInput from '../../common/SearchInput';
 import ConfirmDeleteButton from '../../common/ConfirmDeleteButton';
 import EditableNumberInput from '../../common/EditableNumberInput';
+import WeaponUpgradesSection from './WeaponUpgradesSection';
 
 export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
   const {
@@ -12,6 +13,7 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
     catalogItems,
     enrichedCatalog,
     materialMap,
+    weaponUpgrades,
     addSubTier,
     removeSubTier,
     quickChangeItemSubCategory,
@@ -22,7 +24,7 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
   } = useForgeLedgerContext();
   const { canEditRecipes, canEditStock } = useForgeAuth();
 
-  const [sectionTab, setSectionTab] = useState('all'); // 'all' | 'sets'
+  const [sectionTab, setSectionTab] = useState('all'); // 'all' | 'sets' | 'upgrades'
   const [catFilter, setCatFilter] = useState('All');
   const [subFilter, setSubFilter] = useState('All');
   const [inStockOnly, setInStockOnly] = useState(false);
@@ -33,6 +35,17 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
   const setsCount = useMemo(
     () => enrichedCatalog.filter((item) => (item.bundleItems || []).length > 0).length,
     [enrichedCatalog]
+  );
+
+  const configuredUpgradesCount = useMemo(
+    () =>
+      enrichedCatalog.filter(
+        (item) =>
+          item.category === 'Weapons' &&
+          (item.bundleItems || []).length === 0 &&
+          (weaponUpgrades?.[item.id]?.tiers?.length || 0) > 0
+      ).length,
+    [enrichedCatalog, weaponUpgrades]
   );
 
   const readyWaresUnits = useMemo(
@@ -81,9 +94,9 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
 
   return (
     <div className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 space-y-3.5">
-      {/* Top Section Bar: All Recipes vs Dedicated Sets & Kits */}
+      {/* Top Section Bar: All Recipes vs Dedicated Sets & Kits vs Weapon Upgrades */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
-        <div className="inline-flex p-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs">
+        <div className="inline-flex flex-wrap p-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs">
           <button
             type="button"
             onClick={() => setSectionTab('all')}
@@ -107,37 +120,59 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
             <Layers className="w-3.5 h-3.5" />
             <span>Sets &amp; Kits ({setsCount})</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setSectionTab('upgrades')}
+            className={`px-3.5 py-1.5 rounded font-semibold flex items-center gap-1.5 cursor-pointer ${
+              sectionTab === 'upgrades'
+                ? 'bg-amber-500 text-zinc-950'
+                : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <Swords className="w-3.5 h-3.5" />
+            <span>
+              Weapon Upgrades
+              {configuredUpgradesCount > 0 ? ` (${configuredUpgradesCount})` : ''}
+            </span>
+          </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <label className="flex items-center gap-1.5 text-[11px] text-emerald-300 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={inStockOnly}
-              onChange={(e) => setInStockOnly(e.target.checked)}
-              className="accent-emerald-500"
-            />
-            <span>In stock ({readyWaresUnits})</span>
-          </label>
-          {manualCount > 0 && (
-            <label className="flex items-center gap-1.5 text-[11px] text-amber-300 cursor-pointer">
+        {sectionTab !== 'upgrades' && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className="flex items-center gap-1.5 text-[11px] text-emerald-300 cursor-pointer">
               <input
                 type="checkbox"
-                checked={manualOnly}
-                onChange={(e) => setManualOnly(e.target.checked)}
-                className="accent-amber-500"
+                checked={inStockOnly}
+                onChange={(e) => setInStockOnly(e.target.checked)}
+                className="accent-emerald-500"
               />
-              <span>Manual prices ({manualCount})</span>
+              <span>In stock ({readyWaresUnits})</span>
             </label>
-          )}
-          <SearchInput
-            value={search}
-            onChange={setSearch}
-            placeholder={sectionTab === 'sets' ? 'Search sets...' : 'Filter recipes...'}
-            className="w-full sm:w-64"
-          />
-        </div>
+            {manualCount > 0 && (
+              <label className="flex items-center gap-1.5 text-[11px] text-amber-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={manualOnly}
+                  onChange={(e) => setManualOnly(e.target.checked)}
+                  className="accent-amber-500"
+                />
+                <span>Manual prices ({manualCount})</span>
+              </label>
+            )}
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder={sectionTab === 'sets' ? 'Search sets...' : 'Filter recipes...'}
+              className="w-full sm:w-64"
+            />
+          </div>
+        )}
       </div>
+
+      {sectionTab === 'upgrades' ? (
+        <WeaponUpgradesSection />
+      ) : (
+        <>
 
       {/* Category & Tier Filter Bar (for All Recipes section) */}
       {sectionTab === 'all' && (
@@ -438,6 +473,8 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
             );
           })}
         </div>
+      )}
+        </>
       )}
     </div>
   );

@@ -57,6 +57,40 @@ export function sanitizeMaterialsArray(list) {
     }));
 }
 
+export function sanitizeWeaponUpgradesMap(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const clean = {};
+  Object.entries(raw).forEach(([weaponId, config]) => {
+    if (!weaponId || !config || typeof config !== 'object') return;
+    const rawTiers = Array.isArray(config.tiers) ? config.tiers : [];
+    const tiers = rawTiers
+      .filter((t) => t && typeof t === 'object')
+      .map((t, idx) => {
+        const mergedMats = new Map();
+        (Array.isArray(t.materials) ? t.materials : []).forEach((m) => {
+          if (!m || typeof m !== 'object' || !m.materialId) return;
+          const qty = Math.max(0, Math.floor(Number(m.qty) || 0));
+          if (qty <= 0) return;
+          mergedMats.set(m.materialId, (mergedMats.get(m.materialId) || 0) + qty);
+        });
+        return {
+          id: String(t.id || `tier_${idx + 1}`),
+          name: String(t.name || `Tier ${idx + 1}`),
+          materials: Array.from(mergedMats.entries()).map(([materialId, qty]) => ({
+            materialId,
+            qty
+          })),
+          customPrice: Math.max(0, Math.round(Number(t.customPrice) || 0)),
+          useCustomPrice: Boolean(t.useCustomPrice)
+        };
+      });
+    if (tiers.length > 0) {
+      clean[weaponId] = { tiers };
+    }
+  });
+  return clean;
+}
+
 export function mergeMissingSeedPack({
   materials,
   catalogItems,
