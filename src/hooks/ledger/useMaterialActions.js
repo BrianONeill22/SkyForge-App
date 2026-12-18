@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { INITIAL_MATERIALS } from '../../data/seedData';
-import { findSmeltRecipeForMaterial } from '../../utils/pricing';
+import { compareMaterialsInCategory, findSmeltRecipeForMaterial } from '../../utils/pricing';
 
 export function useMaterialActions({
   materials,
@@ -198,7 +198,7 @@ export function useMaterialActions({
     ({ name, category, buyPrice, stock }) => {
       const trimmed = name.trim();
       if (!trimmed) return false;
-      const newMat = {
+      const newMatBase = {
         id: `mat_${Date.now()}`,
         name: trimmed,
         category,
@@ -206,12 +206,133 @@ export function useMaterialActions({
         stock: Math.max(0, Number(stock) || 0),
         lowThreshold: 5
       };
-      setMaterials((prev) => [...prev, newMat]);
-      showToast(`Added ${newMat.name} to ${newMat.category}`);
+      setMaterials((prev) => {
+        const sameCatOrders = prev
+          .filter(
+            (m) =>
+              m.category === category &&
+              typeof m.sortOrder === 'number' &&
+              Number.isFinite(m.sortOrder)
+          )
+          .map((m) => m.sortOrder);
+        const newMat =
+          sameCatOrders.length > 0
+            ? { ...newMatBase, sortOrder: Math.max(...sameCatOrders) + 1 }
+            : newMatBase;
+        return [...prev, newMat];
+      });
+      showToast(`Added ${newMatBase.name} to ${newMatBase.category}`);
       return true;
     },
     [setMaterials, showToast]
   );
+
+  const reorderMaterial = useCallback(
+    ({ sourceId, targetId = null, targetCategory = null, position = 'before' }) => {
+      if (!sourceId) return false;
+      const currentSource = materials.find((m) => m.id === sourceId);
+      if (!currentSource) return false;
+
+      const destCategory = targetCategory || currentSource.category;
+      if (!destCategory) return false;
+      if (sourceId === targetId && currentSource.category === destCategory) return false;
+
+      const changedCategory = currentSource.category !== destCategory;
+
+      setMaterials((prev) => {
+        const indexedPrev = prev.map((m, origIdx) => ({ mat: m, origIdx }));
+        const sourceEntry = indexedPrev.find((e) => e.mat.id === sourceId);
+        if (!sourceEntry) return prev;
+
+        const srcCat = sourceEntry.mat.category;
+        const dstCat = targetCategory || srcCat;
+        const isSameCat = srcCat === dstCat;
+
+        const destEntriesBefore = indexedPrev
+          .filter((e) => e.mat.category === dstCat)
+          .sort((a, b) => compareMaterialsInCategory(a.mat, b.mat, a.origIdx, b.origIdx));
+
+        const destWithoutSource = destEntriesBefore
+          .filter((e) => e.mat.id !== sourceId)
+          .map((e) => e.mat);
+
+        let insertIdx = destWithoutSource.length;
+        if (targetId) {
+          const targetIdx = destWithoutSource.findIndex((m) => m.id === targetId);
+          if (targetIdx !== -1) {
+            insertIdx = position === 'after' ? targetIdx + 1 : targetIdx;
+          }
+        } else if (position === 'start') {
+          insertIdx = 0;
+        }
+
+        const movedMat = { ...sourceEntry.mat, category: dstCat };
+        const nextDestList = [...destWithoutSource];
+        nextDestList.splice(insertIdx, 0, movedMat);
+
+        if (
+          isSameCat &&
+          destEntriesBefore.length === nextDestList.length &&
+          destEntriesBefore.every((e, i) => e.mat.id === nextDestList[i].id)
+        ) {
+          return prev;
+        }
+
+        const finalizedDest = nextDestList.map((m, idx) => ({ ...m, sortOrder: idx }));
+        const finalizedByCategory = { [dstCat]: finalizedDest };
+
+        if (!isSameCat) {
+          const sourceRemaining = indexedPrev
+            .filter((e) => e.mat.category === srcCat && e.mat.id !== sourceId)
+            .sort((a, b) => compareMaterialsInCategory(a.mat, b.mat, a.origIdx, b.origIdx))
+            .map((e) => e.mat);
+          const sourceHadCustomOrder = sourceRemaining.some(
+            (m) => typeof m.sortOrder === 'number' && Number.isFinite(m.sortOrder)
+          );
+          finalizedByCategory[srcCat] = sourceHadCustomOrder
+            ? sourceRemaining.map((m, idx) => ({ ...m, sortOrder: idx }))
+            : sourceRemaining;
+        }
+
+        const emitted = new Set();
+        const nextMaterials = [];
+        prev.forEach((m) => {
+          const cat = m.category;
+          if (Object.prototype.hasOwnProperty.call(finalizedByCategory, cat)) {
+            if (!emitted.has(cat)) {
+              emitted.add(cat);
+              nextMaterials.push(...finalizedByCategory[cat]);
+            }
+          } else {
+            nextMaterials.push(m);
+          }
+        });
+
+        if (!emitted.has(dstCat)) {
+          nextMaterials.push(...finalizedDest);
+        }
+
+        return nextMaterials;
+      });
+
+      if (changedCategory) {
+        showToast(`Moved "${currentSource.name}" to ${destCategory}.`);
+      }
+      return true;
+    },
+    [materials, setMaterials, showToast]
+  );
+
+  const resetMaterialOrder = useCallback(() => {
+    setMaterials((prev) =>
+      prev.map((m) => {
+        if (m.sortOrder === undefined) return m;
+        const { sortOrder: _removed, ...rest } = m;
+        return rest;
+      })
+    );
+    showToast('Restored default vault item order.');
+  }, [setMaterials, showToast]);
 
   const deleteMaterial = useCallback(
     (matId) => {
@@ -251,6 +372,8 @@ export function useMaterialActions({
     setMaterialStockDirect,
     batchUpdateMaterialStock,
     addMaterial,
+    reorderMaterial,
+    resetMaterialOrder,
     deleteMaterial,
     addResourceCategory
   };

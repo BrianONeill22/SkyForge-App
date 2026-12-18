@@ -73,6 +73,24 @@ export function getMetalTierRank(item) {
   return METAL_TIER_PATTERNS.length;
 }
 
+export function compareMaterialsInCategory(a, b, origIdxA = 0, origIdxB = 0) {
+  const hasSortA = typeof a?.sortOrder === 'number' && Number.isFinite(a.sortOrder);
+  const hasSortB = typeof b?.sortOrder === 'number' && Number.isFinite(b.sortOrder);
+  if (hasSortA && hasSortB) {
+    if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+    return origIdxA - origIdxB;
+  }
+  if (hasSortA !== hasSortB) {
+    return hasSortA ? -1 : 1;
+  }
+  if (a?.category === 'Smelted Ingots' || a?.category === 'Raw Ore') {
+    const ra = getMetalTierRank(a);
+    const rb = getMetalTierRank(b);
+    if (ra !== rb) return ra - rb;
+  }
+  return origIdxA - origIdxB;
+}
+
 export function resolveMaterialsWithSmeltCost(materials, catalogItems) {
   const baseMaterialMap = {};
   materials.forEach((m) => {
@@ -96,7 +114,7 @@ export function resolveMaterialsWithSmeltCost(materials, catalogItems) {
     };
   });
 
-  // Group by category (preserving first-seen category order) and sort Smelted Ingots / Raw Ore by metal tier
+  // Group by category (preserving first-seen category order) and respect custom sortOrder (or default metal tier)
   const catOrder = new Map();
   resolved.forEach((m) => {
     const key = m.category || '';
@@ -107,12 +125,7 @@ export function resolveMaterialsWithSmeltCost(materials, catalogItems) {
     const ca = catOrder.get(a.category || '') ?? 999;
     const cb = catOrder.get(b.category || '') ?? 999;
     if (ca !== cb) return ca - cb;
-    if (a.category === 'Smelted Ingots' || a.category === 'Raw Ore') {
-      const ra = getMetalTierRank(a);
-      const rb = getMetalTierRank(b);
-      if (ra !== rb) return ra - rb;
-    }
-    return a._origIdx - b._origIdx;
+    return compareMaterialsInCategory(a, b, a._origIdx, b._origIdx);
   });
 
   return resolved.map(({ _origIdx, ...clean }) => clean);

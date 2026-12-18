@@ -47,14 +47,21 @@ export function sanitizeMaterialsArray(list) {
   if (!Array.isArray(list)) return [];
   return list
     .filter((m) => m && typeof m === 'object' && m.id)
-    .map((m) => ({
-      ...m,
-      name: String(m.name || 'Unnamed Resource'),
-      category: String(m.category || 'Raw Ore'),
-      buyPrice: Math.max(0, Number(m.buyPrice) || 0),
-      stock: Math.max(0, Number(m.stock) || 0),
-      lowThreshold: Math.max(0, Number(m.lowThreshold ?? 5))
-    }));
+    .map((m) => {
+      const { sortOrder: rawSortOrder, ...rest } = m;
+      const clean = {
+        ...rest,
+        name: String(m.name || 'Unnamed Resource'),
+        category: String(m.category || 'Raw Ore'),
+        buyPrice: Math.max(0, Number(m.buyPrice) || 0),
+        stock: Math.max(0, Number(m.stock) || 0),
+        lowThreshold: Math.max(0, Number(m.lowThreshold ?? 5))
+      };
+      if (typeof rawSortOrder === 'number' && Number.isFinite(rawSortOrder)) {
+        clean.sortOrder = rawSortOrder;
+      }
+      return clean;
+    });
 }
 
 export const DEFAULT_WEAPON_UPGRADES = {

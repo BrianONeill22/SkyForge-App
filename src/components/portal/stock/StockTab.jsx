@@ -1,8 +1,10 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   AlertTriangle,
+  ArrowUpDown,
   Camera,
   Flame,
+  GripVertical,
   Minus,
   Package,
   Plus,
@@ -27,6 +29,9 @@ import VaultQuickAdd from './VaultQuickAdd';
 import VaultScreenshotScanModal from './VaultScreenshotScanModal';
 
 const HIDE_TIP_STORAGE_KEY = 'skyforge_hide_vault_fast_entry_tip';
+const VAULT_DND_MIME = 'application/x-skyforge-vault-material';
+const INTERACTIVE_ELEMENT_SELECTOR =
+  'input, button, select, textarea, a, [contenteditable="true"]';
 
 /**
  * Parses fast vault stock commands separated by commas or semicolons:
@@ -128,9 +133,12 @@ export default function StockTab({
     adjustMaterialStock,
     setMaterialStockDirect,
     batchUpdateMaterialStock,
+    reorderMaterial,
+    resetMaterialOrder,
     deleteMaterial
   } = useForgeLedgerContext();
-  const { canEditStock } = useForgeAuth();
+  const { canEditStock, effectiveAdminUnlocked } = useForgeAuth();
+  const canDragVaultItems = Boolean(effectiveAdminUnlocked);
 
   const [materialCatFilter, setMaterialCatFilter] = useState('All');
   const [lowStockOnly, setLowStockOnly] = useState(false);
@@ -138,6 +146,8 @@ export default function StockTab({
   const [quickCmd, setQuickCmd] = useState('');
   const [showAddPanel, setShowAddPanel] = useState(false);
   const [scanModalState, setScanModalState] = useState(null); // null | { initialFiles: File[] }
+  const [draggingMatId, setDraggingMatId] = useState(null);
+  const [dropTarget, setDropTarget] = useState(null);
   const [hideFastEntryTip, setHideFastEntryTip] = useState(() => {
     try {
       return window.localStorage.getItem(HIDE_TIP_STORAGE_KEY) === 'true';
@@ -147,6 +157,201 @@ export default function StockTab({
   });
 
   const tableContainerRef = useRef(null);
+  const draggingMatIdRef = useRef(null);
+
+  const clearDragState = () => {
+    draggingMatIdRef.current = null;
+    setDraggingMatId(null);
+    setDropTarget(null);
+  };
+
+  useEffect(() => {
+    if (!canDragVaultItems && draggingMatIdRef.current) {
+      clearDragState();
+    }
+  }, [canDragVaultItems]);
+
+  const isVaultDragEvent = (e) => {
+    if (draggingMatIdRef.current) return true;
+    const types = Array.from(e.dataTransfer?.types || []);
+    return types.includes(VAULT_DND_MIME);
+  };
+
+  const getDraggedMatId = (e) =>
+    draggingMatIdRef.current || e.dataTransfer?.getData(VAULT_DND_MIME) || '';
+
+  const handleRowMouseDownCapture = (e) => {
+    if (!canDragVaultItems) return;
+    const interactive = e.target?.closest?.(INTERACTIVE_ELEMENT_SELECTOR);
+    e.currentTarget.draggable = !interactive;
+  };
+
+  const handleRowMouseUpCapture = (e) => {
+    if (!canDragVaultItems) return;
+    e.currentTarget.draggable = true;
+  };
+
+  const handleRowDragStart = (e, mat) => {
+    if (!canDragVaultItems) {
+      e.preventDefault();
+      return;
+    }
+    if (e.target?.closest?.(INTERACTIVE_ELEMENT_SELECTOR)) {
+      e.preventDefault();
+      return;
+    }
+    draggingMatIdRef.current = mat.id;
+    setDraggingMatId(mat.id);
+    setDropTarget(null);
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData(VAULT_DND_MIME, mat.id);
+      e.dataTransfer.setData('text/plain', mat.name);
+    }
+  };
+
+  const handleRowDragEnd = (e) => {
+    if (canDragVaultItems && e.currentTarget) {
+      e.currentTarget.draggable = true;
+    }
+    clearDragState();
+  };
+
+  const handleRowDragOver = (e, cat, targetMat) => {
+    if (!canDragVaultItems || !isVaultDragEvent(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    const activeId = draggingMatIdRef.current;
+    if (activeId && activeId === targetMat.id) {
+      if (dropTarget) setDropTarget(null);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const position = e.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+    setDropTarget((prev) =>
+      prev &&
+      prev.category === cat &&
+      prev.targetId === targetMat.id &&
+      prev.position === position &&
+      !prev.viaPill
+        ? prev
+        : { category: cat, targetId: targetMat.id, position }
+    );
+  };
+
+  const handleRowDrop = (e, cat, targetMat) => {
+    if (!canDragVaultItems || !isVaultDragEvent(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const sourceId = getDraggedMatId(e);
+    if (sourceId && sourceId !== targetMat.id) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const position = e.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+      reorderMaterial({
+        sourceId,
+        targetId: targetMat.id,
+        targetCategory: cat,
+        position
+      });
+    }
+    clearDragState();
+  };
+
+  const handleGroupHeaderDragOver = (e, cat) => {
+    if (!canDragVaultItems || !isVaultDragEvent(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    setDropTarget((prev) =>
+      prev &&
+      prev.category === cat &&
+      prev.targetId === null &&
+      prev.position === 'start' &&
+      !prev.viaPill
+        ? prev
+        : { category: cat, targetId: null, position: 'start' }
+    );
+  };
+
+  const handleGroupHeaderDrop = (e, cat) => {
+    if (!canDragVaultItems || !isVaultDragEvent(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const sourceId = getDraggedMatId(e);
+    if (sourceId) {
+      reorderMaterial({
+        sourceId,
+        targetId: null,
+        targetCategory: cat,
+        position: 'start'
+      });
+    }
+    clearDragState();
+  };
+
+  const handleGroupEndDragOver = (e, cat) => {
+    if (!canDragVaultItems || !isVaultDragEvent(e)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    setDropTarget((prev) =>
+      prev &&
+      prev.category === cat &&
+      prev.targetId === null &&
+      prev.position === 'end' &&
+      !prev.viaPill
+        ? prev
+        : { category: cat, targetId: null, position: 'end' }
+    );
+  };
+
+  const handleGroupEndDrop = (e, cat) => {
+    if (!canDragVaultItems || !isVaultDragEvent(e)) return;
+    e.preventDefault();
+    const sourceId = getDraggedMatId(e);
+    if (sourceId) {
+      reorderMaterial({
+        sourceId,
+        targetId: null,
+        targetCategory: cat,
+        position: 'end'
+      });
+    }
+    clearDragState();
+  };
+
+  const handleCategoryPillDragOver = (e, cat) => {
+    if (!canDragVaultItems || !isVaultDragEvent(e)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    setDropTarget((prev) =>
+      prev && prev.category === cat && prev.viaPill
+        ? prev
+        : { category: cat, targetId: null, position: 'end', viaPill: true }
+    );
+  };
+
+  const handleCategoryPillDragLeave = (e, cat) => {
+    if (!canDragVaultItems) return;
+    if (!e.currentTarget.contains(e.relatedTarget)) {
+      setDropTarget((prev) => (prev && prev.category === cat && prev.viaPill ? null : prev));
+    }
+  };
+
+  const handleCategoryPillDrop = (e, cat) => {
+    if (!canDragVaultItems || !isVaultDragEvent(e)) return;
+    e.preventDefault();
+    const sourceId = getDraggedMatId(e);
+    if (sourceId) {
+      reorderMaterial({
+        sourceId,
+        targetId: null,
+        targetCategory: cat,
+        position: 'end'
+      });
+    }
+    clearDragState();
+  };
 
   // Allow pasting a screenshot (Win+Shift+S -> Ctrl+V) directly on the Vault page to open the scanner
   useEffect(() => {
