@@ -140,12 +140,18 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
     const pendingOrdersCount = orders.filter((o) => o.status === 'pending').length;
     const lowStockCount = resolvedMaterials.filter((m) => isRoutineLowStock(m)).length;
     const readyToSmeltCount = smeltableVaultIngots.filter((ing) => {
+      const target = Number(ing.lowThreshold) || 0;
+      if (!(target > 0 && (Number(ing.stock) || 0) < target)) return false;
+      if (ing.isDwarvenIngot && Array.isArray(ing.dwemerScrapSources)) {
+        return ing.dwemerScrapSources.some(
+          (src) =>
+            (Number(materialMap[src.id]?.stock ?? src.stock) || 0) >=
+            Math.max(1, Number(src.dwemerConversion?.scrapQty) || 1)
+        );
+      }
       const reqs = ing.smeltRecipe || [];
       if (reqs.length === 0) return false;
-      const canSmelt = reqs.every((r) => (Number(materialMap[r.materialId]?.stock) || 0) >= r.qty);
-      if (!canSmelt) return false;
-      const target = Number(ing.lowThreshold) || 0;
-      return target > 0 && (Number(ing.stock) || 0) < target;
+      return reqs.every((r) => (Number(materialMap[r.materialId]?.stock) || 0) >= r.qty);
     }).length;
     return {
       orders: pendingOrdersCount,
@@ -155,10 +161,11 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
   }, [orders, resolvedMaterials, smeltableVaultIngots, materialMap]);
 
   const handleOpenSmeltBatch = useCallback(
-    (ingotId, qty = 1) => {
+    (ingotId, qty = 1, scrapId = null) => {
       setSmeltModalState({
         ingotId: ingotId || smeltableVaultIngots[0]?.id || 'mat_iron_ingot',
-        qty: Math.max(1, Math.floor(Number(qty) || 1))
+        qty: Math.max(1, Math.floor(Number(qty) || 1)),
+        scrapId: scrapId || null
       });
     },
     [smeltableVaultIngots]
@@ -422,6 +429,7 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
         <SmeltBatchModal
           initialIngotId={smeltModalState.ingotId}
           initialQty={smeltModalState.qty}
+          initialScrapId={smeltModalState.scrapId}
           onClose={() => setSmeltModalState(null)}
         />
       )}

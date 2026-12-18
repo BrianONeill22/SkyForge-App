@@ -1,5 +1,11 @@
 import { SMELTED_MAT_TO_CATALOG_ID, DEFAULT_SMELT_RECIPES_BY_ID } from '../data/seedData.js';
 import {
+  computeDwemerScrapBuyPrice,
+  getDwemerScrapConversion,
+  isDwarvenIngotMaterial,
+  isDwemerScrapMaterial
+} from './dwemerScrap.js';
+import {
   roundToNearestFive,
   ROUND_TO_FIVE_THRESHOLD,
   getLocalDateString
@@ -19,6 +25,10 @@ export const CHART_PALETTE = [
 ];
 
 export function findSmeltRecipeForMaterial(mat, catalogList, matList) {
+  if (!mat || isDwarvenIngotMaterial(mat) || isDwemerScrapMaterial(mat)) {
+    return null;
+  }
+
   const mappedCatId = SMELTED_MAT_TO_CATALOG_ID[mat.id];
   if (mappedCatId) {
     const found = catalogList.find((c) => c.id === mappedCatId);
@@ -97,10 +107,45 @@ export function resolveMaterialsWithSmeltCost(materials, catalogItems) {
     baseMaterialMap[m.id] = m;
   });
 
+  const dwarvenIngotMat = materials.find((m) => isDwarvenIngotMaterial(m));
+  const dwarvenIngotPrice = Math.max(0, Number(dwarvenIngotMat?.buyPrice) || 0);
+
   const resolved = materials.map((mat, index) => {
+    if (isDwarvenIngotMaterial(mat)) {
+      return {
+        ...mat,
+        isAutoSmeltedCost: false,
+        isDwarvenIngot: true,
+        isDwemerScrap: false,
+        isAutoDwemerPrice: false,
+        _origIdx: index
+      };
+    }
+
+    const dwemerConversion = getDwemerScrapConversion(mat);
+    if (dwemerConversion) {
+      return {
+        ...mat,
+        buyPrice: computeDwemerScrapBuyPrice(dwarvenIngotPrice, dwemerConversion),
+        isAutoSmeltedCost: false,
+        isDwarvenIngot: false,
+        isDwemerScrap: true,
+        isAutoDwemerPrice: true,
+        dwemerConversion,
+        _origIdx: index
+      };
+    }
+
     const smeltRecipe = findSmeltRecipeForMaterial(mat, catalogItems, materials);
     if (!smeltRecipe) {
-      return { ...mat, isAutoSmeltedCost: false, _origIdx: index };
+      return {
+        ...mat,
+        isAutoSmeltedCost: false,
+        isDwarvenIngot: false,
+        isDwemerScrap: false,
+        isAutoDwemerPrice: false,
+        _origIdx: index
+      };
     }
     const smeltedUnitCost = smeltRecipe.reduce((sum, req) => {
       const ing = baseMaterialMap[req.materialId];
@@ -110,6 +155,9 @@ export function resolveMaterialsWithSmeltCost(materials, catalogItems) {
       ...mat,
       buyPrice: smeltedUnitCost,
       isAutoSmeltedCost: true,
+      isDwarvenIngot: false,
+      isDwemerScrap: false,
+      isAutoDwemerPrice: false,
       _origIdx: index
     };
   });

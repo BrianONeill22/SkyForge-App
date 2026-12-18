@@ -166,17 +166,30 @@ export function useForgeLedger({ showToast }) {
     return map;
   }, [resolvedMaterials]);
 
+  const dwemerScrapSources = useMemo(
+    () => resolvedMaterials.filter((m) => m.isDwemerScrap && m.dwemerConversion),
+    [resolvedMaterials]
+  );
+
   const smeltableVaultIngots = useMemo(
     () =>
       resolvedMaterials
         .filter(
-          (m) => m.isAutoSmeltedCost || m.category === 'Smelted Ingots' || m.id.endsWith('_ingot')
+          (m) =>
+            !m.isDwemerScrap &&
+            (m.isDwarvenIngot ||
+              m.isAutoSmeltedCost ||
+              m.category === 'Smelted Ingots' ||
+              m.id.endsWith('_ingot'))
         )
         .map((mat) => ({
           ...mat,
-          smeltRecipe: findSmeltRecipeForMaterial(mat, catalogItems, materials) || []
+          smeltRecipe: mat.isDwarvenIngot
+            ? []
+            : findSmeltRecipeForMaterial(mat, catalogItems, materials) || [],
+          ...(mat.isDwarvenIngot ? { dwemerScrapSources } : {})
         })),
-    [resolvedMaterials, catalogItems, materials]
+    [resolvedMaterials, catalogItems, materials, dwemerScrapSources]
   );
 
   const enrichedCatalog = useMemo(
@@ -418,6 +431,7 @@ export function useForgeLedger({ showToast }) {
     ledgerSnapshot,
     resolvedMaterials,
     materialMap,
+    dwemerScrapSources,
     smeltableVaultIngots,
     enrichedCatalog,
     dashboardStats,

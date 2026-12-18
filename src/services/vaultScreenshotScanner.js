@@ -112,7 +112,7 @@ function buildVaultScanPrompt(materials, imageCount) {
     imageCount > 1
       ? '4. Multiple screenshots are attached (scrolled pages of the same chest/inventory). If the exact same item with the exact same count appears at the edge of two screenshots due to scroll overlap, output it ONLY ONCE. If two genuinely separate stacks appear within the same view, sum their quantities.'
       : '4. If the same material appears in multiple stacks in the screenshot, sum their quantities into one entry.',
-    '5. Match each item to the closest materialId from KNOWN VAULT MATERIALS (account for minor singular/plural or naming differences like "Corundum Ingot" vs "Refined Corundum", "Dwarven Metal Ingot" vs "Dwarven Ingot", "Refined Malachite" vs "Malachite Ingot", "Refined Moonstone" vs "Moonstone Ingot", "Solid Dwemer Metal" vs "Dwemer Scrap", etc.). If an item is clearly a crafting material not in the list, set materialId to null.',
+    '5. Match each item to the closest materialId from KNOWN VAULT MATERIALS (account for minor singular/plural or naming differences like "Corundum Ingot" vs "Refined Corundum", "Dwarven Metal Ingot" vs "Dwarven Ingot", "Refined Malachite" vs "Malachite Ingot", "Refined Moonstone" vs "Moonstone Ingot"). Keep distinct Dwemer scrap types separate (e.g. "Small Dwemer Plate Metal", "Large Dwemer Plate Metal", "Bent Dwemer Scrap Metal", "Solid Dwemer Metal", "Large Dwemer Strut", "Large Decorative Dwemer Strut"). If an item is clearly a crafting material not in the list, set materialId to null.',
     '6. Set confidence to "high" if both name and number are crisp and unambiguous, "medium" if slightly blurry or fuzzy-matched, or "low" if uncertain.',
     '',
     'Return ONLY valid JSON matching this exact schema:',

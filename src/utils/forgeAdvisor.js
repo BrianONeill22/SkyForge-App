@@ -31,42 +31,69 @@ export function buildForgeAdvisorReport({
     const isRare = isRareMaterial(ing);
     const isOpenBounty = !isRare && isOpenBountyMaterial(ing);
     const recipe = Array.isArray(ing.smeltRecipe) ? ing.smeltRecipe : [];
+    const dwemerSources =
+      ing.isDwarvenIngot && Array.isArray(ing.dwemerScrapSources) ? ing.dwemerScrapSources : [];
 
-    // Standalone max bars smeltable from current Vault ore & fuel
+    // Standalone max bars smeltable from current Vault ore & fuel (or Dwemer scrap sources)
     let maxSmeltable = recipe.length > 0 ? Infinity : 0;
     let bottleneck = null;
-    const recipeBreakdown = recipe.map((req) => {
-      const mat = materialMap[req.materialId];
-      const have = Math.max(0, Number(mat?.stock) || 0);
-      const perBar = Math.max(1, Number(req.qty) || 1);
-      const possibleBars = Math.floor(have / perBar);
-      if (possibleBars < maxSmeltable) {
-        maxSmeltable = possibleBars;
-        bottleneck = {
+    let recipeBreakdown = [];
+
+    if (dwemerSources.length > 0) {
+      maxSmeltable = 0;
+      recipeBreakdown = dwemerSources.map((src) => {
+        const have = Math.max(0, Number(materialMap[src.id]?.stock ?? src.stock) || 0);
+        const scrapQty = Math.max(1, Number(src.dwemerConversion?.scrapQty) || 1);
+        const ingotYield = Math.max(1, Number(src.dwemerConversion?.ingotYield) || 1);
+        const possibleBatches = Math.floor(have / scrapQty);
+        const possibleBars = possibleBatches * ingotYield;
+        maxSmeltable += possibleBars;
+        return {
+          materialId: src.id,
+          name: src.name,
+          have,
+          perBar: scrapQty,
+          scrapQty,
+          ingotYield,
+          possibleBatches,
+          possibleBars,
+          category: src.category || ''
+        };
+      });
+    } else {
+      recipeBreakdown = recipe.map((req) => {
+        const mat = materialMap[req.materialId];
+        const have = Math.max(0, Number(mat?.stock) || 0);
+        const perBar = Math.max(1, Number(req.qty) || 1);
+        const possibleBars = Math.floor(have / perBar);
+        if (possibleBars < maxSmeltable) {
+          maxSmeltable = possibleBars;
+          bottleneck = {
+            materialId: req.materialId,
+            name: mat?.name || req.materialId,
+            have,
+            perBar,
+            possibleBars
+          };
+        }
+        return {
           materialId: req.materialId,
           name: mat?.name || req.materialId,
           have,
           perBar,
-          possibleBars
+          possibleBars,
+          category: mat?.category || ''
         };
-      }
-      return {
-        materialId: req.materialId,
-        name: mat?.name || req.materialId,
-        have,
-        perBar,
-        possibleBars,
-        category: mat?.category || ''
-      };
-    });
-    if (!Number.isFinite(maxSmeltable)) maxSmeltable = 0;
+      });
+      if (!Number.isFinite(maxSmeltable)) maxSmeltable = 0;
+    }
 
     // Bars needed to reach cut-off that we could smelt standalone
     const standaloneSmeltToCap = shortage > 0 ? Math.min(maxSmeltable, shortage) : 0;
 
     // Exact missing ore/fuel to fill full shortage to cut-off
     const missingInputsToCutoff =
-      shortage > 0
+      shortage > 0 && dwemerSources.length === 0
         ? recipeBreakdown
             .map((rb) => {
               const totalNeed = rb.perBar * shortage;
@@ -93,6 +120,7 @@ export function buildForgeAdvisorReport({
     return {
       id: ing.id,
       name: ing.name,
+      isDwarvenIngot: Boolean(ing.isDwarvenIngot),
       unitCost: Number(ing.buyPrice) || 0,
       currentStock,
       cutoffTarget,
@@ -144,7 +172,48 @@ export function buildForgeAdvisorReport({
   });
 
   ingotsByCutoffPriority.forEach((ing) => {
-    if (ing.shortage > 0 && ing.recipeBreakdown.length > 0) {
+    if (ing.shortage > 0 && ing.isDwarvenIngot && ing.recipeBreakdown.length > 0) {
+      let remainingNeed = ing.shortage;
+      let totalPlannedBars = 0;
+      const inputsUsed = [];
+      const sortedScrap = [...ing.recipeBreakdown].sort(
+        (a, b) => (b.ingotYield || 1) / (b.scrapQty || 1) - (a.ingotYield || 1) / (a.scrapQty || 1)
+      );
+      sortedScrap.forEach((rb) => {
+        if (remainingNeed <= 0) return;
+        const haveNow = simStock[rb.materialId] || 0;
+        const scrapQty = Math.max(1, rb.scrapQty || 1);
+        const ingotYield = Math.max(1, rb.ingotYield || 1);
+        const maxBatches = Math.floor(haveNow / scrapQty);
+        if (maxBatches <= 0) return;
+        const batchesNeeded = Math.min(maxBatches, Math.ceil(remainingNeed / ingotYield));
+        if (batchesNeeded <= 0) return;
+        const usedScrap = batchesNeeded * scrapQty;
+        const produced = batchesNeeded * ingotYield;
+        simStock[rb.materialId] = Math.max(0, haveNow - usedScrap);
+        totalPlannedBars += produced;
+        remainingNeed = Math.max(0, remainingNeed - produced);
+        inputsUsed.push({
+          materialId: rb.materialId,
+          name: rb.name,
+          used: usedScrap,
+          remaining: simStock[rb.materialId]
+        });
+      });
+
+      if (totalPlannedBars > 0) {
+        ing.plannedSmeltQty = totalPlannedBars;
+        ing.afterPlanStock = ing.currentStock + totalPlannedBars;
+        ing.afterPlanFillPct =
+          ing.cutoffTarget > 0
+            ? Math.min(100, Math.round((ing.afterPlanStock / ing.cutoffTarget) * 100))
+            : 100;
+        ing.remainingAfterPlan = Math.max(0, ing.shortage - totalPlannedBars);
+        ing.fillsToCutoff = ing.remainingAfterPlan === 0;
+        ing.plannedInputsUsed = inputsUsed;
+        smeltPlan.push(ing);
+      }
+    } else if (ing.shortage > 0 && ing.recipeBreakdown.length > 0) {
       let availBars = Infinity;
       ing.recipeBreakdown.forEach((rb) => {
         const haveNow = simStock[rb.materialId] || 0;

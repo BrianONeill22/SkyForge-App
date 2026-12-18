@@ -230,9 +230,14 @@ export default function ForgeAdvisorTab({
             {topSmeltStep && canEditStock ? (
               <button
                 type="button"
-                onClick={() =>
-                  onOpenSmeltBatch?.(topSmeltStep.id, topSmeltStep.plannedSmeltQty)
-                }
+                onClick={() => {
+                  if (topSmeltStep.isDwarvenIngot) {
+                    const firstInput = topSmeltStep.plannedInputsUsed?.[0];
+                    onOpenSmeltBatch?.(topSmeltStep.id, 1, firstInput?.materialId || null);
+                  } else {
+                    onOpenSmeltBatch?.(topSmeltStep.id, topSmeltStep.plannedSmeltQty);
+                  }
+                }}
                 className="w-full py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
                 <Flame className="w-3.5 h-3.5" />
@@ -574,8 +579,17 @@ export default function ForgeAdvisorTab({
                                         : 'bg-red-950/50 border-red-500/40 text-red-200'
                                     }`}
                                   >
-                                    {rb.perBar}× {rb.name}{' '}
-                                    <span className="opacity-75">(have {rb.have})</span>
+                                    {ing.isDwarvenIngot && rb.ingotYield ? (
+                                      <>
+                                        {rb.scrapQty || 1}× {rb.name} → {rb.ingotYield}{' '}
+                                        <span className="opacity-75">(have {rb.have})</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        {rb.perBar}× {rb.name}{' '}
+                                        <span className="opacity-75">(have {rb.have})</span>
+                                      </>
+                                    )}
                                   </span>
                                 );
                               })}
@@ -610,7 +624,14 @@ export default function ForgeAdvisorTab({
                       {smeltQtyToOffer > 0 && canEditStock && (
                         <button
                           type="button"
-                          onClick={() => onOpenSmeltBatch?.(ing.id, smeltQtyToOffer)}
+                          onClick={() => {
+                            if (ing.isDwarvenIngot) {
+                              const firstInput = ing.plannedInputsUsed?.[0];
+                              onOpenSmeltBatch?.(ing.id, 1, firstInput?.materialId || null);
+                            } else {
+                              onOpenSmeltBatch?.(ing.id, smeltQtyToOffer);
+                            }
+                          }}
                           className={`px-3 py-1.5 rounded-lg font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                             ing.plannedSmeltQty > 0
                               ? 'bg-amber-500 hover:bg-amber-400 text-zinc-950'

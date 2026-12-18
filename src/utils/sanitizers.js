@@ -5,6 +5,11 @@ import {
   INITIAL_CATALOG_ITEMS_RAW
 } from '../data/seedData.js';
 import { syncAutoArmorSets } from './armorSets.js';
+import {
+  DWEMER_SCRAP_CATEGORY,
+  DWARVEN_INGOT_ID,
+  isDwemerScrapName
+} from './dwemerScrap.js';
 
 const SEED_PACK_ORDER = [
   '',
@@ -14,7 +19,8 @@ const SEED_PACK_ORDER = [
   'skyrim_base_pack_v4',
   'skyrim_base_pack_v5',
   'skyrim_base_pack_v6',
-  'skyrim_base_pack_v7'
+  'skyrim_base_pack_v7',
+  'skyrim_base_pack_v8'
 ];
 
 function getSeedPackRank(version) {
@@ -48,7 +54,12 @@ export function sanitizeMaterialsArray(list) {
   return list
     .filter((m) => m && typeof m === 'object' && m.id)
     .map((m) => {
-      const { sortOrder: rawSortOrder, ...rest } = m;
+      const {
+        sortOrder: rawSortOrder,
+        dwarvenScrapQty: rawScrapQty,
+        dwarvenIngotYield: rawIngotYield,
+        ...rest
+      } = m;
       const clean = {
         ...rest,
         name: String(m.name || 'Unnamed Resource'),
@@ -59,6 +70,16 @@ export function sanitizeMaterialsArray(list) {
       };
       if (typeof rawSortOrder === 'number' && Number.isFinite(rawSortOrder)) {
         clean.sortOrder = rawSortOrder;
+      }
+      if (typeof rawScrapQty === 'number' && Number.isFinite(rawScrapQty) && rawScrapQty >= 1) {
+        clean.dwarvenScrapQty = Math.floor(rawScrapQty);
+      }
+      if (
+        typeof rawIngotYield === 'number' &&
+        Number.isFinite(rawIngotYield) &&
+        rawIngotYield >= 0
+      ) {
+        clean.dwarvenIngotYield = Math.floor(rawIngotYield);
       }
       return clean;
     });
@@ -341,6 +362,39 @@ export function mergeMissingSeedPack({
     autoCreatedSetsCount += syncedLeather.createdSets.length;
   }
 
+  // One-time v8 upgrade: move Dwemer scrap items out of Smelted Ingots & decouple Dwarven Metal Ingot recipe
+  let migratedDwemerCount = 0;
+  if (!isFreshDefault && currentRank < getSeedPackRank('skyrim_base_pack_v8')) {
+    const legacyPlatePrice =
+      Number(mergedMaterials.find((m) => m.id === 'mat_dwemer_plate')?.buyPrice) || 0;
+    mergedMaterials = mergedMaterials.map((m) => {
+      if (m.category === 'Smelted Ingots' && isDwemerScrapName(m.name)) {
+        migratedDwemerCount += 1;
+        return { ...m, category: DWEMER_SCRAP_CATEGORY };
+      }
+      if (m.id === DWARVEN_INGOT_ID && (Number(m.buyPrice) || 0) <= 0 && legacyPlatePrice > 0) {
+        migratedDwemerCount += 1;
+        return { ...m, buyPrice: legacyPlatePrice };
+      }
+      return m;
+    });
+
+    mergedCatalog = mergedCatalog.map((item) => {
+      if (item.id !== 'cat_dwarven_ingot') return item;
+      const isLegacyPlateRecipe =
+        Array.isArray(item.recipe) &&
+        item.recipe.length === 1 &&
+        item.recipe[0]?.materialId === 'mat_dwemer_plate';
+      if (!isLegacyPlateRecipe) return item;
+      migratedDwemerCount += 1;
+      return {
+        ...item,
+        description: 'Smelted from Dwemer scrap metal (yield varies by scrap piece).',
+        recipe: [{ materialId: DWARVEN_INGOT_ID, qty: 1 }]
+      };
+    });
+  }
+
   const baseCategories = Array.isArray(categories) && categories.length > 0 ? [...categories] : [...DEFAULT_CATEGORIES];
   let categoriesChanged = false;
   DEFAULT_CATEGORIES.forEach((defaultCat) => {
@@ -402,6 +456,7 @@ export function mergeMissingSeedPack({
       upgradedGlassEbonyCount > 0 ||
       autoCreatedSetsCount > 0 ||
       migratedLeatherTierCount > 0 ||
+      migratedDwemerCount > 0 ||
       upgradedThresholdsCount > 0 ||
       categoriesChanged ||
       subChanged

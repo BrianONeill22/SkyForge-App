@@ -23,6 +23,7 @@ import {
   scanVaultScreenshots
 } from '../../../services/vaultScreenshotScanner';
 import { createId } from '../../../utils/formatters';
+import { inferDefaultMaterialCategory } from '../../../utils/dwemerScrap';
 import Modal from '../../common/Modal';
 import EditableNumberInput from '../../common/EditableNumberInput';
 
@@ -265,7 +266,7 @@ export default function VaultScreenshotScanModal({ initialFiles = [], onClose })
   const handleAddUnmatchedToVault = (unmRow) => {
     const ok = addMaterial({
       name: unmRow.detectedName,
-      category: materialCategories[0] || 'Raw Ore',
+      category: inferDefaultMaterialCategory(unmRow.detectedName, materialCategories),
       buyPrice: 0,
       stock: unmRow.qty
     });

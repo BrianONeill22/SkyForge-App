@@ -21,6 +21,10 @@ import {
   isOpenBountyMaterial,
   isRoutineLowStock
 } from '../../../utils/rareMaterials';
+import {
+  DWARVEN_INGOT_ID,
+  formatDwemerConversionLabel
+} from '../../../utils/dwemerScrap';
 import ActionMenu from '../../common/ActionMenu';
 import SearchInput from '../../common/SearchInput';
 import ConfirmDeleteButton from '../../common/ConfirmDeleteButton';
@@ -397,6 +401,13 @@ export default function StockTab({
     () => new Set(smeltableVaultIngots.map((m) => m.id)),
     [smeltableVaultIngots]
   );
+
+  const dwarvenIngotMat = useMemo(
+    () => resolvedMaterials.find((m) => m.isDwarvenIngot) || null,
+    [resolvedMaterials]
+  );
+  const dwarvenIngotId = dwarvenIngotMat?.id || DWARVEN_INGOT_ID;
+  const dwarvenIngotPrice = Number(dwarvenIngotMat?.buyPrice) || 0;
 
   const vaultSummary = useMemo(() => {
     const totalMatUnits = resolvedMaterials.reduce((s, m) => s + (Number(m.stock) || 0), 0);
@@ -941,7 +952,32 @@ export default function StockTab({
                                   Any Qty
                                 </span>
                               )}
-                              {isSmeltable && canEditStock && (
+                              {mat.isDwemerScrap && mat.dwemerConversion && (
+                                <button
+                                  type="button"
+                                  tabIndex={-1}
+                                  onClick={() => onOpenSmeltRecipes?.()}
+                                  title={`Smelts into Dwarven Metal Ingots (${
+                                    mat.dwemerConversion.scrapQty
+                                  }x → ${mat.dwemerConversion.ingotYield}x). Click to edit ratio in Smelting Recipes.`}
+                                  className="px-1.5 py-0.5 rounded bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-[9px] font-bold text-amber-200/90 cursor-pointer shrink-0 tabular-nums"
+                                >
+                                  {formatDwemerConversionLabel(mat.dwemerConversion)}
+                                </button>
+                              )}
+                              {mat.isDwemerScrap && canEditStock && (
+                                <button
+                                  type="button"
+                                  tabIndex={-1}
+                                  onClick={() => onOpenSmeltBatch?.(dwarvenIngotId, 1, mat.id)}
+                                  title={`Melt ${mat.name} into Dwarven Metal Ingots`}
+                                  className="px-1.5 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/35 text-[10px] font-semibold text-amber-300 flex items-center gap-0.5 cursor-pointer shrink-0"
+                                >
+                                  <Flame className="w-2.5 h-2.5" />
+                                  <span className="hidden sm:inline">Smelt</span>
+                                </button>
+                              )}
+                              {isSmeltable && !mat.isDwemerScrap && canEditStock && (
                                 <button
                                   type="button"
                                   tabIndex={-1}
@@ -967,6 +1003,16 @@ export default function StockTab({
                                     Auto
                                   </span>
                                 </span>
+                              ) : mat.isAutoDwemerPrice && mat.dwemerConversion ? (
+                                <span
+                                  title={`Auto-calculated from Dwarven Metal Ingot (${dwarvenIngotPrice}g × ${mat.dwemerConversion.ingotYield}/${mat.dwemerConversion.scrapQty}) — edit ratio in Smelting Recipes`}
+                                  className="px-2 py-1 rounded-md bg-zinc-900/90 border border-amber-500/30 text-amber-300 font-bold text-xs tabular-nums"
+                                >
+                                  {mat.buyPrice}g{' '}
+                                  <span className="text-[9px] font-semibold uppercase text-zinc-500 hidden xl:inline">
+                                    Auto
+                                  </span>
+                                </span>
                               ) : canEditStock ? (
                                 <div className="relative w-20">
                                   <EditableNumberInput
@@ -974,6 +1020,11 @@ export default function StockTab({
                                     value={mat.buyPrice}
                                     integer={false}
                                     min={0}
+                                    title={
+                                      mat.isDwarvenIngot
+                                        ? 'Base price for Dwarven Metal Ingot — Dwemer scrap buy prices auto-calculate from this'
+                                        : undefined
+                                    }
                                     onCommit={(val) => updateMaterialBuyPrice(mat.id, val)}
                                     onNavigate={(e, dir) => navigateColumn(e, 'price', dir)}
                                     className="w-full pl-2 pr-5 py-1 rounded-md bg-zinc-900 border border-zinc-800 focus:border-amber-500 focus:bg-zinc-950 text-zinc-100 font-semibold text-xs text-right tabular-nums focus:outline-none transition-colors"

@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { getLocalDateString } from '../../utils/formatters';
+import { inferDefaultMaterialCategory } from '../../utils/dwemerScrap';
 
 export function useTransactionActions({
   materials,
@@ -253,7 +254,9 @@ export function useTransactionActions({
             nextMats = nextMats.map((m) => {
               if (m.id !== line.targetId) return m;
               const nextPrice =
-                updateUnitCost && !line.isAutoSmeltedCost ? line.unitCost : m.buyPrice;
+                updateUnitCost && !line.isAutoSmeltedCost && !line.isAutoDwemerPrice
+                  ? line.unitCost
+                  : m.buyPrice;
               return {
                 ...m,
                 stock: (Number(m.stock) || 0) + line.qty,
@@ -275,7 +278,7 @@ export function useTransactionActions({
           nextMats.push({
             id: `mat_${Date.now()}_${idx}`,
             name: line.itemName,
-            category: materialCategories[0] || 'Raw Ore',
+            category: inferDefaultMaterialCategory(line.itemName, materialCategories),
             buyPrice: line.unitCost,
             stock: line.qty,
             lowThreshold: 5

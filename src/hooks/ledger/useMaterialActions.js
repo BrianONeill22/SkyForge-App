@@ -1,6 +1,10 @@
 import { useCallback } from 'react';
 import { INITIAL_MATERIALS } from '../../data/seedData';
 import { compareMaterialsInCategory, findSmeltRecipeForMaterial } from '../../utils/pricing';
+import {
+  getDwemerScrapConversion,
+  isDwarvenIngotMaterial
+} from '../../utils/dwemerScrap';
 
 export function useMaterialActions({
   materials,
@@ -78,6 +82,74 @@ export function useMaterialActions({
       return true;
     },
     [smeltableVaultIngots, materials, setMaterials, showToast]
+  );
+
+  const smeltDwemerScrap = useCallback(
+    (scrapMatId, rawBatches = 1) => {
+      const scrapMat = materials.find((m) => m.id === scrapMatId);
+      const conversion = getDwemerScrapConversion(scrapMat);
+      if (!scrapMat || !conversion) {
+        showToast('Select a valid Dwemer scrap item to smelt.', 'error');
+        return false;
+      }
+
+      const dwarvenIngot = materials.find((m) => isDwarvenIngotMaterial(m));
+      if (!dwarvenIngot) {
+        showToast('Dwarven Metal Ingot was not found in the Vault.', 'error');
+        return false;
+      }
+
+      const batches = Math.max(1, Math.floor(Number(rawBatches) || 1));
+      const scrapNeeded = conversion.scrapQty * batches;
+      const ingotsProduced = conversion.ingotYield * batches;
+      const available = Number(scrapMat.stock) || 0;
+
+      if (available < scrapNeeded) {
+        showToast(
+          `Not enough ${scrapMat.name} in vault (need ${scrapNeeded}, have ${available}).`,
+          'error'
+        );
+        return false;
+      }
+
+      setMaterials((prev) =>
+        prev.map((m) => {
+          if (m.id === scrapMat.id) {
+            return { ...m, stock: Math.max(0, (Number(m.stock) || 0) - scrapNeeded) };
+          }
+          if (m.id === dwarvenIngot.id) {
+            return { ...m, stock: Math.max(0, (Number(m.stock) || 0) + ingotsProduced) };
+          }
+          return m;
+        })
+      );
+
+      showToast(
+        `Smelted ${scrapNeeded}x ${scrapMat.name} → +${ingotsProduced} ${dwarvenIngot.name}!`
+      );
+      return true;
+    },
+    [materials, setMaterials, showToast]
+  );
+
+  const updateDwemerScrapConversion = useCallback(
+    (matId, { scrapQty, ingotYield }) => {
+      if (!matId) return false;
+      const cleanYield = Math.max(0, Math.floor(Number(ingotYield) || 0));
+      const cleanScrapQty = Math.max(1, Math.floor(Number(scrapQty) || 1));
+      setMaterials((prev) =>
+        prev.map((m) => {
+          if (m.id !== matId) return m;
+          return {
+            ...m,
+            dwarvenScrapQty: cleanScrapQty,
+            dwarvenIngotYield: cleanYield
+          };
+        })
+      );
+      return true;
+    },
+    [setMaterials]
   );
 
   const updateMaterialBuyPrice = useCallback(
@@ -364,6 +436,8 @@ export function useMaterialActions({
   return {
     recalculateIngotCosts,
     smeltBatch,
+    smeltDwemerScrap,
+    updateDwemerScrapConversion,
     updateMaterialBuyPrice,
     updateMaterialLowThreshold,
     batchUpdateMaterialLowThresholds,

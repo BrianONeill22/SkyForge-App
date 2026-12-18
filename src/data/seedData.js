@@ -1,6 +1,7 @@
 import { syncAutoArmorSets } from '../utils/armorSets.js';
+import { DEFAULT_DWEMER_SCRAP_MATERIALS } from '../utils/dwemerScrap.js';
 
-export const SEED_CATALOG_PACK_VERSION = 'skyrim_base_pack_v7';
+export const SEED_CATALOG_PACK_VERSION = 'skyrim_base_pack_v8';
 
 export const DEFAULT_CATEGORIES = ['Weapons', 'Armor', 'Ammo', 'Ingots & Materials', 'Unsorted'];
 
@@ -54,7 +55,7 @@ export const INITIAL_MATERIALS = [
   { id: 'mat_leather_strips', name: 'Leather Strips', category: 'Leather & Pelts', buyPrice: 0, stock: 0, lowThreshold: 200 },
   { id: 'mat_dragon_scales', name: 'Dragon Scales', category: 'Leather & Pelts', buyPrice: 0, stock: 0, lowThreshold: 0 },
 
-  { id: 'mat_dwemer_plate', name: 'Small Dwemer Plate Metal', category: 'Dwemer Scrap & Gems', buyPrice: 0, stock: 0, lowThreshold: 100 },
+  ...DEFAULT_DWEMER_SCRAP_MATERIALS.map((m) => ({ ...m })),
   { id: 'mat_firewood', name: 'Firewood', category: 'Dwemer Scrap & Gems', buyPrice: 0, stock: 0, lowThreshold: 150 }
 ];
 
@@ -135,11 +136,11 @@ const INITIAL_CATALOG_BASE_ITEMS = [
     name: 'Dwarven Metal Ingot',
     category: 'Ingots & Materials',
     subCategory: 'Smelted Ingots',
-    description: 'Smelted from 1x Small Dwemer Plate Metal.',
+    description: 'Smelted from Dwemer scrap metal (yield varies by scrap piece).',
     stock: 0,
     customPrice: 0,
     useCustomPrice: false,
-    recipe: [{ materialId: 'mat_dwemer_plate', qty: 1 }]
+    recipe: [{ materialId: 'mat_dwarven_ingot', qty: 1 }]
   },
   {
     id: 'cat_orichalcum_ingot',
@@ -2028,7 +2029,6 @@ export const SMELTED_MAT_TO_CATALOG_ID = {
   mat_corundum_ingot: 'cat_corundum_ingot',
   mat_silver_ingot: 'cat_silver_ingot',
   mat_quicksilver_ingot: 'cat_quicksilver_ingot',
-  mat_dwarven_ingot: 'cat_dwarven_ingot',
   mat_orichalcum_ingot: 'cat_orichalcum_ingot',
   mat_malachite_ingot: 'cat_malachite_ingot',
   mat_stalhrim_ingot: 'cat_stalhrim_ingot',
@@ -2059,7 +2059,6 @@ export const DEFAULT_SMELT_RECIPES_BY_ID = {
     { materialId: 'mat_quicksilver_ore', nameHint: 'quicksilver ore', qty: 2 },
     { materialId: 'mat_briquettes', nameHint: 'charcoal briquettes', qty: 1 }
   ],
-  mat_dwarven_ingot: [{ materialId: 'mat_dwemer_plate', nameHint: 'small dwemer plate', qty: 1 }],
   mat_orichalcum_ingot: [
     { materialId: 'mat_orichalcum_ore', nameHint: 'orichalcum ore', qty: 2 },
     { materialId: 'mat_briquettes', nameHint: 'charcoal briquettes', qty: 1 }
