@@ -4,11 +4,11 @@ import { X } from 'lucide-react';
 export default function Modal({
   title,
   subtitle,
-  titleClassName = 'text-amber-200',
+  titleClassName = 'text-zinc-50',
   icon,
   headerRight,
   maxWidthClass = 'max-w-md',
-  borderClass = 'border-zinc-800',
+  borderClass = 'border-white/[0.09]',
   onClose,
   children
 }) {
@@ -24,20 +24,22 @@ export default function Modal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
     >
       <div
-        className={`bg-[#18181b] border ${borderClass} rounded-xl ${maxWidthClass} w-full max-h-[90vh] flex flex-col shadow-2xl`}
+        className={`bg-[#0f0f12] border ${borderClass} rounded-2xl ${maxWidthClass} w-full max-h-[90vh] flex flex-col shadow-2xl shadow-black/80`}
       >
         {(title || onClose) && (
-          <div className="p-5 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+          <div className="px-5 py-4 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
               {icon}
-              <div>
+              <div className="min-w-0">
                 {title && (
-                  <h3 className={`text-base font-serif font-bold ${titleClassName}`}>{title}</h3>
+                  <h3 className={`text-[15px] font-semibold tracking-tight ${titleClassName}`}>
+                    {title}
+                  </h3>
                 )}
-                {subtitle && <p className="text-xs text-zinc-400">{subtitle}</p>}
+                {subtitle && <p className="text-xs text-zinc-500 mt-0.5">{subtitle}</p>}
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -48,7 +50,7 @@ export default function Modal({
                   onClick={onClose}
                   aria-label="Close modal"
                   title="Close"
-                  className="p-1.5 rounded-lg bg-zinc-900 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+                  className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>

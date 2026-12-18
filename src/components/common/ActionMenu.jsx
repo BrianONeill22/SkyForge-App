@@ -43,24 +43,24 @@ export default function ActionMenu({
         onClick={() => setOpen((prev) => !prev)}
         className={
           buttonClassName ||
-          `px-2.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+          `px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
             open
-              ? 'bg-zinc-800 border-amber-500/50 text-amber-200'
-              : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-700/90 text-zinc-200'
+              ? 'bg-white/[0.08] border-white/[0.16] text-zinc-50'
+              : 'bg-[#141418] hover:bg-white/[0.06] border-white/[0.08] text-zinc-300 hover:text-zinc-100'
           }`
         }
       >
         {Icon && (
           <Icon
             className={`w-3.5 h-3.5 shrink-0 ${
-              iconClassName || (buttonClassName ? 'text-current' : 'text-amber-400')
+              iconClassName || (buttonClassName ? 'text-current' : 'text-zinc-400')
             }`}
           />
         )}
         <span>{label}</span>
         <ChevronDown
           className={`w-3.5 h-3.5 transition-transform ${
-            chevronClassName || (buttonClassName ? 'text-current opacity-75' : 'text-zinc-400')
+            chevronClassName || (buttonClassName ? 'text-current opacity-75' : 'text-zinc-500')
           } ${open ? 'rotate-180' : ''}`}
         />
       </button>
@@ -68,7 +68,7 @@ export default function ActionMenu({
       {open && (
         <div
           role="menu"
-          className={`absolute z-40 mt-1.5 w-52 rounded-xl bg-[#16161a] border border-zinc-700/90 shadow-2xl shadow-black/70 p-1 space-y-0.5 ${
+          className={`absolute z-40 mt-1.5 w-56 rounded-xl bg-[#141418] border border-white/[0.1] shadow-2xl shadow-black/80 p-1 space-y-0.5 ${
             align === 'left' ? 'left-0' : 'right-0'
           }`}
         >
@@ -84,25 +84,25 @@ export default function ActionMenu({
                   setOpen(false);
                   item.onClick?.();
                 }}
-                className={`w-full px-2.5 py-2 rounded-lg text-left text-xs flex items-start gap-2 transition-colors ${
+                className={`w-full px-2.5 py-2 rounded-lg text-left text-xs flex items-start gap-2.5 transition-colors ${
                   item.disabled
                     ? 'text-zinc-600 cursor-not-allowed'
                     : item.active
-                    ? 'bg-amber-500/15 text-amber-200 font-semibold cursor-pointer'
-                    : 'text-zinc-200 hover:bg-zinc-800/90 cursor-pointer'
+                    ? 'bg-white/[0.08] text-zinc-50 font-medium cursor-pointer'
+                    : 'text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.06] cursor-pointer'
                 }`}
               >
                 {ItemIcon && (
                   <ItemIcon
                     className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${
-                      item.iconClassName || 'text-amber-400'
+                      item.iconClassName || 'text-amber-400/90'
                     }`}
                   />
                 )}
                 <div className="min-w-0">
-                  <div className="font-semibold leading-tight">{item.label}</div>
+                  <div className="font-medium leading-tight">{item.label}</div>
                   {item.description && (
-                    <div className="text-[10px] text-zinc-500 leading-snug mt-0.5">
+                    <div className="text-[11px] text-zinc-500 leading-snug mt-0.5">
                       {item.description}
                     </div>
                   )}

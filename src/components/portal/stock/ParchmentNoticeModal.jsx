@@ -284,8 +284,8 @@ export default function ParchmentNoticeModal({
 
   return (
     <Modal
-      title="Skyforge Supply Notice"
-      subtitle="Choose a profession variation — paste into Discord or in-game notice boards."
+      title="Restock Parchment"
+      subtitle="Pick a category, toggle items, and copy as PNG or text."
       icon={<ScrollText className="w-4 h-4 text-amber-400" />}
       maxWidthClass="max-w-3xl"
       onClose={onClose}
@@ -376,13 +376,10 @@ export default function ParchmentNoticeModal({
           <>
             {/* Preview Controls */}
             <div className="p-3 rounded-xl bg-zinc-950/85 border border-zinc-800 space-y-3 text-xs">
-              {/* Profession Variation Switcher */}
+              {/* Category Switcher */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[10px] uppercase tracking-wider font-bold text-zinc-500">
-                  <span>Profession Notice</span>
-                  <span className="normal-case font-medium text-zinc-400">
-                    {activeVariation.professionLabel}
-                  </span>
+                <div className="text-[10px] uppercase tracking-wider font-bold text-zinc-500">
+                  Category
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {PARCHMENT_VARIATIONS.map((variant) => {
@@ -730,12 +727,12 @@ export default function ParchmentNoticeModal({
 
       {/* Footer Actions */}
       <div className="p-4 sm:p-5 border-t border-zinc-800 flex flex-wrap items-center justify-between gap-2 bg-zinc-950/60">
-        <span className="text-[11px] text-zinc-400">
+        <span className="text-[11px] text-zinc-500">
           {justCopiedText
-            ? 'In-game text copied — ready to paste (Ctrl+V) into game chat!'
+            ? 'Copied text to clipboard.'
             : justCopied
-            ? 'Parchment image copied — ready to paste (Ctrl+V) into Discord!'
-            : 'Copy text for in-game posting, or copy/download the parchment PNG.'}
+            ? 'Copied image to clipboard.'
+            : 'Copy as text or PNG.'}
         </span>
 
         <div className="flex flex-wrap items-center gap-2">

@@ -28,9 +28,8 @@ const COMMON_SMELTED_INGOT_IDS = new Set([
   'mat_moonstone_ingot'
 ]);
 
-export const RARE_MATERIALS_CALLOUT_TITLE = 'TREASURES OF THE CIRCLE — ALWAYS WANTED';
-export const RARE_MATERIALS_CALLOUT_TEXT =
-  'Ebony, Stalhrim & Dragon Scales are always sought by the Companions — bring word to Jorrvaskr or The Skyforge if you find any!';
+export const RARE_MATERIALS_CALLOUT_TITLE = 'ALWAYS WANTED';
+export const RARE_MATERIALS_CALLOUT_TEXT = 'Ebony, Stalhrim & Dragon Scales';
 
 /**
  * Extremely rare materials (Ebony, Stalhrim, Dragon Scales):

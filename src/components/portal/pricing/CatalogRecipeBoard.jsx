@@ -87,77 +87,85 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
   };
 
   return (
-    <div className="bg-[#16161a] border border-zinc-800/70 rounded-2xl p-4 sm:p-5 space-y-4">
-      {/* Top Section Bar: All Recipes vs Dedicated Sets & Kits vs Weapon Upgrades */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/60 pb-3.5">
-        <div className="inline-flex flex-wrap p-1 rounded-xl bg-zinc-950/90 border border-zinc-800/80 text-xs">
+    <div className="space-y-4">
+      {/* Underline Section Tab Bar + Inline Filters */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07]">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setSectionTab('all')}
-            className={`px-3 py-1.5 rounded-lg font-semibold cursor-pointer transition-colors ${
+            className={`px-3 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 -mb-px cursor-pointer transition-colors ${
               sectionTab === 'all'
-                ? 'bg-amber-500 text-zinc-950'
-                : 'text-zinc-400 hover:text-zinc-200'
+                ? 'border-amber-400 text-zinc-50'
+                : 'border-transparent text-zinc-500 hover:text-zinc-200'
             }`}
           >
-            All Recipes ({enrichedCatalog.length})
+            All Recipes{' '}
+            <span className="text-[11px] text-zinc-500 ml-0.5 tabular-nums">
+              {enrichedCatalog.length}
+            </span>
           </button>
           <button
             type="button"
             onClick={() => setSectionTab('sets')}
-            className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+            className={`px-3 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 -mb-px flex items-center gap-1.5 cursor-pointer transition-colors ${
               sectionTab === 'sets'
-                ? 'bg-amber-500 text-zinc-950'
-                : 'text-zinc-400 hover:text-zinc-200'
+                ? 'border-amber-400 text-zinc-50'
+                : 'border-transparent text-zinc-500 hover:text-zinc-200'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>Sets &amp; Kits ({setsCount})</span>
+            <span>Sets &amp; Kits</span>
+            <span className="text-[11px] text-zinc-500 tabular-nums">{setsCount}</span>
           </button>
           <button
             type="button"
             onClick={() => setSectionTab('upgrades')}
-            className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+            className={`px-3 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 -mb-px flex items-center gap-1.5 cursor-pointer transition-colors ${
               sectionTab === 'upgrades'
-                ? 'bg-amber-500 text-zinc-950'
-                : 'text-zinc-400 hover:text-zinc-200'
+                ? 'border-amber-400 text-zinc-50'
+                : 'border-transparent text-zinc-500 hover:text-zinc-200'
             }`}
           >
             <Swords className="w-3.5 h-3.5" />
-            <span>
-              Upgrades
-              {upgradeTiersCount > 0 ? ` (${upgradeTiersCount})` : ''}
-            </span>
+            <span>Upgrades</span>
+            {upgradeTiersCount > 0 && (
+              <span className="text-[11px] text-zinc-500 tabular-nums">{upgradeTiersCount}</span>
+            )}
           </button>
         </div>
 
         {sectionTab !== 'upgrades' && (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <label className="flex items-center gap-1.5 text-[11px] text-zinc-400 hover:text-emerald-300 cursor-pointer transition-colors">
-              <input
-                type="checkbox"
-                checked={inStockOnly}
-                onChange={(e) => setInStockOnly(e.target.checked)}
-                className="accent-emerald-500"
-              />
-              <span>In stock ({readyWaresUnits})</span>
-            </label>
+          <div className="flex flex-wrap items-center gap-2 pb-2 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setInStockOnly((v) => !v)}
+              className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer tabular-nums transition-colors ${
+                inStockOnly
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                  : 'bg-[#141418] border-white/[0.08] text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              In stock ({readyWaresUnits})
+            </button>
             {manualCount > 0 && (
-              <label className="flex items-center gap-1.5 text-[11px] text-zinc-400 hover:text-amber-300 cursor-pointer transition-colors">
-                <input
-                  type="checkbox"
-                  checked={manualOnly}
-                  onChange={(e) => setManualOnly(e.target.checked)}
-                  className="accent-amber-500"
-                />
-                <span>Manual ({manualCount})</span>
-              </label>
+              <button
+                type="button"
+                onClick={() => setManualOnly((v) => !v)}
+                className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer tabular-nums transition-colors ${
+                  manualOnly
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+                    : 'bg-[#141418] border-white/[0.08] text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                Manual ({manualCount})
+              </button>
             )}
             <SearchInput
               value={search}
               onChange={setSearch}
               placeholder={sectionTab === 'sets' ? 'Search sets...' : 'Filter recipes...'}
-              className="w-full sm:w-56"
+              className="flex-1 sm:w-52"
             />
           </div>
         )}
@@ -167,298 +175,316 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
         <WeaponUpgradesSection />
       ) : (
         <>
-
-      {/* Category & Tier Filter Bar (for All Recipes section) */}
-      {sectionTab === 'all' && (
-        <>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {['All', ...categories].map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => {
-                  setCatFilter(cat);
-                  setSubFilter('All');
-                }}
-                className={`px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                  catFilter === cat
-                    ? 'bg-amber-500/15 text-amber-200 border border-amber-500/40'
-                    : 'text-zinc-400 border border-transparent hover:text-zinc-200 hover:bg-zinc-900/60'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-
-          {catFilter !== 'All' && (
-            <div className="px-3 py-2 rounded-xl bg-zinc-950/60 border border-zinc-800/60 flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mr-1">
-                  {catFilter} Tiers
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSubFilter('All')}
-                  className={`px-2 py-0.5 rounded-md text-xs cursor-pointer transition-colors ${
-                    subFilter === 'All'
-                      ? 'bg-amber-500/15 text-amber-200 border border-amber-500/35'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  All
-                </button>
-                {(subCategories[catFilter] || []).map((tier) => (
-                  <span
-                    key={tier}
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs transition-colors ${
-                      subFilter === tier
-                        ? 'bg-amber-500/15 text-amber-200 border border-amber-500/35'
-                        : 'bg-zinc-900/60 text-zinc-300 border border-zinc-800/60'
+          {/* Category & Tier Filter Strip (for All Recipes section) */}
+          {sectionTab === 'all' && (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center gap-1">
+                {['All', ...categories].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      setCatFilter(cat);
+                      setSubFilter('All');
+                    }}
+                    className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                      catFilter === cat
+                        ? 'bg-white/[0.09] text-zinc-50'
+                        : 'text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04]'
                     }`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => setSubFilter(tier)}
-                      className="cursor-pointer"
-                    >
-                      {tier}
-                    </button>
-                    {canEditRecipes && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveTier(catFilter, tier)}
-                        title={`Remove ${tier} tier`}
-                        className="text-zinc-500 hover:text-red-400 ml-0.5 cursor-pointer"
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
+                    {cat}
+                  </button>
                 ))}
               </div>
 
-              {canEditRecipes && (
-                <form onSubmit={handleAddTier} className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={inlineNewSubCat}
-                    onChange={(e) => setInlineNewSubCat(e.target.value)}
-                    placeholder="New tier..."
-                    className="w-28 px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-amber-500/50"
-                  />
-                  <button
-                    type="submit"
-                    className="px-2.5 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-amber-200 font-semibold text-xs cursor-pointer transition-colors"
-                  >
-                    + Tier
-                  </button>
-                </form>
-              )}
-            </div>
-          )}
-        </>
-      )}
-
-      {/* Empty State (especially helpful for Sets & Kits) */}
-      {filteredItems.length === 0 ? (
-        <div className="py-10 text-center space-y-2.5 border border-dashed border-zinc-800 rounded-xl">
-          {sectionTab === 'sets' ? (
-            <>
-              <Layers className="w-7 h-7 text-amber-400/70 mx-auto" />
-              <p className="text-xs font-semibold text-zinc-200">
-                {setsCount === 0
-                  ? 'No Armor Sets or Kits created yet'
-                  : 'No sets match your search.'}
-              </p>
-              <p className="text-[11px] text-zinc-500 max-w-md mx-auto">
-                Bundle multiple weapons, shields, or armor pieces into a single Set with automatic
-                combined costing — or set a custom manual bundle price.
-              </p>
-              {canEditRecipes && setsCount === 0 && (
-                <button
-                  type="button"
-                  onClick={onCreateNewSet}
-                  className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Create Your First Set</span>
-                </button>
-              )}
-            </>
-          ) : (
-            <p className="text-xs text-zinc-500">No catalog recipes match your filter.</p>
-          )}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-          {filteredItems.map((item) => {
-            const isSet = (item.bundleItems || []).length > 0;
-            return (
-              <div
-                key={item.id}
-                className={`group/card px-4 py-3.5 rounded-xl bg-[#121215] border flex flex-wrap items-center justify-between gap-3 transition-colors ${
-                  isSet
-                    ? 'border-amber-500/25 hover:border-amber-500/45'
-                    : 'border-zinc-800/60 hover:border-zinc-700/80'
-                }`}
-              >
-                <div className="space-y-1.5 min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {isSet && (
-                      <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-[9px] font-bold uppercase tracking-wider text-amber-300">
-                        Set
-                      </span>
-                    )}
-                    <span className="text-[13px] font-serif font-bold text-zinc-100">
-                      {item.name}
+              {catFilter !== 'All' && (
+                <div className="px-3.5 py-2 rounded-xl bg-[#0f0f12] border border-white/[0.07] flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 mr-1">
+                      {catFilter} Tiers
                     </span>
-                    {(Number(item.packSize) || 1) > 1 && (
-                      <span className="px-1.5 py-0.5 rounded bg-sky-500/10 text-[10px] font-semibold text-sky-300 tabular-nums">
-                        ×{item.packSize}
-                      </span>
-                    )}
-                    <span className="text-[11px] text-zinc-500">{item.category}</span>
-                    {canEditRecipes ? (
-                      <select
-                        value={item.subCategory || ''}
-                        onChange={(e) => quickChangeItemSubCategory(item.id, e.target.value)}
-                        title="Change armor/item type"
-                        className="px-1.5 py-0.5 rounded bg-zinc-900/70 hover:bg-zinc-900 border border-transparent hover:border-zinc-700 text-[10px] font-medium text-amber-300/90 focus:outline-none cursor-pointer transition-colors"
-                      >
-                        <option value="" className="bg-zinc-950 text-zinc-300">
-                          No Type
-                        </option>
-                        {Array.from(
-                          new Set([
-                            ...(subCategories[item.category] || []),
-                            ...(item.subCategory ? [item.subCategory] : [])
-                          ])
-                        ).map((t) => (
-                          <option key={t} value={t} className="bg-zinc-950 text-amber-200">
-                            {t}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      item.subCategory && (
-                        <span className="text-[10px] font-medium text-amber-300/80">
-                          • {item.subCategory}
-                        </span>
-                      )
-                    )}
-                  </div>
-
-                  {isSet ? (
-                    <div className="text-[11px] text-zinc-400 leading-relaxed">
-                      {[
-                        ...item.bundleItems.map((p) => {
-                          const child = catalogItems.find((c) => c.id === p.itemId);
-                          return `${p.qty}× ${child?.name || p.itemId}`;
-                        }),
-                        ...(item.recipe || []).map(
-                          (r) => `+${r.qty}× ${materialMap[r.materialId]?.name || r.materialId}`
-                        )
-                      ].join(' · ')}
-                    </div>
-                  ) : (
-                    <div className="text-[11px] text-zinc-500 truncate">
-                      {(item.recipe || []).length > 0
-                        ? item.recipe
-                            .map((r) => `${r.qty}× ${materialMap[r.materialId]?.name || r.materialId}`)
-                            .join(' + ')
-                        : 'No recipe assigned'}
-                    </div>
-                  )}
-                </div>
-
-                {/* Cost + Inline Stock + Inline Manual Price Control + Actions */}
-                <div className="flex items-center gap-3 ml-auto shrink-0">
-                  {canEditStock && (
-                    <div className="text-center text-[10px] tabular-nums">
-                      <div className="text-zinc-500 mb-0.5">Stock</div>
-                      <EditableNumberInput
-                        allowDelta
-                        value={item.stock}
-                        min={0}
-                        onCommit={(val) => setCatalogStockDirect(item.id, val)}
-                        title="Ready in armory — type exact count or +N / -N"
-                        className={`w-12 py-0.5 px-1 rounded-md border text-center text-xs font-bold focus:outline-none transition-colors ${
-                          item.stock > 0
-                            ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-200'
-                            : 'bg-transparent hover:bg-zinc-900 border-zinc-800/80 focus:border-amber-500/60 text-zinc-400 focus:text-zinc-100'
+                    <button
+                      type="button"
+                      onClick={() => setSubFilter('All')}
+                      className={`px-2 py-0.5 rounded text-xs cursor-pointer transition-colors ${
+                        subFilter === 'All'
+                          ? 'bg-white/[0.1] text-zinc-100 font-medium'
+                          : 'text-zinc-500 hover:text-zinc-200'
+                      }`}
+                    >
+                      All
+                    </button>
+                    {(subCategories[catFilter] || []).map((tier) => (
+                      <span
+                        key={tier}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs transition-colors ${
+                          subFilter === tier
+                            ? 'bg-amber-500/15 text-amber-200 border border-amber-500/35'
+                            : 'bg-[#141418] text-zinc-300 border border-white/[0.07]'
                         }`}
-                      />
-                    </div>
-                  )}
-
-                  <div className="text-right text-[11px] tabular-nums">
-                    <div className="text-zinc-500">
-                      Cost <span className="text-zinc-300 font-medium">{item.materialCost}g</span>
-                    </div>
-                    {canEditRecipes ? (
-                      <div className="flex items-center justify-end gap-1 mt-0.5">
-                        {item.useCustomPrice ? (
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setSubFilter(tier)}
+                          className="cursor-pointer"
+                        >
+                          {tier}
+                        </button>
+                        {canEditRecipes && (
                           <button
                             type="button"
-                            onClick={() => resetCatalogAutoPrice(item.id)}
-                            title={`Manual price active — click to reset to auto (${item.calculatedPrice}g)`}
-                            className="p-0.5 rounded text-amber-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer"
+                            onClick={() => handleRemoveTier(catFilter, tier)}
+                            title={`Remove ${tier} tier`}
+                            className="text-zinc-500 hover:text-rose-400 ml-0.5 cursor-pointer"
                           >
-                            <RotateCcw className="w-3 h-3" />
+                            ×
                           </button>
-                        ) : (
-                          <span className="text-[9px] uppercase font-medium text-zinc-500">Auto</span>
                         )}
-                        <div className="relative">
-                          <EditableNumberInput
-                            value={item.sellPrice}
-                            min={0}
-                            onCommit={(val) => setCatalogManualPrice(item.id, val)}
-                            title={
-                              item.useCustomPrice
-                                ? `Manual price (Auto would be ${item.calculatedPrice}g)`
-                                : 'Type to manually adjust sell price'
-                            }
-                            className={`w-16 pl-1.5 pr-4 py-0.5 rounded-md text-right text-xs font-bold focus:outline-none transition-colors ${
-                              item.useCustomPrice
-                                ? 'bg-amber-500/15 border border-amber-500/50 text-amber-200'
-                                : 'bg-zinc-900/70 border border-zinc-800/80 focus:border-amber-500/60 text-amber-300'
-                            }`}
-                          />
-                          <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500 pointer-events-none">
-                            g
-                          </span>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="text-amber-300 font-bold">{item.sellPrice}g</div>
-                    )}
+                      </span>
+                    ))}
                   </div>
 
                   {canEditRecipes && (
-                    <div className="flex items-center gap-0.5">
-                      <button
-                        type="button"
-                        onClick={() => onEditItem({ ...item })}
-                        title="Edit Recipe, Set Pieces & Price"
-                        className="p-1.5 rounded-lg text-zinc-500 hover:text-amber-300 hover:bg-zinc-800/80 cursor-pointer transition-colors"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                      <ConfirmDeleteButton
-                        onConfirm={() => deleteCatalogItem(item.id)}
-                        title={`Delete ${item.name}`}
-                        className="p-1.5 rounded-lg text-zinc-600 hover:text-red-400 hover:bg-red-950/50 cursor-pointer transition-all opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100"
+                    <form onSubmit={handleAddTier} className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={inlineNewSubCat}
+                        onChange={(e) => setInlineNewSubCat(e.target.value)}
+                        placeholder="New tier..."
+                        className="w-28 px-2 py-1 rounded-md bg-[#141418] border border-white/[0.08] text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-white/[0.2]"
                       />
-                    </div>
+                      <button
+                        type="submit"
+                        className="px-2.5 py-1 rounded-md bg-white/[0.08] hover:bg-white/[0.14] text-zinc-200 font-medium text-xs cursor-pointer transition-colors"
+                      >
+                        + Tier
+                      </button>
+                    </form>
                   )}
                 </div>
+              )}
+            </div>
+          )}
+
+          {/* Empty State */}
+          {filteredItems.length === 0 ? (
+            <div className="py-12 text-center space-y-2.5 border border-dashed border-white/[0.08] rounded-xl bg-[#0f0f12]">
+              {sectionTab === 'sets' ? (
+                <>
+                  <Layers className="w-6 h-6 text-zinc-500 mx-auto" />
+                  <p className="text-xs font-medium text-zinc-200">
+                    {setsCount === 0
+                      ? 'No Armor Sets or Kits created yet'
+                      : 'No sets match your search.'}
+                  </p>
+                  <p className="text-[11px] text-zinc-500 max-w-md mx-auto">
+                    Bundle multiple weapons, shields, or armor pieces into a single set with
+                    automatic combined costing — or set a custom bundle price.
+                  </p>
+                  {canEditRecipes && setsCount === 0 && (
+                    <button
+                      type="button"
+                      onClick={onCreateNewSet}
+                      className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Create First Set</span>
+                    </button>
+                  )}
+                </>
+              ) : (
+                <p className="text-xs text-zinc-500">No catalog recipes match your filter.</p>
+              )}
+            </div>
+          ) : (
+            /* Structured Minimal Catalog Table */
+            <div className="bg-[#0f0f12] border border-white/[0.07] rounded-xl overflow-hidden">
+              <div className="hidden md:grid grid-cols-12 gap-3 px-4 py-2 bg-white/[0.02] border-b border-white/[0.06] text-[10px] uppercase tracking-wider font-medium text-zinc-500">
+                <div className="col-span-6">Item &amp; Recipe</div>
+                <div className="col-span-1 text-center">Stock</div>
+                <div className="col-span-2 text-right">Craft Cost</div>
+                <div className="col-span-2 text-right">Sell Price</div>
+                <div className="col-span-1 text-right">Actions</div>
               </div>
-            );
-          })}
-        </div>
-      )}
+
+              <div className="divide-y divide-white/[0.05]">
+                {filteredItems.map((item) => {
+                  const isSet = (item.bundleItems || []).length > 0;
+                  return (
+                    <div
+                      key={item.id}
+                      className="group/row px-4 py-3 hover:bg-white/[0.025] grid grid-cols-1 md:grid-cols-12 gap-2.5 md:gap-3 items-center transition-colors"
+                    >
+                      {/* Item Name, Tier, Category & Recipe */}
+                      <div className="md:col-span-6 min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {isSet && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-[9px] font-semibold uppercase tracking-wider text-amber-300">
+                              Set
+                            </span>
+                          )}
+                          <span className="text-[13px] font-medium text-zinc-100 truncate">
+                            {item.name}
+                          </span>
+                          {(Number(item.packSize) || 1) > 1 && (
+                            <span className="px-1.5 py-0.5 rounded bg-sky-500/10 text-[10px] font-medium text-sky-300 tabular-nums">
+                              ×{item.packSize}
+                            </span>
+                          )}
+                          <span className="text-[11px] text-zinc-500">{item.category}</span>
+                          {canEditRecipes ? (
+                            <select
+                              value={item.subCategory || ''}
+                              onChange={(e) => quickChangeItemSubCategory(item.id, e.target.value)}
+                              title="Change armor/item type"
+                              className="px-1.5 py-0.5 rounded bg-[#141418] hover:bg-white/[0.07] border border-white/[0.06] text-[10px] font-medium text-zinc-300 focus:outline-none cursor-pointer transition-colors"
+                            >
+                              <option value="" className="bg-[#0f0f12] text-zinc-400">
+                                No Type
+                              </option>
+                              {Array.from(
+                                new Set([
+                                  ...(subCategories[item.category] || []),
+                                  ...(item.subCategory ? [item.subCategory] : [])
+                                ])
+                              ).map((t) => (
+                                <option key={t} value={t} className="bg-[#0f0f12] text-zinc-100">
+                                  {t}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            item.subCategory && (
+                              <span className="text-[10px] font-medium text-zinc-400">
+                                · {item.subCategory}
+                              </span>
+                            )
+                          )}
+                        </div>
+
+                        {isSet ? (
+                          <div className="text-[11px] text-zinc-500 leading-relaxed truncate">
+                            {[
+                              ...item.bundleItems.map((p) => {
+                                const child = catalogItems.find((c) => c.id === p.itemId);
+                                return `${p.qty}× ${child?.name || p.itemId}`;
+                              }),
+                              ...(item.recipe || []).map(
+                                (r) => `+${r.qty}× ${materialMap[r.materialId]?.name || r.materialId}`
+                              )
+                            ].join(' · ')}
+                          </div>
+                        ) : (
+                          <div className="text-[11px] text-zinc-500 truncate">
+                            {(item.recipe || []).length > 0
+                              ? item.recipe
+                                  .map(
+                                    (r) => `${r.qty}× ${materialMap[r.materialId]?.name || r.materialId}`
+                                  )
+                                  .join(' + ')
+                              : 'No recipe assigned'}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Mobile meta wrapper / Desktop individual columns */}
+                      <div className="md:col-span-1 flex items-center md:justify-center gap-2">
+                        <span className="text-[11px] text-zinc-500 md:hidden">Stock</span>
+                        {canEditStock ? (
+                          <EditableNumberInput
+                            allowDelta
+                            value={item.stock}
+                            min={0}
+                            onCommit={(val) => setCatalogStockDirect(item.id, val)}
+                            title="Ready in armory — type exact count or +N / -N"
+                            className={`w-12 py-1 px-1.5 rounded-md border text-center text-xs font-semibold tabular-nums focus:outline-none transition-colors ${
+                              item.stock > 0
+                                ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300'
+                                : 'bg-transparent hover:bg-[#141418] border-white/[0.08] focus:border-white/[0.2] text-zinc-400 focus:text-zinc-100'
+                            }`}
+                          />
+                        ) : (
+                          <span className="text-xs text-zinc-400 tabular-nums">{item.stock}</span>
+                        )}
+                      </div>
+
+                      <div className="md:col-span-2 flex items-center justify-between md:justify-end text-xs tabular-nums">
+                        <span className="text-[11px] text-zinc-500 md:hidden">Craft Cost</span>
+                        <span className="text-zinc-400 font-medium">{item.materialCost}g</span>
+                      </div>
+
+                      <div className="md:col-span-2 flex items-center justify-between md:justify-end gap-1.5 tabular-nums">
+                        <span className="text-[11px] text-zinc-500 md:hidden">Sell Price</span>
+                        {canEditRecipes ? (
+                          <div className="flex items-center justify-end gap-1">
+                            {item.useCustomPrice ? (
+                              <button
+                                type="button"
+                                onClick={() => resetCatalogAutoPrice(item.id)}
+                                title={`Manual price active — click to reset to auto (${item.calculatedPrice}g)`}
+                                className="p-1 rounded text-amber-400 hover:text-zinc-100 hover:bg-white/[0.07] cursor-pointer"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                              </button>
+                            ) : (
+                              <span className="text-[9px] uppercase font-medium text-zinc-600">
+                                Auto
+                              </span>
+                            )}
+                            <div className="relative">
+                              <EditableNumberInput
+                                value={item.sellPrice}
+                                min={0}
+                                onCommit={(val) => setCatalogManualPrice(item.id, val)}
+                                title={
+                                  item.useCustomPrice
+                                    ? `Manual price (Auto would be ${item.calculatedPrice}g)`
+                                    : 'Type to manually adjust sell price'
+                                }
+                                className={`w-18 pl-2 pr-5 py-1 rounded-md text-right text-xs font-semibold focus:outline-none transition-colors ${
+                                  item.useCustomPrice
+                                    ? 'bg-amber-500/15 border border-amber-500/45 text-amber-200'
+                                    : 'bg-[#141418] border border-white/[0.08] focus:border-white/[0.22] text-amber-300'
+                                }`}
+                              />
+                              <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500 pointer-events-none">
+                                g
+                              </span>
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-amber-200 font-semibold text-xs">
+                            {item.sellPrice}g
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="md:col-span-1 flex items-center justify-end gap-0.5">
+                        {canEditRecipes && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => onEditItem({ ...item })}
+                              title="Edit Recipe, Set Pieces & Price"
+                              className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] cursor-pointer transition-colors"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            <ConfirmDeleteButton
+                              onConfirm={() => deleteCatalogItem(item.id)}
+                              title={`Delete ${item.name}`}
+                              className="p-1.5 rounded-lg text-zinc-600 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer transition-all opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
+                            />
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

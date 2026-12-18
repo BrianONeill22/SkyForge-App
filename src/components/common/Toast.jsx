@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, Sparkles } from 'lucide-react';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useForgeToast } from '../../context/ForgeContext';
 
 export default function Toast() {
@@ -12,16 +12,16 @@ export default function Toast() {
     <div
       role="status"
       aria-live="polite"
-      className={`fixed bottom-20 lg:bottom-5 right-4 z-[60] max-w-sm px-4 py-3 rounded-xl border shadow-2xl text-xs font-semibold flex items-center gap-2.5 backdrop-blur-md transition-all pointer-events-none ${
+      className={`fixed bottom-20 lg:bottom-5 right-5 z-[60] max-w-sm px-3.5 py-2.5 rounded-xl border shadow-2xl shadow-black/80 text-xs font-medium flex items-center gap-2 backdrop-blur-xl transition-all pointer-events-none ${
         isError
-          ? 'bg-red-950/95 border-red-500/60 text-red-100'
-          : 'bg-zinc-900/95 border-amber-500/60 text-amber-100'
+          ? 'bg-[#1a1012]/95 border-rose-500/35 text-rose-100'
+          : 'bg-[#141418]/95 border-white/[0.12] text-zinc-100'
       }`}
     >
       {isError ? (
-        <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+        <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
       ) : (
-        <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
       )}
       <span className="leading-snug">{toastMsg.text}</span>
     </div>

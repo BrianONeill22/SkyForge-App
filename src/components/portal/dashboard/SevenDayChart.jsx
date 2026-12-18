@@ -56,28 +56,28 @@ export default function SevenDayChart({ sales, purchases }) {
   const labelStep = rangeDays === 7 ? 1 : rangeDays === 14 ? 2 : 5;
 
   return (
-    <div className="xl:col-span-6 bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 flex flex-col justify-between gap-3">
+    <div className="xl:col-span-6 bg-[#0f0f12] border border-white/[0.07] rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3">
       {/* Header + Timeframe Selector */}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-serif font-bold text-zinc-100">
+          <h3 className="text-sm font-semibold tracking-tight text-zinc-100">
             Daily Cash Flow &amp; Profit
           </h3>
-          <p className="text-[11px] text-zinc-400">
+          <p className="text-[11px] text-zinc-500 mt-0.5">
             Hover any day to inspect revenue, profit margin, and supply spending.
           </p>
         </div>
 
-        <div className="inline-flex p-0.5 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px]">
+        <div className="inline-flex p-0.5 rounded-lg bg-[#141418] border border-white/[0.08] text-[11px]">
           {[7, 14, 30].map((d) => (
             <button
               key={d}
               type="button"
               onClick={() => setRangeDays(d)}
-              className={`px-2.5 py-1 rounded font-semibold cursor-pointer transition-colors ${
+              className={`px-2.5 py-1 rounded-md font-medium cursor-pointer transition-colors ${
                 rangeDays === d
-                  ? 'bg-amber-500 text-zinc-950'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-white/[0.1] text-zinc-100'
+                  : 'text-zinc-500 hover:text-zinc-200'
               }`}
             >
               {d}D
@@ -87,7 +87,7 @@ export default function SevenDayChart({ sales, purchases }) {
       </div>
 
       {/* Live Hover Readout OR Period Summary Strip */}
-      <div className="px-3 py-2 rounded-lg bg-zinc-950/90 border border-zinc-800/90 flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums min-h-[38px]">
+      <div className="px-3 py-2 rounded-lg bg-[#141418] border border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums min-h-[38px]">
         {hoveredDay ? (
           <>
             <span className="font-semibold text-zinc-200">{hoveredDay.fullLabel}</span>

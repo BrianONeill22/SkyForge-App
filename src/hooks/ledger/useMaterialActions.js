@@ -28,6 +28,60 @@ export function useMaterialActions({
     showToast(`Synced ${updatedCount} smelted ingot costs from your Ore & Fuel buy prices!`);
   }, [catalogItems, setMaterials, showToast]);
 
+  const completeAdvisorStep = useCallback(
+    ({ ingotId, ingotName, producedQty, inputsUsed = [] }) => {
+      const qty = Math.max(0, Math.floor(Number(producedQty) || 0));
+      if (!ingotId || qty <= 0) return false;
+
+      const validInputs = (inputsUsed || []).filter(
+        (inp) => inp && inp.materialId && Math.floor(Number(inp.used) || 0) > 0
+      );
+
+      const shortages = validInputs
+        .map((inp) => {
+          const mat = materials.find((m) => m.id === inp.materialId);
+          const need = Math.floor(Number(inp.used) || 0);
+          const have = Number(mat?.stock) || 0;
+          if (have < need) {
+            return `${mat?.name || inp.name || inp.materialId} (need ${need}, have ${have})`;
+          }
+          return null;
+        })
+        .filter(Boolean);
+
+      if (shortages.length > 0) {
+        showToast(`Not enough materials in vault: ${shortages.join(', ')}`, 'error');
+        return false;
+      }
+
+      const deductions = {};
+      validInputs.forEach((inp) => {
+        const need = Math.floor(Number(inp.used) || 0);
+        deductions[inp.materialId] = (deductions[inp.materialId] || 0) + need;
+      });
+
+      setMaterials((prev) =>
+        prev.map((m) => {
+          const current = Number(m.stock) || 0;
+          let nextStock = current;
+          if (deductions[m.id]) {
+            nextStock = Math.max(0, nextStock - deductions[m.id]);
+          }
+          if (m.id === ingotId) {
+            nextStock += qty;
+          }
+          return nextStock === current ? m : { ...m, stock: nextStock };
+        })
+      );
+
+      const resolvedName =
+        ingotName || materials.find((m) => m.id === ingotId)?.name || 'ingots';
+      showToast(`Completed step: +${qty} ${resolvedName} added & inputs deducted!`);
+      return true;
+    },
+    [materials, setMaterials, showToast]
+  );
+
   const updateDwemerScrapConversion = useCallback(
     (matId, { scrapQty, ingotYield }) => {
       if (!matId) return false;
@@ -331,6 +385,7 @@ export function useMaterialActions({
 
   return {
     recalculateIngotCosts,
+    completeAdvisorStep,
     updateDwemerScrapConversion,
     updateMaterialBuyPrice,
     updateMaterialLowThreshold,

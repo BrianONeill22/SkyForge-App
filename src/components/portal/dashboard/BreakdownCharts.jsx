@@ -282,17 +282,17 @@ export default function BreakdownCharts({
   };
 
   return (
-    <div className="xl:col-span-6 bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 flex flex-col justify-between gap-3">
+    <div className="xl:col-span-6 bg-[#0f0f12] border border-white/[0.07] rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3">
       {/* Primary View Tabs + Single Compact Dimension Selector */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex p-0.5 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px]">
+        <div className="inline-flex p-0.5 rounded-lg bg-[#141418] border border-white/[0.08] text-[11px]">
           <button
             type="button"
             onClick={() => setViewTab('sales')}
-            className={`px-2.5 py-1 rounded font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+            className={`px-2.5 py-1 rounded-md font-medium flex items-center gap-1 cursor-pointer transition-colors ${
               viewTab === 'sales'
-                ? 'bg-amber-500 text-zinc-950'
-                : 'text-zinc-400 hover:text-zinc-200'
+                ? 'bg-white/[0.1] text-zinc-100'
+                : 'text-zinc-500 hover:text-zinc-200'
             }`}
           >
             <Scale className="w-3 h-3" />
@@ -301,10 +301,10 @@ export default function BreakdownCharts({
           <button
             type="button"
             onClick={() => setViewTab('spending')}
-            className={`px-2.5 py-1 rounded font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+            className={`px-2.5 py-1 rounded-md font-medium flex items-center gap-1 cursor-pointer transition-colors ${
               viewTab === 'spending'
-                ? 'bg-rose-500 text-zinc-950'
-                : 'text-zinc-400 hover:text-zinc-200'
+                ? 'bg-white/[0.1] text-zinc-100'
+                : 'text-zinc-500 hover:text-zinc-200'
             }`}
           >
             <Coins className="w-3 h-3" />

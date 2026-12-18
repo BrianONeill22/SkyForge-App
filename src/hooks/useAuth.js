@@ -125,7 +125,7 @@ export function useAuth({ managedUsers, setManagedUserOnline, showToast }) {
     }
     return {
       ok: false,
-      error: 'Invalid Forge Passcode. Speak the true words of the Skyforge.'
+      error: 'Invalid passcode.'
     };
   }, []);
 

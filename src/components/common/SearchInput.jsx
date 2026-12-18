@@ -6,8 +6,8 @@ export default function SearchInput({
   onChange,
   placeholder = 'Search...',
   className = '',
-  inputClassName = 'w-full pl-8 pr-7 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-amber-500/60',
-  iconClassName = 'w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2',
+  inputClassName = 'w-full pl-8 pr-7 py-1.5 rounded-lg bg-[#141418] border border-white/[0.08] hover:border-white/[0.14] focus:border-white/25 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none transition-colors',
+  iconClassName = 'w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none',
   clearable = true
 }) {
   return (
@@ -24,7 +24,7 @@ export default function SearchInput({
         <button
           type="button"
           onClick={() => onChange('')}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 cursor-pointer"
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200 cursor-pointer transition-colors"
         >
           <X className="w-3.5 h-3.5" />
         </button>

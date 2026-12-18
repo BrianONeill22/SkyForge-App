@@ -163,16 +163,13 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
   const hasQuickActions = canLogSalesPurchases || canEditStock;
 
   return (
-    <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4 pb-24 lg:pb-8">
-      <div className="flex flex-col lg:flex-row items-start gap-5">
-        {/* Desktop Left Navigation Rail */}
-        <aside className="hidden lg:flex flex-col gap-4 w-56 shrink-0 sticky top-[72px]">
-          <nav
-            aria-label="Portal sections"
-            className="bg-[#141418] border border-zinc-800/90 rounded-xl p-2 space-y-1 shadow-lg shadow-black/20"
-          >
-            <div className="px-2.5 pt-1 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-              Forge Workspace
+    <div className="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-10">
+      <div className="flex flex-col lg:flex-row items-start gap-8">
+        {/* Linear-style Minimal Left Rail */}
+        <aside className="hidden lg:flex flex-col gap-6 w-52 shrink-0 sticky top-[76px] pr-4 border-r border-white/[0.06]">
+          <nav aria-label="Portal sections" className="space-y-0.5">
+            <div className="px-2.5 pb-2 text-[11px] font-medium text-zinc-500">
+              Workspace
             </div>
             {WORKER_TABS.map((tab) => {
               const Icon = tab.icon;
@@ -183,24 +180,26 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`w-full px-3 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                  className={`relative w-full px-2.5 py-2 rounded-lg text-[13px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                     active
-                      ? 'bg-amber-500 text-zinc-950 shadow-sm shadow-amber-500/20'
-                      : 'text-zinc-300 hover:text-zinc-100 hover:bg-zinc-900/90'
+                      ? 'bg-white/[0.07] text-zinc-50'
+                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.03]'
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
-                    <Icon className="w-4 h-4 shrink-0" />
+                    <Icon
+                      className={`w-4 h-4 shrink-0 ${
+                        active ? 'text-amber-400' : 'text-zinc-500'
+                      }`}
+                    />
                     <span className="truncate">{tab.label}</span>
                   </span>
                   {badge > 0 && (
                     <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0 ${
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold tabular-nums shrink-0 ${
                         active
-                          ? 'bg-zinc-950/20 text-zinc-950'
-                          : tab.id === 'orders'
                           ? 'bg-amber-500/20 text-amber-300'
-                          : 'bg-zinc-800 text-zinc-300'
+                          : 'bg-white/[0.05] text-zinc-400'
                       }`}
                     >
                       {badge}
@@ -211,19 +210,19 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
             })}
           </nav>
 
-          {/* Persistent Quick Actions */}
+          {/* Minimal Quick Actions */}
           {hasQuickActions && (
-            <div className="bg-[#141418] border border-zinc-800/90 rounded-xl p-2.5 space-y-2 shadow-lg shadow-black/20">
-              <div className="px-1 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-                Quick Actions
+            <div className="pt-4 border-t border-white/[0.06] space-y-1.5">
+              <div className="px-2.5 pb-1 text-[11px] font-medium text-zinc-500">
+                Actions
               </div>
               {canLogSalesPurchases && (
                 <button
                   type="button"
                   onClick={() => setShowRecordSaleModal(true)}
-                  className="w-full py-2.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm shadow-amber-500/20"
+                  className="w-full py-2 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
-                  <Coins className="w-4 h-4" />
+                  <Coins className="w-3.5 h-3.5" />
                   <span>Quick Sale</span>
                 </button>
               )}
@@ -232,18 +231,18 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
                 <button
                   type="button"
                   onClick={() => setPurchaseDraft({ items: [] })}
-                  className="w-full py-2 px-3 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-200 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  className="w-full py-1.5 px-2.5 rounded-lg hover:bg-white/[0.05] text-zinc-300 hover:text-zinc-100 font-medium text-xs flex items-center gap-2 cursor-pointer transition-colors"
                 >
-                  <PackagePlus className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Buy</span>
+                  <PackagePlus className="w-3.5 h-3.5 text-emerald-400/90 shrink-0" />
+                  <span>Record Purchase</span>
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={handleGenerateParchment}
-                title="Generate & copy Jorrvaskr Restock Parchment"
-                className="w-full py-1.5 px-2 rounded-lg bg-zinc-950/70 hover:bg-zinc-900 border border-zinc-800 hover:border-amber-500/35 text-zinc-300 hover:text-amber-200 font-medium text-[11px] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                title="Open Restock Parchment"
+                className="w-full py-1.5 px-2.5 rounded-lg hover:bg-white/[0.05] text-zinc-300 hover:text-zinc-100 font-medium text-xs flex items-center gap-2 cursor-pointer transition-colors"
               >
                 <ScrollText className="w-3.5 h-3.5 text-amber-400/80 shrink-0" />
                 <span>Restock Parchment</span>
@@ -252,18 +251,18 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
           )}
 
           {isViewOnly && (
-            <div className="px-3 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300 font-semibold flex items-center gap-2">
-              <Lock className="w-3.5 h-3.5 shrink-0" />
-              <span>View-Only Mode</span>
+            <div className="px-2.5 py-2 rounded-lg bg-white/[0.04] border border-white/[0.07] text-xs text-zinc-400 flex items-center gap-2">
+              <Lock className="w-3.5 h-3.5 shrink-0 text-amber-400/80" />
+              <span>View-Only</span>
             </div>
           )}
         </aside>
 
         {/* Main Workspace Content */}
-        <div className="flex-1 min-w-0 w-full space-y-4">
+        <div className="flex-1 min-w-0 w-full space-y-6">
           {/* Mobile / Tablet Quick Action Strip */}
           {(hasQuickActions || isViewOnly) && (
-            <div className="flex lg:hidden flex-wrap items-center justify-between gap-2 bg-[#141418] border border-zinc-800/90 rounded-xl p-2.5">
+            <div className="flex lg:hidden flex-wrap items-center justify-between gap-2">
               {hasQuickActions ? (
                 <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                   {canLogSalesPurchases && (
@@ -271,7 +270,7 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
                       <button
                         type="button"
                         onClick={() => setShowRecordSaleModal(true)}
-                        className="flex-1 sm:flex-none py-2 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="flex-1 sm:flex-none py-2 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Coins className="w-3.5 h-3.5" />
                         <span>Quick Sale</span>
@@ -279,7 +278,7 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
                       <button
                         type="button"
                         onClick={() => setPurchaseDraft({ items: [] })}
-                        className="flex-1 sm:flex-none py-2 px-3 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="flex-1 sm:flex-none py-2 px-3 rounded-lg bg-[#141418] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-200 font-medium text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <PackagePlus className="w-3.5 h-3.5 text-emerald-400" />
                         <span>Buy</span>
@@ -289,7 +288,7 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
                   <button
                     type="button"
                     onClick={handleGenerateParchment}
-                    className="flex-1 sm:flex-none py-2 px-3 rounded-lg bg-amber-950/60 hover:bg-amber-900/60 border border-amber-500/35 text-amber-200 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="flex-1 sm:flex-none py-2 px-3 rounded-lg bg-[#141418] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-200 font-medium text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <ScrollText className="w-3.5 h-3.5 text-amber-400" />
                     <span>Parchment</span>
@@ -298,8 +297,8 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
               ) : null}
 
               {isViewOnly && (
-                <span className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300 font-semibold flex items-center gap-1.5">
-                  <Lock className="w-3.5 h-3.5" /> View-Only Mode
+                <span className="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-zinc-400 font-medium flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-amber-400" /> View-Only
                 </span>
               )}
             </div>
@@ -333,10 +332,10 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
         </div>
       </div>
 
-      {/* Mobile & Tablet Sticky Bottom Tab Bar (6 crisp tabs) */}
+      {/* Mobile & Tablet Sticky Bottom Tab Bar */}
       <nav
         aria-label="Mobile portal navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#111114]/95 backdrop-blur-md border-t border-zinc-800/90 px-2 py-1.5 shadow-2xl shadow-black/60"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#09090b]/95 backdrop-blur-xl border-t border-white/[0.07] px-2 py-1.5"
       >
         <div className="grid grid-cols-6 gap-1 max-w-2xl mx-auto">
           {WORKER_TABS.map((tab) => {
@@ -348,16 +347,16 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
                   active
-                    ? 'bg-amber-500/15 text-amber-300'
-                    : 'text-zinc-400 hover:text-zinc-200'
+                    ? 'bg-white/[0.08] text-zinc-50'
+                    : 'text-zinc-500 hover:text-zinc-200'
                 }`}
               >
                 <div className="relative">
-                  <Icon className="w-4 h-4" />
+                  <Icon className={`w-4 h-4 ${active ? 'text-amber-400' : ''}`} />
                   {badge > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-zinc-950 text-[9px] font-bold flex items-center justify-center tabular-nums">
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[15px] h-3.5 px-1 rounded-full bg-amber-500 text-zinc-950 text-[9px] font-bold flex items-center justify-center tabular-nums">
                       {badge > 99 ? '99+' : badge}
                     </span>
                   )}
