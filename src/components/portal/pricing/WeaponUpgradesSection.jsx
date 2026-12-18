@@ -3,6 +3,7 @@ import { Hammer, Minus, Plus, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
 import { resolveWeaponUpgradeTiers } from '../../../utils/pricing';
 import EditableNumberInput from '../../common/EditableNumberInput';
+import UpgradePresetsBar from '../../common/UpgradePresetsBar';
 
 const SKYRIM_TEMPER_NAMES = ['Fine', 'Superior', 'Exquisite', 'Flawless', 'Epic', 'Legendary'];
 
@@ -25,7 +26,12 @@ export default function WeaponUpgradesSection() {
     setWeaponUpgradeTierMaterial,
     setWeaponUpgradeTierManualPrice,
     resetWeaponUpgradeTierAutoPrice,
-    resetWeaponUpgradesToDefault
+    resetWeaponUpgradesToDefault,
+    saveWeaponUpgradePreset,
+    updateWeaponUpgradePreset,
+    loadWeaponUpgradePreset,
+    renameWeaponUpgradePreset,
+    deleteWeaponUpgradePreset
   } = useForgeLedgerContext();
   const { canEditRecipes } = useForgeAuth();
 
@@ -33,6 +39,13 @@ export default function WeaponUpgradesSection() {
     () => (Array.isArray(weaponUpgrades?.tiers) ? weaponUpgrades.tiers : []),
     [weaponUpgrades]
   );
+
+  const presets = useMemo(
+    () => (Array.isArray(weaponUpgrades?.presets) ? weaponUpgrades.presets : []),
+    [weaponUpgrades]
+  );
+
+  const activePresetId = weaponUpgrades?.activePresetId || '';
 
   // Resolve the active default material (fallback to first available Vault material)
   const activeMaterialId = useMemo(() => {
@@ -100,6 +113,31 @@ export default function WeaponUpgradesSection() {
 
   return (
     <div className="space-y-4">
+      {/* Saved Upgrade Presets Bar */}
+      <UpgradePresetsBar
+        presets={presets}
+        activePresetId={activePresetId}
+        currentMaterialId={activeMaterialId}
+        currentTiers={tiers}
+        materialMap={materialMap}
+        canEdit={canEditRecipes}
+        onSelectPreset={(preset) => loadWeaponUpgradePreset(preset.id)}
+        onSaveNewPreset={(name) =>
+          saveWeaponUpgradePreset(name, {
+            defaultMaterialId: activeMaterialId,
+            tiers
+          })
+        }
+        onUpdatePreset={(presetId) =>
+          updateWeaponUpgradePreset(presetId, {
+            defaultMaterialId: activeMaterialId,
+            tiers
+          })
+        }
+        onRenamePreset={renameWeaponUpgradePreset}
+        onDeletePreset={deleteWeaponUpgradePreset}
+      />
+
       {/* Top Bench Configuration & Material Preview Card */}
       <div className="p-4 rounded-xl bg-zinc-950/80 border border-zinc-800/90 space-y-3.5">
         <div className="flex flex-wrap items-start justify-between gap-3">

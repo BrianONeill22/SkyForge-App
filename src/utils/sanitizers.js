@@ -59,6 +59,7 @@ export function sanitizeMaterialsArray(list) {
 
 export const DEFAULT_WEAPON_UPGRADES = {
   defaultMaterialId: 'mat_iron_ingot',
+  activePresetId: '',
   tiers: [
     {
       id: 'upg_tier_1',
@@ -92,13 +93,16 @@ export const DEFAULT_WEAPON_UPGRADES = {
       customPrice: 0,
       useCustomPrice: false
     }
-  ]
+  ],
+  presets: []
 };
 
 export function cloneDefaultWeaponUpgrades() {
   return {
     defaultMaterialId: DEFAULT_WEAPON_UPGRADES.defaultMaterialId,
-    tiers: DEFAULT_WEAPON_UPGRADES.tiers.map((t) => ({ ...t }))
+    activePresetId: '',
+    tiers: DEFAULT_WEAPON_UPGRADES.tiers.map((t) => ({ ...t })),
+    presets: []
   };
 }
 
@@ -131,19 +135,39 @@ function sanitizeUpgradeTierList(rawTiers) {
     });
 }
 
+function sanitizeUpgradePresetList(rawPresets) {
+  return (Array.isArray(rawPresets) ? rawPresets : [])
+    .filter((p) => p && typeof p === 'object')
+    .slice(0, 50)
+    .map((p, idx) => ({
+      id: String(p.id || `upg_preset_${idx + 1}`),
+      name: String(p.name || `Preset ${idx + 1}`).trim() || `Preset ${idx + 1}`,
+      defaultMaterialId:
+        typeof p.defaultMaterialId === 'string' && p.defaultMaterialId.trim()
+          ? p.defaultMaterialId.trim()
+          : DEFAULT_WEAPON_UPGRADES.defaultMaterialId,
+      tiers: sanitizeUpgradeTierList(p.tiers)
+    }));
+}
+
 export function sanitizeWeaponUpgrades(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return cloneDefaultWeaponUpgrades();
   }
 
-  // New bench-level shape: { defaultMaterialId, tiers: [...] }
+  // New bench-level shape: { defaultMaterialId, activePresetId, tiers: [...], presets: [...] }
   if (Array.isArray(raw.tiers)) {
+    const presets = sanitizeUpgradePresetList(raw.presets);
+    const rawActiveId = typeof raw.activePresetId === 'string' ? raw.activePresetId.trim() : '';
+    const activePresetId = presets.some((p) => p.id === rawActiveId) ? rawActiveId : '';
     return {
       defaultMaterialId:
         typeof raw.defaultMaterialId === 'string' && raw.defaultMaterialId.trim()
           ? raw.defaultMaterialId.trim()
           : DEFAULT_WEAPON_UPGRADES.defaultMaterialId,
-      tiers: sanitizeUpgradeTierList(raw.tiers)
+      activePresetId,
+      tiers: sanitizeUpgradeTierList(raw.tiers),
+      presets
     };
   }
 
@@ -158,10 +182,12 @@ export function sanitizeWeaponUpgrades(raw) {
       DEFAULT_WEAPON_UPGRADES.defaultMaterialId;
     return {
       defaultMaterialId: detectedDefault,
+      activePresetId: '',
       tiers: firstTiers.map((t) => ({
         ...t,
         materialId: t.materialId === detectedDefault ? '' : t.materialId
-      }))
+      })),
+      presets: []
     };
   }
 

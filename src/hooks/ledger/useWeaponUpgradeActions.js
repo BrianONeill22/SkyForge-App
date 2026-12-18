@@ -2,9 +2,25 @@ import { useCallback } from 'react';
 import { cloneDefaultWeaponUpgrades } from '../../utils/sanitizers';
 
 const MAX_UPGRADE_TIERS = 25;
+const MAX_UPGRADE_PRESETS = 50;
 
 function makeTierId(index) {
   return `upg_tier_${Date.now()}_${index}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function makePresetId() {
+  return `upg_preset_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function cloneTiersForSnapshot(tiers = []) {
+  return (Array.isArray(tiers) ? tiers : []).map((t, idx) => ({
+    id: makeTierId(idx),
+    name: String(t.name || `Tier ${idx + 1}`),
+    qty: Math.max(1, Math.floor(Number(t.qty) || 1)),
+    materialId: String(t.materialId || ''),
+    customPrice: Math.max(0, Math.round(Number(t.customPrice) || 0)),
+    useCustomPrice: Boolean(t.useCustomPrice)
+  }));
 }
 
 function createTier(index, { name = '', qty = null } = {}) {
@@ -223,9 +239,181 @@ export function useWeaponUpgradeActions({ setWeaponUpgrades, showToast }) {
   );
 
   const resetWeaponUpgradesToDefault = useCallback(() => {
-    setWeaponUpgrades(cloneDefaultWeaponUpgrades());
-    showToast('Reset weapon upgrade tiers to defaults.');
+    setWeaponUpgrades((prev) => ({
+      ...cloneDefaultWeaponUpgrades(),
+      presets: Array.isArray(prev?.presets) ? prev.presets : []
+    }));
+    showToast('Reset active upgrade tiers to defaults (saved presets kept).');
   }, [setWeaponUpgrades, showToast]);
+
+  const saveWeaponUpgradePreset = useCallback(
+    (rawName, options = {}) => {
+      const name = String(rawName || '').trim();
+      if (!name) {
+        showToast('Enter a name for this upgrade preset first.', 'error');
+        return null;
+      }
+
+      let createdId = null;
+      let hitLimit = false;
+
+      setWeaponUpgrades((prev) => {
+        const existingPresets = Array.isArray(prev?.presets) ? prev.presets : [];
+        if (existingPresets.length >= MAX_UPGRADE_PRESETS) {
+          hitLimit = true;
+          return prev;
+        }
+        const presetId = makePresetId();
+        createdId = presetId;
+        const materialId =
+          typeof options.defaultMaterialId === 'string' && options.defaultMaterialId.trim()
+            ? options.defaultMaterialId.trim()
+            : prev?.defaultMaterialId || 'mat_iron_ingot';
+        const sourceTiers = Array.isArray(options.tiers)
+          ? options.tiers
+          : Array.isArray(prev?.tiers)
+          ? prev.tiers
+          : [];
+
+        const newPreset = {
+          id: presetId,
+          name,
+          defaultMaterialId: materialId,
+          tiers: cloneTiersForSnapshot(sourceTiers)
+        };
+
+        return {
+          ...prev,
+          defaultMaterialId: materialId,
+          activePresetId: presetId,
+          presets: [...existingPresets, newPreset]
+        };
+      });
+
+      if (hitLimit) {
+        showToast(`Maximum of ${MAX_UPGRADE_PRESETS} upgrade presets reached.`, 'error');
+        return null;
+      }
+
+      showToast(`Saved upgrade preset "${name}"!`);
+      return createdId;
+    },
+    [setWeaponUpgrades, showToast]
+  );
+
+  const updateWeaponUpgradePreset = useCallback(
+    (presetId, options = {}) => {
+      if (!presetId) return false;
+      let updatedName = '';
+      setWeaponUpgrades((prev) => {
+        const existingPresets = Array.isArray(prev?.presets) ? prev.presets : [];
+        const target = existingPresets.find((p) => p.id === presetId);
+        if (!target) return prev;
+        updatedName =
+          typeof options.name === 'string' && options.name.trim()
+            ? options.name.trim()
+            : target.name;
+        const materialId =
+          typeof options.defaultMaterialId === 'string' && options.defaultMaterialId.trim()
+            ? options.defaultMaterialId.trim()
+            : prev?.defaultMaterialId || target.defaultMaterialId;
+        const sourceTiers = Array.isArray(options.tiers)
+          ? options.tiers
+          : Array.isArray(prev?.tiers)
+          ? prev.tiers
+          : target.tiers;
+
+        return {
+          ...prev,
+          defaultMaterialId: materialId,
+          activePresetId: presetId,
+          presets: existingPresets.map((p) =>
+            p.id === presetId
+              ? {
+                  ...p,
+                  name: updatedName,
+                  defaultMaterialId: materialId,
+                  tiers: cloneTiersForSnapshot(sourceTiers)
+                }
+              : p
+          )
+        };
+      });
+      if (updatedName) {
+        showToast(`Updated preset "${updatedName}"!`);
+      }
+      return true;
+    },
+    [setWeaponUpgrades, showToast]
+  );
+
+  const loadWeaponUpgradePreset = useCallback(
+    (presetId) => {
+      if (!presetId) return null;
+      let loadedPreset = null;
+      setWeaponUpgrades((prev) => {
+        const existingPresets = Array.isArray(prev?.presets) ? prev.presets : [];
+        const match = existingPresets.find((p) => p.id === presetId);
+        if (!match) return prev;
+        loadedPreset = match;
+        return {
+          ...prev,
+          defaultMaterialId: match.defaultMaterialId || prev?.defaultMaterialId || 'mat_iron_ingot',
+          activePresetId: match.id,
+          tiers: cloneTiersForSnapshot(match.tiers)
+        };
+      });
+      return loadedPreset;
+    },
+    [setWeaponUpgrades]
+  );
+
+  const renameWeaponUpgradePreset = useCallback(
+    (presetId, rawName) => {
+      const nextName = String(rawName || '').trim();
+      if (!presetId || !nextName) return false;
+      let changed = false;
+      setWeaponUpgrades((prev) => {
+        const existingPresets = Array.isArray(prev?.presets) ? prev.presets : [];
+        const target = existingPresets.find((p) => p.id === presetId);
+        if (!target || target.name === nextName) return prev;
+        changed = true;
+        return {
+          ...prev,
+          presets: existingPresets.map((p) =>
+            p.id === presetId ? { ...p, name: nextName } : p
+          )
+        };
+      });
+      if (changed) {
+        showToast(`Renamed preset to "${nextName}".`);
+      }
+      return changed;
+    },
+    [setWeaponUpgrades, showToast]
+  );
+
+  const deleteWeaponUpgradePreset = useCallback(
+    (presetId) => {
+      if (!presetId) return;
+      let deletedName = '';
+      setWeaponUpgrades((prev) => {
+        const existingPresets = Array.isArray(prev?.presets) ? prev.presets : [];
+        const target = existingPresets.find((p) => p.id === presetId);
+        if (!target) return prev;
+        deletedName = target.name;
+        return {
+          ...prev,
+          activePresetId: prev?.activePresetId === presetId ? '' : prev?.activePresetId || '',
+          presets: existingPresets.filter((p) => p.id !== presetId)
+        };
+      });
+      if (deletedName) {
+        showToast(`Removed upgrade preset "${deletedName}".`);
+      }
+    },
+    [setWeaponUpgrades, showToast]
+  );
 
   return {
     setWeaponUpgradeDefaultMaterial,
@@ -239,6 +427,11 @@ export function useWeaponUpgradeActions({ setWeaponUpgrades, showToast }) {
     setWeaponUpgradeTierMaterial,
     setWeaponUpgradeTierManualPrice,
     resetWeaponUpgradeTierAutoPrice,
-    resetWeaponUpgradesToDefault
+    resetWeaponUpgradesToDefault,
+    saveWeaponUpgradePreset,
+    updateWeaponUpgradePreset,
+    loadWeaponUpgradePreset,
+    renameWeaponUpgradePreset,
+    deleteWeaponUpgradePreset
   };
 }

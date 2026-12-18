@@ -22,6 +22,7 @@ import {
   guessUpgradeMaterialForWeapon
 } from '../../utils/pricing';
 import EditableNumberInput from '../common/EditableNumberInput';
+import UpgradePresetsBar from '../common/UpgradePresetsBar';
 
 function GoldPrice({ amount, size = 'lg' }) {
   const num = Number(amount || 0);
@@ -76,17 +77,40 @@ export default function PublicUpgradesSection({
     stepWeaponUpgradeTierQty,
     setWeaponUpgradeTierMaterial,
     setWeaponUpgradeTierManualPrice,
-    resetWeaponUpgradeTierAutoPrice
+    resetWeaponUpgradeTierAutoPrice,
+    saveWeaponUpgradePreset,
+    updateWeaponUpgradePreset,
+    loadWeaponUpgradePreset,
+    renameWeaponUpgradePreset,
+    deleteWeaponUpgradePreset
   } = useForgeLedgerContext();
   const { workerProfile, canEditRecipes } = useForgeAuth();
   const { showToast } = useForgeToast();
 
   const canEdit = Boolean(workerProfile && canEditRecipes);
 
-  const tiers = useMemo(
+  const ledgerTiers = useMemo(
     () => (Array.isArray(weaponUpgrades?.tiers) ? weaponUpgrades.tiers : []),
     [weaponUpgrades]
   );
+
+  const presets = useMemo(
+    () => (Array.isArray(weaponUpgrades?.presets) ? weaponUpgrades.presets : []),
+    [weaponUpgrades]
+  );
+
+  const [visitorPresetId, setVisitorPresetId] = useState(
+    () => weaponUpgrades?.activePresetId || ''
+  );
+
+  const activePresetId = canEdit ? weaponUpgrades?.activePresetId || '' : visitorPresetId;
+
+  const visitorPreset = useMemo(
+    () => (!canEdit && visitorPresetId ? presets.find((p) => p.id === visitorPresetId) || null : null),
+    [canEdit, visitorPresetId, presets]
+  );
+
+  const tiers = visitorPreset ? visitorPreset.tiers : ledgerTiers;
 
   const defaultMaterialId = useMemo(() => {
     const saved = weaponUpgrades?.defaultMaterialId;
@@ -246,11 +270,48 @@ export default function PublicUpgradesSection({
     showToast(`Added ${item.name} to satchel!`);
   };
 
+  const handleSelectPreset = (preset) => {
+    if (!preset) return;
+    if (canEdit) {
+      loadWeaponUpgradePreset(preset.id);
+    } else {
+      setVisitorPresetId(preset.id);
+    }
+    if (preset.defaultMaterialId && materialMap[preset.defaultMaterialId]) {
+      setSelectedMaterialId(preset.defaultMaterialId);
+    }
+  };
+
   const isDifferentFromSavedDefault =
     Boolean(selectedMaterialId) && selectedMaterialId !== weaponUpgrades?.defaultMaterialId;
 
   return (
     <div className="space-y-5">
+      {/* Saved Upgrade Presets Bar (Fast 1-Click Switching) */}
+      <UpgradePresetsBar
+        presets={presets}
+        activePresetId={activePresetId}
+        currentMaterialId={selectedMaterialId}
+        currentTiers={tiers}
+        materialMap={materialMap}
+        canEdit={canEdit}
+        onSelectPreset={handleSelectPreset}
+        onSaveNewPreset={(name) =>
+          saveWeaponUpgradePreset(name, {
+            defaultMaterialId: selectedMaterialId,
+            tiers
+          })
+        }
+        onUpdatePreset={(presetId) =>
+          updateWeaponUpgradePreset(presetId, {
+            defaultMaterialId: selectedMaterialId,
+            tiers
+          })
+        }
+        onRenamePreset={renameWeaponUpgradePreset}
+        onDeletePreset={deleteWeaponUpgradePreset}
+      />
+
       {/* Bench Workspace Card */}
       <section className="relative overflow-hidden rounded-2xl border border-amber-500/25 bg-gradient-to-br from-[#191613] via-[#131317] to-[#101014] p-4 sm:p-5 shadow-xl shadow-black/40 space-y-4">
         <div
