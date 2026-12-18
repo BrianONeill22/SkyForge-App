@@ -320,13 +320,15 @@ export function buildTopNeededSupplies({
     return 0;
   };
 
-  const lowStockRows = resolvedMaterials
-    .filter(
-      (m) =>
-        isRoutineLowStock(m) &&
-        !isCommonSmeltedIngot(m) &&
-        matchesParchmentVariationRoutine(m, variation.id)
-    )
+  const eligibleRoutineMaterials = resolvedMaterials.filter(
+    (m) =>
+      isRoutineLowStock(m) &&
+      !isCommonSmeltedIngot(m) &&
+      matchesParchmentVariationRoutine(m, variation.id)
+  );
+
+  const lowStockRows = eligibleRoutineMaterials
+    .filter((m) => priceModes[m.id] !== 'omit')
     .map((m) => {
       const stock = Number(m.stock) || 0;
       const min = Math.max(1, Number(m.lowThreshold ?? 5));
@@ -370,8 +372,12 @@ export function buildTopNeededSupplies({
   ];
   const orderList = variation.id === 'delvers' ? openBountyOrder : defaultBountyOrder;
 
-  const openBountyItems = resolvedMaterials
-    .filter((m) => isOpenBountyMaterial(m) && matchesParchmentVariationBounty(m, variation.id))
+  const eligibleBountyMaterials = resolvedMaterials.filter(
+    (m) => isOpenBountyMaterial(m) && matchesParchmentVariationBounty(m, variation.id)
+  );
+
+  const openBountyItems = eligibleBountyMaterials
+    .filter((m) => priceModes[m.id] !== 'omit')
     .map((m) => {
       const rawUnitPrice = resolveMyUnitPrice(m);
       const askAtForge = priceModes[m.id] === 'ask';
@@ -392,6 +398,33 @@ export function buildTopNeededSupplies({
       if (ib === -1) return -1;
       return ia - ib;
     });
+
+  const omittedSeen = new Set();
+  const omittedItems = [];
+  eligibleRoutineMaterials.forEach((m) => {
+    if (priceModes[m.id] !== 'omit' || omittedSeen.has(m.id)) return;
+    omittedSeen.add(m.id);
+    omittedItems.push({
+      matId: m.id,
+      name: m.name,
+      category: m.category || '',
+      rawUnitPrice: resolveMyUnitPrice(m),
+      kind: 'routine',
+      needQty: getSuggestedRestockQty(m, 0)
+    });
+  });
+  eligibleBountyMaterials.forEach((m) => {
+    if (priceModes[m.id] !== 'omit' || omittedSeen.has(m.id)) return;
+    omittedSeen.add(m.id);
+    omittedItems.push({
+      matId: m.id,
+      name: m.name,
+      category: m.category || '',
+      rawUnitPrice: resolveMyUnitPrice(m),
+      kind: 'bounty',
+      needQty: 0
+    });
+  });
 
   const combined = lowStockRows;
   const sourceLabel = variation.sourceLabel;
@@ -414,6 +447,8 @@ export function buildTopNeededSupplies({
     variation,
     items: sliced,
     openBountyItems,
+    omittedItems,
+    omittedCount: omittedItems.length,
     totalFound,
     hiddenCount,
     totalUnits,

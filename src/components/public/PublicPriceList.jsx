@@ -592,89 +592,54 @@ export default function PublicPriceList() {
           cartItems.length > 0 ? 'pb-28' : 'pb-14'
         }`}
       >
-        {/* Atmospheric Skyforge Exchange Hero */}
-        <section className="relative overflow-hidden rounded-2xl border border-amber-500/20 bg-gradient-to-br from-[#1b1612] via-[#131317] to-[#0f0f13] px-5 py-5 sm:px-7 sm:py-6 shadow-2xl shadow-black/50">
-          {/* Forge glow layers */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-400/60 to-transparent"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-28 -left-16 w-80 h-64 rounded-full bg-amber-500/[0.11] blur-3xl"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-28 right-12 w-72 h-52 rounded-full bg-orange-600/[0.06] blur-3xl"
-          />
-
-          <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/12 border border-amber-400/30 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-300">
-                  <Flame className="w-3 h-3 text-amber-400" />
-                  <span>Skyforge Exchange</span>
-                </span>
-                <span className="text-[11px] text-zinc-500 font-medium">
-                  Whiterun Armory &amp; Smeltery
-                </span>
-              </div>
-
-              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[0.04em] bg-gradient-to-r from-amber-100 via-zinc-50 to-amber-200/90 bg-clip-text text-transparent leading-tight">
-                Armory Price List
-              </h2>
+        {/* Refined Minimal Exchange Header */}
+        <section className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-2 border-b border-zinc-800/60">
+          <div className="space-y-1">
+            <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-amber-400/80">
+              Whiterun Armory &amp; Exchange
             </div>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[0.03em] text-amber-50 leading-tight">
+              Armory Price List
+            </h2>
+          </div>
 
-            {/* Right: Rate Legend & Live Counter Chips */}
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="flex items-center gap-3 px-3.5 py-2 rounded-xl bg-zinc-950/75 border border-zinc-800/90 backdrop-blur-xs">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.6)]" />
-                  <span className="text-xs font-semibold text-amber-200">We Sell</span>
-                </div>
-                <span className="h-3.5 w-px bg-zinc-800" />
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.55)]" />
-                  <span className="text-xs font-semibold text-emerald-300">We Buy</span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-zinc-950/75 border border-zinc-800/90 text-xs tabular-nums">
-                {publicCategory === 'Upgrades' ? (
-                  <>
-                    <span className="font-bold text-amber-200">{upgradeTiersCount}</span>
-                    <span className="text-zinc-400">
-                      upgrade {upgradeTiersCount === 1 ? 'tier' : 'tiers'}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs tabular-nums">
+            <span className="inline-flex items-center gap-1.5 text-zinc-300">
+              <span className="w-2 h-2 rounded-full bg-amber-400" />
+              <span>We Sell</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-zinc-300">
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              <span>We Buy</span>
+            </span>
+            <span className="text-zinc-700 hidden sm:inline">•</span>
+            <span className="text-zinc-400">
+              {publicCategory === 'Upgrades' ? (
+                <>
+                  <strong className="text-zinc-200">{upgradeTiersCount}</strong> upgrade{' '}
+                  {upgradeTiersCount === 1 ? 'tier' : 'tiers'}
+                </>
+              ) : (
+                <>
+                  <strong className="text-zinc-200">{filteredPublicItems.length}</strong>{' '}
+                  {filteredPublicItems.length === 1 ? 'ware' : 'wares'}
+                  {readyTotalCount > 0 && (
+                    <span className="text-emerald-300/90 ml-2">
+                      ({readyTotalCount} ready)
                     </span>
-                  </>
-                ) : (
-                  <>
-                    <span className="font-bold text-zinc-100">{filteredPublicItems.length}</span>
-                    <span className="text-zinc-400">
-                      {filteredPublicItems.length === 1 ? 'ware' : 'wares'}
-                    </span>
-                    {readyTotalCount > 0 && (
-                      <>
-                        <span className="text-zinc-700">•</span>
-                        <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                          {readyTotalCount} ready
-                        </span>
-                      </>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
+                  )}
+                </>
+              )}
+            </span>
           </div>
         </section>
 
-        {/* Sticky Frosted Command Bar */}
-        <section className="sticky top-[62px] z-20 rounded-2xl border border-zinc-800/90 bg-[#111115]/92 backdrop-blur-xl shadow-xl shadow-black/45">
+        {/* Clean Sticky Command Bar */}
+        <section className="sticky top-[62px] z-20 rounded-2xl border border-zinc-800/70 bg-[#121216]/95 backdrop-blur-xl shadow-lg shadow-black/35">
           <div className="p-3 sm:p-3.5 space-y-2.5">
             {/* Row 1: Category Tabs + Search + Satchel */}
             <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1">
                 {categoryTabs.map((tab) => {
                   const Icon = getCategoryIcon(tab.key);
                   const active = publicCategory === tab.key;
@@ -686,25 +651,23 @@ export default function PublicPriceList() {
                         setPublicCategory(tab.key);
                         setPublicSubCategory('All');
                       }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
                         active
-                          ? 'bg-gradient-to-b from-amber-400 to-amber-500 text-zinc-950 shadow-md shadow-amber-500/20'
+                          ? 'bg-amber-500 text-zinc-950 font-semibold'
                           : tab.isAccent
-                          ? 'bg-zinc-950/80 text-amber-200 border border-amber-500/30 hover:border-amber-400/60 hover:bg-amber-500/10'
-                          : 'bg-zinc-950/80 text-zinc-300 border border-zinc-800/90 hover:border-zinc-700 hover:text-zinc-100'
+                          ? 'text-amber-300/90 hover:text-amber-200 hover:bg-amber-500/10'
+                          : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900/70'
                       }`}
                     >
                       <Icon
                         className={`w-3.5 h-3.5 ${
-                          active ? 'text-zinc-950' : tab.isAccent ? 'text-amber-400' : 'text-zinc-500'
+                          active ? 'text-zinc-950' : tab.isAccent ? 'text-amber-400/90' : 'text-zinc-500'
                         }`}
                       />
                       <span>{tab.label}</span>
                       <span
-                        className={`text-[10px] tabular-nums px-1.5 py-0.2 rounded-full ${
-                          active
-                            ? 'bg-zinc-950/20 text-zinc-950 font-bold'
-                            : 'bg-zinc-900 text-zinc-500'
+                        className={`text-[10px] tabular-nums ${
+                          active ? 'text-zinc-950/75 font-bold' : 'text-zinc-500'
                         }`}
                       >
                         {tab.count}
@@ -723,25 +686,25 @@ export default function PublicPriceList() {
                       setPublicCategory('All');
                     }
                   }}
-                  placeholder="Search sword, ebony, armor, ingot..."
-                  className="flex-1 xl:w-72 2xl:w-84 shrink-0"
+                  placeholder="Search wares..."
+                  className="flex-1 xl:w-64 2xl:w-72 shrink-0"
                   iconClassName="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2"
-                  inputClassName="w-full pl-9 pr-8 py-2 rounded-xl bg-zinc-950/95 border border-zinc-800 hover:border-zinc-700 focus:border-amber-500/60 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none transition-colors"
+                  inputClassName="w-full pl-9 pr-8 py-1.5 rounded-lg bg-zinc-950/90 border border-zinc-800/80 hover:border-zinc-700 focus:border-amber-500/60 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none transition-colors"
                 />
 
                 <button
                   type="button"
                   onClick={() => setShowCartDrawer(true)}
-                  className={`px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 shrink-0 transition-all cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
                     cartSummary.units > 0
-                      ? 'bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 border-amber-300/80 text-zinc-950 shadow-md shadow-amber-500/25'
-                      : 'bg-zinc-950/90 hover:bg-zinc-900 border-zinc-800 hover:border-zinc-700 text-zinc-200'
+                      ? 'bg-amber-500 hover:bg-amber-400 border-amber-400 text-zinc-950 font-bold'
+                      : 'bg-zinc-900/70 hover:bg-zinc-800/80 border-zinc-800 text-zinc-200'
                   }`}
                 >
                   <Backpack className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Satchel</span>
                   {cartSummary.units > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-md bg-zinc-950/20 text-[11px] font-extrabold tabular-nums">
+                    <span className="px-1.5 py-0.2 rounded bg-zinc-950/20 text-[11px] font-bold tabular-nums">
                       {cartSummary.units}
                     </span>
                   )}
@@ -749,13 +712,12 @@ export default function PublicPriceList() {
               </div>
             </div>
 
-            {/* Row 2: Tier Pills (left, when applicable) + Utility Controls (right) */}
-            <div className="pt-2.5 border-t border-zinc-800/75 flex flex-wrap items-center justify-between gap-2">
-              {/* Sub-Tier Filter Strip or Active Filter Context */}
-              <div className="flex flex-wrap items-center gap-1.5">
+            {/* Row 2: Tier Pills (when applicable) + Quiet Utility Controls */}
+            <div className="pt-2.5 border-t border-zinc-800/50 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1">
                 {publicCategory !== 'All' && availablePublicSubTiers.length > 1 ? (
                   <>
-                    <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500 mr-1">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mr-1">
                       Tier
                     </span>
                     {['All', ...availablePublicSubTiers].map((tier) => {
@@ -766,51 +728,39 @@ export default function PublicPriceList() {
                           key={tier}
                           type="button"
                           onClick={() => setPublicSubCategory(tier)}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                          className={`px-2 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                             active
-                              ? 'bg-amber-500/20 text-amber-200 border border-amber-500/50 shadow-xs shadow-amber-500/10'
-                              : 'bg-zinc-900/70 text-zinc-400 border border-zinc-800/80 hover:text-zinc-200 hover:border-zinc-700'
+                              ? 'bg-amber-500/15 text-amber-200 border border-amber-500/40'
+                              : 'text-zinc-400 border border-transparent hover:text-zinc-200 hover:bg-zinc-900/60'
                           }`}
                         >
                           {accent && <span className={`w-1.5 h-1.5 rounded-full ${accent.dot}`} />}
-                          <span>{tier === 'All' ? 'All Tiers' : tier}</span>
+                          <span>{tier === 'All' ? 'All' : tier}</span>
                         </button>
                       );
                     })}
                   </>
                 ) : publicCategory === 'Upgrades' ? (
-                  <span className="text-[11px] text-zinc-400">
-                    Pick the upgrade material for the weapon at the bench to see live tier prices.
+                  <span className="text-[11px] text-zinc-500">
+                    Choose an upgrade material below to see live bench tier prices.
                   </span>
-                ) : (
-                  <span className="text-[11px] text-zinc-500 hidden sm:inline">
-                    Select a category to filter by material tier, or switch to{' '}
-                    <button
-                      type="button"
-                      onClick={() => setViewMode(viewMode === 'cards' ? 'ledger' : 'cards')}
-                      className="text-amber-300/90 hover:text-amber-200 underline decoration-amber-500/35 underline-offset-2 cursor-pointer"
-                    >
-                      {viewMode === 'cards' ? 'compact ledger' : 'card board'}
-                    </button>
-                    .
-                  </span>
-                )}
+                ) : null}
               </div>
 
               {/* Right Utility Controls */}
-              <div className="flex flex-wrap items-center gap-2 ml-auto">
+              <div className="flex flex-wrap items-center gap-1.5 ml-auto">
                 {publicCategory !== 'Upgrades' && readyTotalCount > 0 && (
                   <button
                     type="button"
                     onClick={() => setReadyOnly((prev) => !prev)}
-                    className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                       readyOnly
-                        ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
-                        : 'bg-zinc-950/80 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : 'border-transparent text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60'
                     }`}
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Ready Only</span>
+                    <span>Ready</span>
                   </button>
                 )}
 
@@ -820,14 +770,14 @@ export default function PublicPriceList() {
                     role="switch"
                     aria-checked={showIngots}
                     onClick={() => setShowIngots((prev) => !prev)}
-                    className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                       showIngots
-                        ? 'bg-amber-500/10 border-amber-500/35 text-amber-200'
-                        : 'bg-zinc-950/80 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                        ? 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+                        : 'border-transparent text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60'
                     }`}
                   >
                     <span
-                      className={`w-2 h-2 rounded-full transition-colors ${
+                      className={`w-1.5 h-1.5 rounded-full transition-colors ${
                         showIngots ? 'bg-amber-400' : 'bg-zinc-600'
                       }`}
                     />
@@ -837,12 +787,12 @@ export default function PublicPriceList() {
 
                 {publicCategory !== 'Upgrades' && (
                   <div className="relative inline-flex items-center">
-                    <ArrowUpDown className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 pointer-events-none" />
+                    <ArrowUpDown className="w-3 h-3 text-zinc-500 absolute left-2.5 pointer-events-none" />
                     <select
                       aria-label="Sort wares"
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value)}
-                      className="pl-7 pr-6 py-1.5 rounded-xl bg-zinc-950/80 border border-zinc-800 hover:border-zinc-700 focus:border-amber-500/50 text-xs font-medium text-zinc-300 focus:outline-none cursor-pointer"
+                      className="pl-7 pr-5 py-1 rounded-lg bg-zinc-900/70 border border-zinc-800/80 hover:border-zinc-700 focus:border-amber-500/50 text-xs font-medium text-zinc-300 focus:outline-none cursor-pointer"
                     >
                       <option value="default">Tier Order</option>
                       <option value="price_asc">Price: Low → High</option>
@@ -856,15 +806,15 @@ export default function PublicPriceList() {
                 <div
                   role="group"
                   aria-label="Price list layout"
-                  className="inline-flex items-center p-0.5 rounded-xl bg-zinc-950/90 border border-zinc-800"
+                  className="inline-flex items-center p-0.5 rounded-lg bg-zinc-950/90 border border-zinc-800/80"
                 >
                   <button
                     type="button"
                     onClick={() => setViewMode('cards')}
                     title="Card Board View"
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                    className={`px-2 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
                       viewMode === 'cards'
-                        ? 'bg-zinc-800 text-amber-200 shadow-xs'
+                        ? 'bg-zinc-800 text-amber-200'
                         : 'text-zinc-500 hover:text-zinc-300'
                     }`}
                   >
@@ -875,9 +825,9 @@ export default function PublicPriceList() {
                     type="button"
                     onClick={() => setViewMode('ledger')}
                     title="Compact Price Sheet View"
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                    className={`px-2 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
                       viewMode === 'ledger'
-                        ? 'bg-zinc-800 text-amber-200 shadow-xs'
+                        ? 'bg-zinc-800 text-amber-200'
                         : 'text-zinc-500 hover:text-zinc-300'
                     }`}
                   >
@@ -891,7 +841,7 @@ export default function PublicPriceList() {
                     type="button"
                     onClick={handleResetFilters}
                     title="Reset all filters"
-                    className="px-2 py-1.5 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-300 hover:text-amber-200 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                    className="px-2 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-amber-200 hover:bg-zinc-900 inline-flex items-center gap-1 transition-colors cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                     <span>Reset</span>
@@ -947,38 +897,30 @@ export default function PublicPriceList() {
 
               return (
                 <section key={section.id} className="space-y-3.5">
-                  {/* Section Divider Header */}
+                  {/* Clean Editorial Section Header */}
                   {section.title && (
-                    <div className="flex items-center justify-between gap-3 px-0.5">
+                    <div className="flex items-center justify-between gap-3 pb-2 border-b border-zinc-800/50">
                       <div className="flex items-center gap-2.5 min-w-0">
                         {SectionIcon ? (
-                          <div className="p-1.5 rounded-lg bg-gradient-to-b from-zinc-800/90 to-zinc-900 border border-zinc-700/70 text-amber-400 shadow-xs">
-                            <SectionIcon className="w-3.5 h-3.5" />
-                          </div>
+                          <SectionIcon className="w-4 h-4 text-amber-400/80 shrink-0" />
                         ) : (
                           <span
-                            className={`w-2.5 h-2.5 rounded-full shrink-0 ring-4 ring-zinc-900 ${
+                            className={`w-2 h-2 rounded-full shrink-0 ${
                               sectionAccent?.dot || 'bg-amber-400'
                             }`}
                           />
                         )}
-                        <h3 className="font-display text-base sm:text-[17px] font-bold text-amber-100/95 tracking-[0.06em] truncate">
+                        <h3 className="font-display text-base font-bold text-amber-100/95 tracking-[0.04em] truncate">
                           {section.title}
                         </h3>
-                        <span className="px-2 py-0.5 rounded-full bg-zinc-900/90 border border-zinc-800/90 text-[10px] font-semibold text-zinc-400 tabular-nums shrink-0">
+                        <span className="text-xs font-medium text-zinc-500 tabular-nums shrink-0">
                           {section.items.length}
                         </span>
                       </div>
 
-                      <div className="hidden sm:flex flex-1 items-center gap-2 px-2">
-                        <span className="h-px flex-1 bg-gradient-to-r from-zinc-700/80 via-zinc-800/60 to-transparent" />
-                        <span className="text-[8px] text-amber-500/40 select-none">◆</span>
-                        <span className="h-px w-10 bg-gradient-to-l from-zinc-800/60 to-transparent" />
-                      </div>
-
-                      <div className="flex items-center gap-2.5 shrink-0">
+                      <div className="flex items-center gap-3 shrink-0">
                         {hasPricedRange && (
-                          <span className="text-[11px] font-medium text-zinc-400 tabular-nums">
+                          <span className="text-[11px] font-medium text-zinc-500 tabular-nums">
                             {minPrice === maxPrice
                               ? formatGoldText(minPrice)
                               : `${formatGoldText(minPrice)} – ${formatGoldText(maxPrice)}`}
@@ -991,9 +933,9 @@ export default function PublicPriceList() {
                               setPublicCategory(section.categoryKey);
                               setPublicSubCategory('All');
                             }}
-                            className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-amber-300/85 hover:text-amber-200 transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-0.5 text-[11px] font-medium text-amber-300/80 hover:text-amber-200 transition-colors cursor-pointer"
                           >
-                            <span>Filter tiers</span>
+                            <span>Filter</span>
                             <ChevronRight className="w-3.5 h-3.5" />
                           </button>
                         )}
@@ -1003,7 +945,7 @@ export default function PublicPriceList() {
 
                   {/* CARD BOARD VIEW */}
                   {viewMode === 'cards' ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                       {section.items.map((item) => {
                         const inCartQty = cartQuantities[item.id] || 0;
                         const isSet = (item.bundleItems || []).length > 0;
@@ -1019,10 +961,10 @@ export default function PublicPriceList() {
                         return (
                           <article
                             key={item.id}
-                            className={`group relative overflow-hidden rounded-xl border flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 ${
+                            className={`group relative overflow-hidden rounded-xl border flex flex-col justify-between transition-colors ${
                               inCartQty > 0
-                                ? 'forge-card-selected border-amber-500/65'
-                                : 'forge-card border-zinc-800/90 hover:border-amber-500/40'
+                                ? 'bg-amber-500/[0.06] border-amber-500/50'
+                                : 'bg-[#151519] border-zinc-800/70 hover:border-zinc-700'
                             }`}
                           >
                             {/* Subtle tier hairline along top edge */}
@@ -1030,31 +972,24 @@ export default function PublicPriceList() {
                               aria-hidden="true"
                               className={`h-[2px] w-full bg-gradient-to-r ${
                                 inCartQty > 0
-                                  ? 'from-amber-400 via-amber-500/80 to-transparent'
-                                  : `${tierAccent.bar} via-zinc-700/20 to-transparent`
+                                  ? 'from-amber-400 via-amber-500/70 to-transparent'
+                                  : `${tierAccent.bar} via-transparent to-transparent opacity-70`
                               }`}
                             />
-                            {/* Soft material corner sheen */}
-                            <div
-                              aria-hidden="true"
-                              className={`pointer-events-none absolute -top-10 -left-10 w-36 h-24 rounded-full bg-gradient-to-br ${tierAccent.glow} to-transparent blur-2xl opacity-75 group-hover:opacity-100 transition-opacity`}
-                            />
 
-                            <div className="relative p-4 flex-1 flex flex-col justify-between gap-4">
+                            <div className="p-4 flex-1 flex flex-col justify-between gap-4">
                               {/* Meta & Title */}
-                              <div className="space-y-2">
-                                {hasTopBadges && (
-                                  <div className="flex items-center justify-between gap-2 min-h-[20px]">
-                                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                              <div className="space-y-1.5">
+                                {(hasTopBadges || item.stock > 0) && (
+                                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 text-zinc-400">
                                       {isSet && (
-                                        <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/45 text-[10px] font-bold uppercase tracking-wider text-amber-200 inline-flex items-center gap-1">
-                                          <Layers className="w-2.5 h-2.5" />
+                                        <span className="font-semibold uppercase tracking-wider text-[10px] text-amber-300">
                                           Set
                                         </span>
                                       )}
                                       {hasBundleTag && (
-                                        <span className="px-1.5 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/40 text-[10px] font-bold uppercase tracking-wider text-sky-200 inline-flex items-center gap-1 tabular-nums">
-                                          {isAmmo && <Crosshair className="w-2.5 h-2.5 text-sky-300" />}
+                                        <span className="font-semibold text-[10px] text-sky-300 tabular-nums">
                                           {isAmmo && packSize > 1
                                             ? `Ammo ×${packSize}`
                                             : isAmmo
@@ -1063,57 +998,43 @@ export default function PublicPriceList() {
                                         </span>
                                       )}
                                       {showTierTag && (
-                                        <span
-                                          className={`px-1.5 py-0.5 rounded-md border text-[10px] font-semibold inline-flex items-center gap-1 ${tierAccent.badge}`}
-                                        >
+                                        <span className="inline-flex items-center gap-1.5 font-medium text-zinc-300">
                                           <span className={`w-1.5 h-1.5 rounded-full ${tierAccent.dot}`} />
                                           {item.subCategory}
                                         </span>
                                       )}
                                       {showCatTag && (
-                                        <span className="px-1.5 py-0.5 rounded-md bg-zinc-900/90 border border-zinc-800 text-[10px] font-medium text-zinc-400">
-                                          {item.category}
-                                        </span>
+                                        <span className="text-zinc-500">{item.category}</span>
                                       )}
                                     </div>
 
                                     {item.stock > 0 && (
-                                      <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/14 border border-emerald-500/35 text-[10px] font-bold text-emerald-300 tabular-nums">
+                                      <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300 tabular-nums">
                                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                                        {item.stock} Ready
+                                        {item.stock} ready
                                       </span>
                                     )}
                                   </div>
                                 )}
 
-                                <div className="flex items-start justify-between gap-2">
-                                  <h4 className="text-[15px] font-semibold text-zinc-100 leading-snug tracking-[-0.01em] group-hover:text-amber-50 transition-colors">
-                                    {item.name}
-                                  </h4>
-                                  {!hasTopBadges && item.stock > 0 && (
-                                    <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/14 border border-emerald-500/35 text-[10px] font-bold text-emerald-300 tabular-nums">
-                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                                      {item.stock} Ready
-                                    </span>
-                                  )}
-                                </div>
+                                <h4 className="text-[15px] font-semibold text-zinc-100 leading-snug tracking-[-0.01em] group-hover:text-amber-50 transition-colors">
+                                  {item.name}
+                                </h4>
                               </div>
 
                               {/* Price & Action Footer */}
-                              <div className="pt-3 border-t border-zinc-800/75 flex items-end justify-between gap-2">
-                                <div className="flex items-end gap-3.5">
+                              <div className="pt-3 border-t border-zinc-800/50 flex items-end justify-between gap-2">
+                                <div className="flex items-end gap-4">
                                   <div title="Price to purchase this ware from the Skyforge">
-                                    <div className="text-[9px] font-bold uppercase tracking-[0.12em] text-amber-400/85 leading-none mb-1.5">
-                                      {packSize > 1 ? `We Sell / ${packSize}` : 'We Sell'}
+                                    <div className="text-[10px] font-medium text-zinc-500 leading-none mb-1.5">
+                                      {packSize > 1 ? `Sell / ${packSize}` : 'Sell'}
                                     </div>
                                     <GoldAmount amount={item.sellPrice} tone="sell" size="lg" />
                                   </div>
 
-                                  <div className="h-6 w-px bg-zinc-800/90" />
-
                                   <div title="What the Skyforge pays you for this ware">
-                                    <div className="text-[9px] font-bold uppercase tracking-[0.12em] text-emerald-400/75 leading-none mb-1.5">
-                                      {packSize > 1 ? `We Buy / ${packSize}` : 'We Buy'}
+                                    <div className="text-[10px] font-medium text-zinc-500 leading-none mb-1.5">
+                                      {packSize > 1 ? `Buy / ${packSize}` : 'Buy'}
                                     </div>
                                     <GoldAmount
                                       amount={item.buyFromCustomerPrice}
@@ -1129,18 +1050,18 @@ export default function PublicPriceList() {
                                       type="button"
                                       aria-label={`Remove one ${item.name}`}
                                       onClick={() => handleStepCartQty(item.id, -1)}
-                                      className="p-1.5 rounded-lg bg-zinc-900/95 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 cursor-pointer transition-colors"
+                                      className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 cursor-pointer transition-colors"
                                     >
                                       <Minus className="w-3.5 h-3.5" />
                                     </button>
-                                    <span className="min-w-[30px] text-center px-1.5 py-1 rounded-lg bg-gradient-to-b from-amber-400 to-amber-500 text-zinc-950 font-extrabold text-xs tabular-nums shadow-xs">
+                                    <span className="min-w-[28px] text-center px-1.5 py-1 rounded-lg bg-amber-500 text-zinc-950 font-bold text-xs tabular-nums">
                                       ×{inCartQty}
                                     </span>
                                     <button
                                       type="button"
                                       aria-label={`Add one more ${item.name}`}
                                       onClick={() => handleStepCartQty(item.id, 1)}
-                                      className="p-1.5 rounded-lg bg-zinc-900/95 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 cursor-pointer transition-colors"
+                                      className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 cursor-pointer transition-colors"
                                     >
                                       <Plus className="w-3.5 h-3.5" />
                                     </button>
@@ -1149,7 +1070,7 @@ export default function PublicPriceList() {
                                   <button
                                     type="button"
                                     onClick={() => handleStepCartQty(item.id, 1)}
-                                    className="px-3 py-1.5 rounded-lg bg-zinc-900/90 hover:bg-amber-500 border border-zinc-700/80 hover:border-amber-400 text-zinc-200 hover:text-zinc-950 font-semibold text-xs inline-flex items-center gap-1 transition-all cursor-pointer shrink-0 shadow-xs"
+                                    className="px-2.5 py-1.5 rounded-lg bg-zinc-900/80 hover:bg-amber-500 border border-zinc-800 hover:border-amber-400 text-zinc-300 hover:text-zinc-950 font-medium text-xs inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
                                   >
                                     <Plus className="w-3.5 h-3.5" />
                                     <span>Add</span>
@@ -1163,15 +1084,15 @@ export default function PublicPriceList() {
                     </div>
                   ) : (
                     /* COMPACT LEDGER TABLE VIEW */
-                    <div className="rounded-xl border border-zinc-800/90 bg-[#131317] overflow-hidden shadow-lg shadow-black/35">
-                      <div className="grid grid-cols-[minmax(0,1fr)_88px_82px_92px] sm:grid-cols-[minmax(0,1fr)_115px_110px_116px] items-center gap-2 px-4 py-2.5 bg-zinc-950/90 border-b border-zinc-800/90 text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500">
+                    <div className="rounded-xl border border-zinc-800/60 bg-[#141418] overflow-hidden">
+                      <div className="grid grid-cols-[minmax(0,1fr)_88px_82px_92px] sm:grid-cols-[minmax(0,1fr)_115px_110px_116px] items-center gap-2 px-4 py-2.5 bg-zinc-900/45 border-b border-zinc-800/60 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
                         <span>Ware</span>
                         <span className="text-right text-amber-400/90">We Sell</span>
                         <span className="text-right text-emerald-400/80">We Buy</span>
                         <span className="text-right">Satchel</span>
                       </div>
 
-                      <div className="divide-y divide-zinc-800/55">
+                      <div className="divide-y divide-zinc-800/40">
                         {section.items.map((item) => {
                           const inCartQty = cartQuantities[item.id] || 0;
                           const isSet = (item.bundleItems || []).length > 0;

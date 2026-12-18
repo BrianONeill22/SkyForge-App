@@ -333,7 +333,6 @@ export function useForgeLedger({ showToast }) {
     setMaterialCategories,
     catalogItems,
     setCatalogItems,
-    smeltableVaultIngots,
     showToast
   });
 
@@ -379,9 +378,9 @@ export function useForgeLedger({ showToast }) {
   const setParchmentMaterialPriceMode = useCallback((materialId, mode) => {
     if (!materialId) return;
     setParchmentPriceModes((prev) => {
-      if (mode === 'ask') {
-        if (prev[materialId] === 'ask') return prev;
-        return { ...prev, [materialId]: 'ask' };
+      if (mode === 'ask' || mode === 'omit') {
+        if (prev[materialId] === mode) return prev;
+        return { ...prev, [materialId]: mode };
       }
       if (!prev[materialId]) return prev;
       const next = { ...prev };
@@ -396,8 +395,8 @@ export function useForgeLedger({ showToast }) {
       const next = { ...prev };
       materialIds.forEach((id) => {
         if (!id) return;
-        if (mode === 'ask') {
-          next[id] = 'ask';
+        if (mode === 'ask' || mode === 'omit') {
+          next[id] = mode;
         } else {
           delete next[id];
         }

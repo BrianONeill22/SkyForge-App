@@ -21,10 +21,7 @@ import {
   isOpenBountyMaterial,
   isRoutineLowStock
 } from '../../../utils/rareMaterials';
-import {
-  DWARVEN_INGOT_ID,
-  formatDwemerConversionLabel
-} from '../../../utils/dwemerScrap';
+import { formatDwemerConversionLabel } from '../../../utils/dwemerScrap';
 import ActionMenu from '../../common/ActionMenu';
 import SearchInput from '../../common/SearchInput';
 import ConfirmDeleteButton from '../../common/ConfirmDeleteButton';
@@ -32,7 +29,6 @@ import EditableNumberInput from '../../common/EditableNumberInput';
 import VaultQuickAdd from './VaultQuickAdd';
 import VaultScreenshotScanModal from './VaultScreenshotScanModal';
 
-const HIDE_TIP_STORAGE_KEY = 'skyforge_hide_vault_fast_entry_tip';
 const VAULT_DND_MIME = 'application/x-skyforge-vault-material';
 const INTERACTIVE_ELEMENT_SELECTOR =
   'input, button, select, textarea, a, [contenteditable="true"]';
@@ -123,13 +119,11 @@ function parseVaultBatchCommand(rawInput, materials) {
 
 export default function StockTab({
   onOpenSmeltRecipes,
-  onOpenSmeltBatch,
   onGenerateParchment
 }) {
   const {
     materialCategories,
     resolvedMaterials,
-    smeltableVaultIngots,
     recalculateIngotCosts,
     updateMaterialBuyPrice,
     updateMaterialLowThreshold,
@@ -148,17 +142,11 @@ export default function StockTab({
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [search, setSearch] = useState('');
   const [quickCmd, setQuickCmd] = useState('');
+  const [showQuickCmd, setShowQuickCmd] = useState(false);
   const [showAddPanel, setShowAddPanel] = useState(false);
   const [scanModalState, setScanModalState] = useState(null); // null | { initialFiles: File[] }
   const [draggingMatId, setDraggingMatId] = useState(null);
   const [dropTarget, setDropTarget] = useState(null);
-  const [hideFastEntryTip, setHideFastEntryTip] = useState(() => {
-    try {
-      return window.localStorage.getItem(HIDE_TIP_STORAGE_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
 
   const tableContainerRef = useRef(null);
   const draggingMatIdRef = useRef(null);
@@ -375,15 +363,6 @@ export default function StockTab({
     return () => window.removeEventListener('paste', handleVaultPaste);
   }, [canEditStock, scanModalState]);
 
-  const dismissFastEntryTip = () => {
-    setHideFastEntryTip(true);
-    try {
-      window.localStorage.setItem(HIDE_TIP_STORAGE_KEY, 'true');
-    } catch {
-      // ignore storage errors
-    }
-  };
-
   const parsedQuickCmd = useMemo(
     () => parseVaultBatchCommand(quickCmd, resolvedMaterials),
     [quickCmd, resolvedMaterials]
@@ -397,16 +376,10 @@ export default function StockTab({
     }
   };
 
-  const smeltableIdSet = useMemo(
-    () => new Set(smeltableVaultIngots.map((m) => m.id)),
-    [smeltableVaultIngots]
-  );
-
   const dwarvenIngotMat = useMemo(
     () => resolvedMaterials.find((m) => m.isDwarvenIngot) || null,
     [resolvedMaterials]
   );
-  const dwarvenIngotId = dwarvenIngotMat?.id || DWARVEN_INGOT_ID;
   const dwarvenIngotPrice = Number(dwarvenIngotMat?.buyPrice) || 0;
 
   const vaultSummary = useMemo(() => {
@@ -482,60 +455,86 @@ export default function StockTab({
   };
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-4">
       {showAddPanel && canEditStock && (
         <VaultQuickAdd onClose={() => setShowAddPanel(false)} />
       )}
 
-      {/* Single Clean Fast-Entry Vault Materials Sheet */}
+      {/* Clean Vault Materials Sheet */}
       <div
         ref={tableContainerRef}
-        className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 space-y-3.5"
+        className="bg-[#16161a] border border-zinc-800/70 rounded-2xl p-4 sm:p-5 space-y-4"
       >
-        {/* Top Bar: Title + Low Filter + Scan + Parchment + Manage + Search */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2">
-            <Package className="w-4 h-4 text-amber-400 shrink-0" />
+        {/* Top Bar: Title + Streamlined Actions + Search */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 shrink-0">
+              <Package className="w-4 h-4" />
+            </div>
             <div>
-              <h2 className="text-sm font-serif font-bold text-amber-200 leading-tight">
-                Vault Materials ({resolvedMaterials.length})
+              <h2 className="text-base font-serif font-bold text-amber-100 leading-tight">
+                Vault Materials{' '}
+                <span className="text-xs font-sans font-medium text-zinc-500 tabular-nums">
+                  ({resolvedMaterials.length})
+                </span>
               </h2>
-              <p className="text-[11px] text-zinc-500">
-                Ores, fuel, pelts &amp; smelted ingots
+              <p className="text-[11px] text-zinc-500 mt-0.5">
+                {vaultSummary.totalMatUnits.toLocaleString()} units in stock
                 {canDragVaultItems && (
-                  <span className="text-amber-400/75"> • Drag items to reorder or move groups</span>
+                  <span className="text-zinc-400"> • Drag rows to reorder or move groups</span>
                 )}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Search materials..."
+              className="w-full sm:w-52"
+            />
+
             <button
               type="button"
               onClick={() => setLowStockOnly((prev) => !prev)}
               title="Filter to routine low-stock materials"
               className={`px-2.5 py-1.5 rounded-lg border text-xs flex items-center gap-1.5 cursor-pointer tabular-nums transition-colors ${
                 lowStockOnly
-                  ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-semibold'
-                  : 'bg-zinc-950 border-zinc-800 text-amber-300 hover:border-amber-500/40'
+                  ? 'bg-amber-500/15 border-amber-500/50 text-amber-200 font-semibold'
+                  : 'bg-zinc-900/70 border-zinc-800/80 text-zinc-300 hover:text-amber-200 hover:border-zinc-700'
               }`}
             >
-              <AlertTriangle className="w-3.5 h-3.5" />
-              <span>
-                <strong>{vaultSummary.lowCount}</strong> low
-              </span>
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-400/90" />
+              <span>{vaultSummary.lowCount} low</span>
             </button>
 
             {canEditStock && (
-              <button
-                type="button"
-                onClick={() => setScanModalState({ initialFiles: [] })}
-                title="Upload or paste (Ctrl+V) a screenshot of your materials to update Vault stock"
-                className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/45 text-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <Camera className="w-3.5 h-3.5 text-amber-400" />
-                <span>Scan Screenshot</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowQuickCmd((prev) => !prev)}
+                  title="Batch-update stock via quick command (e.g. +120 iron ore, -30 charcoal)"
+                  className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    showQuickCmd
+                      ? 'bg-amber-500/15 border-amber-500/50 text-amber-200'
+                      : 'bg-zinc-900/70 border-zinc-800/80 text-zinc-300 hover:text-zinc-100 hover:border-zinc-700'
+                  }`}
+                >
+                  <Zap className="w-3.5 h-3.5 text-amber-400/90" />
+                  <span className="hidden md:inline">Quick Cmd</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setScanModalState({ initialFiles: [] })}
+                  title="Upload or paste (Ctrl+V) a screenshot of your materials to update Vault stock"
+                  className="px-2.5 py-1.5 rounded-lg bg-zinc-900/70 hover:bg-zinc-800/80 border border-zinc-800/80 hover:border-zinc-700 text-zinc-200 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Camera className="w-3.5 h-3.5 text-amber-400/90" />
+                  <span className="hidden md:inline">Scan</span>
+                </button>
+              </>
             )}
 
             {vaultSummary.lowCount > 0 && onGenerateParchment && (
@@ -546,7 +545,7 @@ export default function StockTab({
                 className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <ScrollText className="w-3.5 h-3.5" />
-                <span>Restock Parchment ({vaultSummary.lowCount})</span>
+                <span>Parchment ({vaultSummary.lowCount})</span>
               </button>
             )}
 
@@ -573,7 +572,7 @@ export default function StockTab({
                   {
                     id: 'smelt-recipes',
                     label: 'Smelting Recipes',
-                    description: 'View or edit ore & fuel smelting formulas',
+                    description: 'View or edit ore, fuel & Dwemer scrap pricing formulas',
                     icon: Flame,
                     onClick: onOpenSmeltRecipes
                   },
@@ -598,28 +597,25 @@ export default function StockTab({
                 ]}
               />
             )}
-
-            <SearchInput
-              value={search}
-              onChange={setSearch}
-              placeholder="Filter ores, ingots, fuel..."
-              className="w-full sm:w-52"
-            />
           </div>
         </div>
 
-        {/* Fast Batch Stock Command Bar */}
-        {canEditStock && (
-          <form onSubmit={handleApplyQuickCmd} className="space-y-1.5">
+        {/* Collapsible Fast Batch Stock Command Bar */}
+        {canEditStock && showQuickCmd && (
+          <form
+            onSubmit={handleApplyQuickCmd}
+            className="p-3 rounded-xl bg-zinc-950/70 border border-zinc-800/70 space-y-2"
+          >
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
                 <Zap className="w-3.5 h-3.5 text-amber-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
+                  autoFocus
                   value={quickCmd}
                   onChange={(e) => setQuickCmd(e.target.value)}
-                  placeholder='Quick stock update: e.g. "+120 iron ore, -30 poor charcoal, =200 steel ingot" + Enter'
-                  className="w-full pl-8 pr-8 py-2 rounded-lg bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 text-xs text-zinc-100 focus:outline-none"
+                  placeholder='e.g. "+120 iron ore, -30 poor charcoal, =200 steel ingot" + Enter'
+                  className="w-full pl-8 pr-8 py-1.5 rounded-lg bg-zinc-900/90 border border-zinc-800 focus:border-amber-500/60 text-xs text-zinc-100 focus:outline-none"
                 />
                 {quickCmd && (
                   <button
@@ -634,13 +630,24 @@ export default function StockTab({
               <button
                 type="submit"
                 disabled={parsedQuickCmd.valid.length === 0}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold shrink-0 transition-colors ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition-colors ${
                   parsedQuickCmd.valid.length > 0
                     ? 'bg-amber-500 hover:bg-amber-400 text-zinc-950 cursor-pointer'
                     : 'bg-zinc-900 border border-zinc-800 text-zinc-600 cursor-not-allowed'
                 }`}
               >
                 Apply{parsedQuickCmd.valid.length > 0 ? ` (${parsedQuickCmd.valid.length})` : ''}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuickCmd('');
+                  setShowQuickCmd(false);
+                }}
+                title="Close Quick Command"
+                className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-200 hover:bg-zinc-900 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
@@ -649,11 +656,11 @@ export default function StockTab({
                 {parsedQuickCmd.valid.map((u, idx) => (
                   <span
                     key={`${u.matId}_${idx}`}
-                    className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-emerald-200 font-medium"
+                    className="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 font-medium"
                   >
                     {u.name}: {u.currentStock} →{' '}
                     <strong className="text-emerald-100">{u.nextStock}</strong>{' '}
-                    <span className="opacity-75">
+                    <span className="opacity-70">
                       (
                       {u.mode === 'set'
                         ? `set ${u.amount}`
@@ -665,7 +672,7 @@ export default function StockTab({
                 {parsedQuickCmd.unmatched.map((seg, idx) => (
                   <span
                     key={`un_${idx}`}
-                    className="px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-700 text-zinc-400"
+                    className="px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-800 text-zinc-400"
                   >
                     No match for &ldquo;{seg}&rdquo;
                   </span>
@@ -675,93 +682,53 @@ export default function StockTab({
           </form>
         )}
 
-        {/* Category Pills + Totals */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-800">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setMaterialCatFilter('All')}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
-                materialCatFilter === 'All'
-                  ? 'bg-amber-500/20 text-amber-200 border border-amber-500/50'
-                  : 'bg-zinc-950 text-zinc-400 border border-zinc-800 hover:text-zinc-200'
-              }`}
-            >
-              All ({resolvedMaterials.length})
-            </button>
-            {orderedMaterialCategories.map((cat) => {
-              const isPillDropActive =
-                canDragVaultItems && dropTarget?.category === cat && dropTarget?.viaPill;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setMaterialCatFilter(cat)}
-                  onDragOver={canDragVaultItems ? (e) => handleCategoryPillDragOver(e, cat) : undefined}
-                  onDragLeave={
-                    canDragVaultItems ? (e) => handleCategoryPillDragLeave(e, cat) : undefined
-                  }
-                  onDrop={canDragVaultItems ? (e) => handleCategoryPillDrop(e, cat) : undefined}
-                  title={
-                    canDragVaultItems && draggingMatId
-                      ? `Drop here to move item into ${cat}`
-                      : undefined
-                  }
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-all ${
-                    isPillDropActive
-                      ? 'bg-amber-500/30 text-amber-100 border border-amber-400 ring-2 ring-amber-400/60 scale-[1.03]'
-                      : materialCatFilter === cat
-                      ? 'bg-amber-500/20 text-amber-200 border border-amber-500/50'
-                      : canDragVaultItems && draggingMatId
-                      ? 'bg-zinc-950 text-zinc-300 border border-dashed border-amber-500/40 hover:border-amber-400'
-                      : 'bg-zinc-950 text-zinc-400 border border-zinc-800 hover:text-zinc-200'
-                  }`}
-                >
-                  {cat}{' '}
-                  <span className="opacity-60 tabular-nums">({categoryCounts[cat] || 0})</span>
-                </button>
-              );
-            })}
-          </div>
-          <span className="text-[11px] text-zinc-500 tabular-nums">
-            <strong className="text-zinc-200">
-              {vaultSummary.totalMatUnits.toLocaleString()}
-            </strong>{' '}
-            total units
-          </span>
+        {/* Quiet Category Filter Strip */}
+        <div className="flex flex-wrap items-center gap-1.5 pb-3 border-b border-zinc-800/60">
+          <button
+            type="button"
+            onClick={() => setMaterialCatFilter('All')}
+            className={`px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+              materialCatFilter === 'All'
+                ? 'bg-amber-500/15 text-amber-200 border border-amber-500/40'
+                : 'text-zinc-400 border border-transparent hover:text-zinc-200 hover:bg-zinc-900/60'
+            }`}
+          >
+            All <span className="opacity-60 tabular-nums">{resolvedMaterials.length}</span>
+          </button>
+          {orderedMaterialCategories.map((cat) => {
+            const isPillDropActive =
+              canDragVaultItems && dropTarget?.category === cat && dropTarget?.viaPill;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setMaterialCatFilter(cat)}
+                onDragOver={canDragVaultItems ? (e) => handleCategoryPillDragOver(e, cat) : undefined}
+                onDragLeave={
+                  canDragVaultItems ? (e) => handleCategoryPillDragLeave(e, cat) : undefined
+                }
+                onDrop={canDragVaultItems ? (e) => handleCategoryPillDrop(e, cat) : undefined}
+                title={
+                  canDragVaultItems && draggingMatId
+                    ? `Drop here to move item into ${cat}`
+                    : undefined
+                }
+                className={`px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer transition-all ${
+                  isPillDropActive
+                    ? 'bg-amber-500/30 text-amber-100 border border-amber-400 ring-2 ring-amber-400/60 scale-[1.03]'
+                    : materialCatFilter === cat
+                    ? 'bg-amber-500/15 text-amber-200 border border-amber-500/40'
+                    : canDragVaultItems && draggingMatId
+                    ? 'bg-zinc-900/70 text-zinc-300 border border-dashed border-amber-500/40 hover:border-amber-400'
+                    : 'text-zinc-400 border border-transparent hover:text-zinc-200 hover:bg-zinc-900/60'
+                }`}
+              >
+                {cat}{' '}
+                <span className="opacity-55 tabular-nums">{categoryCounts[cat] || 0}</span>
+              </button>
+            );
+          })}
         </div>
-
-        {/* Dismissible Fast-Entry Hint */}
-        {canEditStock && !hideFastEntryTip && (
-          <div className="px-3 py-1.5 rounded-lg bg-zinc-950/70 border border-zinc-800/70 text-[11px] text-zinc-400 flex items-center justify-between gap-2">
-            <span>
-              <strong className="text-amber-300">Fast Entry:</strong> Type exact numbers, relative{' '}
-              <code className="text-amber-200">+50</code> /{' '}
-              <code className="text-amber-200">-15</code> deltas, or press{' '}
-              <kbd className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] text-zinc-200 font-mono">
-                Ctrl+V
-              </kbd>{' '}
-              anywhere here to scan an inventory screenshot. Use{' '}
-              <kbd className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] text-zinc-200 font-mono">
-                Enter
-              </kbd>{' '}
-              /{' '}
-              <kbd className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] text-zinc-200 font-mono">
-                ↑ ↓
-              </kbd>{' '}
-              to step rows.
-            </span>
-            <button
-              type="button"
-              onClick={dismissFastEntryTip}
-              title="Dismiss tip"
-              aria-label="Dismiss tip"
-              className="p-0.5 text-zinc-500 hover:text-zinc-200 cursor-pointer shrink-0"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
 
         {/* MATERIALS SPREADSHEET VIEW */}
         {visibleMaterialGroups.length === 0 ? (
@@ -803,7 +770,7 @@ export default function StockTab({
                   className={`rounded-xl border overflow-hidden transition-colors ${
                     isGroupDropHighlight
                       ? 'border-amber-500/60 bg-amber-500/[0.03]'
-                      : 'border-zinc-800/90 bg-zinc-950/40'
+                      : 'border-zinc-800/60 bg-[#121215]'
                   }`}
                 >
                   <div
@@ -811,8 +778,8 @@ export default function StockTab({
                       canDragVaultItems ? (e) => handleGroupHeaderDragOver(e, cat) : undefined
                     }
                     onDrop={canDragVaultItems ? (e) => handleGroupHeaderDrop(e, cat) : undefined}
-                    className={`relative px-3.5 py-2 border-b border-zinc-800/90 grid grid-cols-12 gap-2 items-center text-[10px] uppercase tracking-wider font-bold text-zinc-400 transition-colors ${
-                      isHeaderDropActive ? 'bg-amber-500/15' : 'bg-zinc-900/70'
+                    className={`relative px-4 py-2.5 border-b border-zinc-800/60 grid grid-cols-12 gap-2 items-center text-[10px] uppercase tracking-wider font-semibold text-zinc-500 transition-colors ${
+                      isHeaderDropActive ? 'bg-amber-500/15' : 'bg-zinc-900/45'
                     }`}
                   >
                     {isHeaderDropActive && (
@@ -839,7 +806,7 @@ export default function StockTab({
                     <div className="col-span-5 text-right pr-7">Vault Stock</div>
                   </div>
 
-                  <div className="relative divide-y divide-zinc-800/60">
+                  <div className="relative divide-y divide-zinc-800/40">
                     {items.length === 0 ? (
                       <div className="px-3.5 py-4 text-center text-xs text-amber-200/80 bg-amber-500/[0.04]">
                         Drop here to move into <strong className="text-amber-200">{cat}</strong>
@@ -849,7 +816,6 @@ export default function StockTab({
                         const isRare = isRareMaterial(mat);
                         const isOpenBounty = !isRare && isOpenBountyMaterial(mat);
                         const isLow = isRoutineLowStock(mat);
-                        const isSmeltable = smeltableIdSet.has(mat.id);
                         const isDragging = canDragVaultItems && draggingMatId === mat.id;
                         const showDropBefore =
                           isGroupDropHighlight &&
@@ -881,10 +847,10 @@ export default function StockTab({
                             onDrop={
                               canDragVaultItems ? (e) => handleRowDrop(e, cat, mat) : undefined
                             }
-                            className={`relative group/row px-3.5 py-2 grid grid-cols-12 gap-2 items-center transition-colors ${
+                            className={`relative group/row px-4 py-2.5 grid grid-cols-12 gap-2 items-center transition-colors ${
                               isDragging
                                 ? 'opacity-40 bg-amber-500/5'
-                                : 'hover:bg-zinc-900/60'
+                                : 'hover:bg-zinc-900/50'
                             }`}
                           >
                             {showDropBefore && (
@@ -900,7 +866,7 @@ export default function StockTab({
                               />
                             )}
 
-                            {/* Name + Drag Handle (Admin) + Status + Badges + Smelt Shortcut */}
+                            {/* Name + Drag Handle (Admin) + Status + Badges */}
                             <div className="col-span-4 flex items-center gap-2 min-w-0">
                               {canDragVaultItems && (
                                 <span
@@ -939,7 +905,7 @@ export default function StockTab({
                               {isRare && (
                                 <span
                                   title="Extremely rare — always wanted, excluded from routine restock lists"
-                                  className="px-1.5 py-0.5 rounded bg-violet-500/15 border border-violet-500/35 text-[9px] font-bold uppercase tracking-wider text-violet-300 shrink-0"
+                                  className="px-1.5 py-0.5 rounded bg-violet-500/10 text-[9px] font-semibold uppercase tracking-wider text-violet-300/90 shrink-0"
                                 >
                                   Rare
                                 </span>
@@ -947,7 +913,7 @@ export default function StockTab({
                               {isOpenBounty && (
                                 <span
                                   title="Open bounty — always buying any quantity at unit pay rate"
-                                  className="px-1.5 py-0.5 rounded bg-teal-500/15 border border-teal-500/35 text-[9px] font-bold uppercase tracking-wider text-teal-300 shrink-0"
+                                  className="px-1.5 py-0.5 rounded bg-teal-500/10 text-[9px] font-semibold uppercase tracking-wider text-teal-300/90 shrink-0"
                                 >
                                   Any Qty
                                 </span>
@@ -957,36 +923,12 @@ export default function StockTab({
                                   type="button"
                                   tabIndex={-1}
                                   onClick={() => onOpenSmeltRecipes?.()}
-                                  title={`Smelts into Dwarven Metal Ingots (${
+                                  title={`Converts into Dwarven Metal Ingots (${
                                     mat.dwemerConversion.scrapQty
                                   }x → ${mat.dwemerConversion.ingotYield}x). Click to edit ratio in Smelting Recipes.`}
-                                  className="px-1.5 py-0.5 rounded bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-[9px] font-bold text-amber-200/90 cursor-pointer shrink-0 tabular-nums"
+                                  className="px-1.5 py-0.5 rounded bg-amber-500/10 hover:bg-amber-500/20 text-[10px] font-medium text-amber-300/90 cursor-pointer shrink-0 tabular-nums transition-colors"
                                 >
                                   {formatDwemerConversionLabel(mat.dwemerConversion)}
-                                </button>
-                              )}
-                              {mat.isDwemerScrap && canEditStock && (
-                                <button
-                                  type="button"
-                                  tabIndex={-1}
-                                  onClick={() => onOpenSmeltBatch?.(dwarvenIngotId, 1, mat.id)}
-                                  title={`Melt ${mat.name} into Dwarven Metal Ingots`}
-                                  className="px-1.5 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/35 text-[10px] font-semibold text-amber-300 flex items-center gap-0.5 cursor-pointer shrink-0"
-                                >
-                                  <Flame className="w-2.5 h-2.5" />
-                                  <span className="hidden sm:inline">Smelt</span>
-                                </button>
-                              )}
-                              {isSmeltable && !mat.isDwemerScrap && canEditStock && (
-                                <button
-                                  type="button"
-                                  tabIndex={-1}
-                                  onClick={() => onOpenSmeltBatch?.(mat.id)}
-                                  title={`Smelt ${mat.name}`}
-                                  className="px-1.5 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/35 text-[10px] font-semibold text-amber-300 flex items-center gap-0.5 cursor-pointer shrink-0"
-                                >
-                                  <Flame className="w-2.5 h-2.5" />
-                                  <span className="hidden sm:inline">Smelt</span>
                                 </button>
                               )}
                             </div>
@@ -996,20 +938,20 @@ export default function StockTab({
                               {mat.isAutoSmeltedCost ? (
                                 <span
                                   title="Auto-calculated from ore & fuel prices"
-                                  className="px-2 py-1 rounded-md bg-zinc-900/90 border border-amber-500/30 text-amber-300 font-bold text-xs tabular-nums"
+                                  className="px-2 py-1 rounded-md text-amber-200/90 font-semibold text-xs tabular-nums"
                                 >
                                   {mat.buyPrice}g{' '}
-                                  <span className="text-[9px] font-semibold uppercase text-zinc-500 hidden xl:inline">
+                                  <span className="text-[9px] font-medium uppercase text-zinc-500 hidden xl:inline">
                                     Auto
                                   </span>
                                 </span>
                               ) : mat.isAutoDwemerPrice && mat.dwemerConversion ? (
                                 <span
                                   title={`Auto-calculated from Dwarven Metal Ingot (${dwarvenIngotPrice}g × ${mat.dwemerConversion.ingotYield}/${mat.dwemerConversion.scrapQty}) — edit ratio in Smelting Recipes`}
-                                  className="px-2 py-1 rounded-md bg-zinc-900/90 border border-amber-500/30 text-amber-300 font-bold text-xs tabular-nums"
+                                  className="px-2 py-1 rounded-md text-amber-200/90 font-semibold text-xs tabular-nums"
                                 >
                                   {mat.buyPrice}g{' '}
-                                  <span className="text-[9px] font-semibold uppercase text-zinc-500 hidden xl:inline">
+                                  <span className="text-[9px] font-medium uppercase text-zinc-500 hidden xl:inline">
                                     Auto
                                   </span>
                                 </span>
@@ -1027,7 +969,7 @@ export default function StockTab({
                                     }
                                     onCommit={(val) => updateMaterialBuyPrice(mat.id, val)}
                                     onNavigate={(e, dir) => navigateColumn(e, 'price', dir)}
-                                    className="w-full pl-2 pr-5 py-1 rounded-md bg-zinc-900 border border-zinc-800 focus:border-amber-500 focus:bg-zinc-950 text-zinc-100 font-semibold text-xs text-right tabular-nums focus:outline-none transition-colors"
+                                    className="w-full pl-2 pr-5 py-1 rounded-md bg-transparent hover:bg-zinc-900/80 border border-transparent hover:border-zinc-800 focus:border-amber-500/60 focus:bg-zinc-950 text-zinc-100 font-semibold text-xs text-right tabular-nums focus:outline-none transition-colors"
                                   />
                                   <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500 pointer-events-none">
                                     g
@@ -1050,7 +992,7 @@ export default function StockTab({
                                   onCommit={(val) => updateMaterialLowThreshold(mat.id, val)}
                                   onNavigate={(e, dir) => navigateColumn(e, 'low-threshold', dir)}
                                   title="Low-stock alert target"
-                                  className="w-14 py-1 px-1.5 rounded-md bg-zinc-900/80 border border-zinc-800 focus:border-amber-500 focus:bg-zinc-950 text-center text-xs font-medium text-zinc-300 tabular-nums focus:outline-none transition-colors"
+                                  className="w-14 py-1 px-1.5 rounded-md bg-transparent hover:bg-zinc-900/80 border border-transparent hover:border-zinc-800 focus:border-amber-500/60 focus:bg-zinc-950 text-center text-xs font-medium text-zinc-400 focus:text-zinc-100 tabular-nums focus:outline-none transition-colors"
                                 />
                               ) : (
                                 <span className="text-xs text-zinc-400 tabular-nums">
@@ -1059,7 +1001,7 @@ export default function StockTab({
                               )}
                             </div>
 
-                            {/* Vault Stock Column (with +/- delta math + fast steppers) */}
+                            {/* Vault Stock Column (core - [qty] + always visible; bulk steppers & delete reveal on row hover) */}
                             <div className="col-span-5 flex items-center justify-end gap-1">
                               {canEditStock && (
                                 <>
@@ -1068,7 +1010,7 @@ export default function StockTab({
                                     tabIndex={-1}
                                     onClick={() => adjustMaterialStock(mat.id, -10)}
                                     title="Subtract 10"
-                                    className="hidden md:inline-flex px-1.5 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-semibold text-zinc-400 hover:text-red-300 cursor-pointer tabular-nums"
+                                    className="hidden md:inline-flex px-1.5 py-1 rounded-md bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800/80 text-[10px] font-semibold text-zinc-400 hover:text-red-300 cursor-pointer tabular-nums opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 transition-opacity"
                                   >
                                     -10
                                   </button>
@@ -1076,7 +1018,7 @@ export default function StockTab({
                                     type="button"
                                     tabIndex={-1}
                                     onClick={() => adjustMaterialStock(mat.id, -1)}
-                                    className="p-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 cursor-pointer"
+                                    className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/80 cursor-pointer transition-colors"
                                   >
                                     <Minus className="w-3 h-3" />
                                   </button>
@@ -1090,11 +1032,11 @@ export default function StockTab({
                                 min={0}
                                 onCommit={(val) => setMaterialStockDirect(mat.id, val)}
                                 onNavigate={(e, dir) => navigateColumn(e, 'mat-stock', dir)}
-                                title="Type exact stock or +N / -N to adjust"
+                                title="Type exact stock or +N / -N to adjust (Enter or ↑/↓ to step rows)"
                                 className={`w-16 py-1 px-2 rounded-md border text-center text-xs font-bold tabular-nums focus:outline-none transition-colors ${
                                   isLow
-                                    ? 'bg-amber-500/10 border-amber-500/40 focus:border-amber-400 text-amber-200'
-                                    : 'bg-zinc-900 border-zinc-800 focus:border-amber-500 focus:bg-zinc-950 text-zinc-100'
+                                    ? 'bg-amber-500/10 border-amber-500/35 focus:border-amber-400 text-amber-200'
+                                    : 'bg-zinc-900/70 border-zinc-800/80 focus:border-amber-500/60 focus:bg-zinc-950 text-zinc-100'
                                 }`}
                               />
                               {canEditStock && (
@@ -1103,7 +1045,7 @@ export default function StockTab({
                                     type="button"
                                     tabIndex={-1}
                                     onClick={() => adjustMaterialStock(mat.id, 1)}
-                                    className="p-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 cursor-pointer"
+                                    className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/80 cursor-pointer transition-colors"
                                   >
                                     <Plus className="w-3 h-3" />
                                   </button>
@@ -1112,7 +1054,7 @@ export default function StockTab({
                                     tabIndex={-1}
                                     onClick={() => adjustMaterialStock(mat.id, 10)}
                                     title="Add 10"
-                                    className="hidden sm:inline-flex px-1.5 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-semibold text-zinc-400 hover:text-amber-200 cursor-pointer tabular-nums"
+                                    className="hidden sm:inline-flex px-1.5 py-1 rounded-md bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800/80 text-[10px] font-semibold text-zinc-400 hover:text-amber-200 cursor-pointer tabular-nums opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 transition-opacity"
                                   >
                                     +10
                                   </button>
@@ -1121,7 +1063,7 @@ export default function StockTab({
                                     tabIndex={-1}
                                     onClick={() => adjustMaterialStock(mat.id, 50)}
                                     title="Add 50"
-                                    className="hidden xl:inline-flex px-1.5 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-semibold text-zinc-400 hover:text-emerald-300 cursor-pointer tabular-nums"
+                                    className="hidden xl:inline-flex px-1.5 py-1 rounded-md bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800/80 text-[10px] font-semibold text-zinc-400 hover:text-emerald-300 cursor-pointer tabular-nums opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 transition-opacity"
                                   >
                                     +50
                                   </button>
@@ -1129,7 +1071,7 @@ export default function StockTab({
                                     tabIndex={-1}
                                     onConfirm={() => deleteMaterial(mat.id)}
                                     title={`Remove ${mat.name}`}
-                                    className="p-1.5 rounded-md text-zinc-500 hover:text-red-400 hover:bg-red-950/50 ml-1 transition-colors cursor-pointer"
+                                    className="p-1.5 rounded-md text-zinc-500 hover:text-red-400 hover:bg-red-950/50 ml-0.5 transition-all cursor-pointer opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
                                   />
                                 </>
                               )}

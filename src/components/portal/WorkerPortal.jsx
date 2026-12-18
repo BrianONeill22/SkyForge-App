@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Coins,
-  Flame,
   Hammer,
   Lock,
   Package,
@@ -29,7 +28,6 @@ import StockTab from './stock/StockTab';
 import PricingTab from './pricing/PricingTab';
 import ProfilesTab from './profiles/ProfilesTab';
 import SmeltRecipesModal from './stock/SmeltRecipesModal';
-import SmeltBatchModal from './stock/SmeltBatchModal';
 import ParchmentNoticeModal from './stock/ParchmentNoticeModal';
 import RecordSaleModal from './dashboard/RecordSaleModal';
 import RecordPurchaseModal from './dashboard/RecordPurchaseModal';
@@ -80,7 +78,6 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
   const [showSmeltRecipesModal, setShowSmeltRecipesModal] = useState(false);
   const [showRecordSaleModal, setShowRecordSaleModal] = useState(false);
   const [purchaseDraft, setPurchaseDraft] = useState(null);
-  const [smeltModalState, setSmeltModalState] = useState(null); // null | { ingotId, qty }
   const [parchmentModalOpts, setParchmentModalOpts] = useState(null);
 
   const handleGenerateParchment = useCallback(async () => {
@@ -160,17 +157,6 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
     };
   }, [orders, resolvedMaterials, smeltableVaultIngots, materialMap]);
 
-  const handleOpenSmeltBatch = useCallback(
-    (ingotId, qty = 1, scrapId = null) => {
-      setSmeltModalState({
-        ingotId: ingotId || smeltableVaultIngots[0]?.id || 'mat_iron_ingot',
-        qty: Math.max(1, Math.floor(Number(qty) || 1)),
-        scrapId: scrapId || null
-      });
-    },
-    [smeltableVaultIngots]
-  );
-
   if (!workerProfile) return null;
 
   const isViewOnly = !canLogSalesPurchases && !canManageOrders && !canEditStock && !canEditRecipes;
@@ -242,33 +228,15 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
                 </button>
               )}
 
-              {(canLogSalesPurchases || canEditStock) && (
-                <div className="grid grid-cols-2 gap-1.5">
-                  {canLogSalesPurchases && (
-                    <button
-                      type="button"
-                      onClick={() => setPurchaseDraft({ items: [] })}
-                      className={`${
-                        canEditStock ? '' : 'col-span-2'
-                      } py-2 px-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-200 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors`}
-                    >
-                      <PackagePlus className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                      <span>Buy</span>
-                    </button>
-                  )}
-                  {canEditStock && (
-                    <button
-                      type="button"
-                      onClick={() => handleOpenSmeltBatch()}
-                      className={`${
-                        canLogSalesPurchases ? '' : 'col-span-2'
-                      } py-2 px-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-amber-200 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors`}
-                    >
-                      <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                      <span>Smelt</span>
-                    </button>
-                  )}
-                </div>
+              {canLogSalesPurchases && (
+                <button
+                  type="button"
+                  onClick={() => setPurchaseDraft({ items: [] })}
+                  className="w-full py-2 px-3 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-200 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <PackagePlus className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>Buy</span>
+                </button>
               )}
 
               <button
@@ -318,16 +286,6 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
                       </button>
                     </>
                   )}
-                  {canEditStock && (
-                    <button
-                      type="button"
-                      onClick={() => handleOpenSmeltBatch()}
-                      className="flex-1 sm:flex-none py-2 px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-amber-200 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Flame className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Smelt</span>
-                    </button>
-                  )}
                   <button
                     type="button"
                     onClick={handleGenerateParchment}
@@ -356,7 +314,6 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
           {activeTab === 'orders' && <OrdersTab />}
           {activeTab === 'advisor' && (
             <ForgeAdvisorTab
-              onOpenSmeltBatch={handleOpenSmeltBatch}
               onOpenBuyDraft={setPurchaseDraft}
               onGenerateParchment={handleGenerateParchment}
             />
@@ -364,7 +321,6 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
           {activeTab === 'stock' && (
             <StockTab
               onOpenSmeltRecipes={() => setShowSmeltRecipesModal(true)}
-              onOpenSmeltBatch={handleOpenSmeltBatch}
               onGenerateParchment={handleGenerateParchment}
             />
           )}
@@ -423,14 +379,6 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
           modalTitle={purchaseDraft.title}
           modalSubtitle={purchaseDraft.subtitle}
           onClose={() => setPurchaseDraft(null)}
-        />
-      )}
-      {smeltModalState && canEditStock && (
-        <SmeltBatchModal
-          initialIngotId={smeltModalState.ingotId}
-          initialQty={smeltModalState.qty}
-          initialScrapId={smeltModalState.scrapId}
-          onClose={() => setSmeltModalState(null)}
         />
       )}
       {showSmeltRecipesModal && (

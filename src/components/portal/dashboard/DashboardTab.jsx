@@ -156,65 +156,52 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
 
   return (
     <div className="space-y-4">
-      {/* Compact Low-Stock & Pending Orders Strip */}
+      {/* Calm Single-Line Attention Bar */}
       {attention.hasAny && (
         <div
-          className={`rounded-xl px-4 py-3 border flex flex-wrap items-center justify-between gap-3 ${
+          className={`rounded-2xl px-4 py-3 border flex flex-wrap items-center justify-between gap-3 ${
             attention.outCount > 0
-              ? 'bg-red-950/30 border-red-500/40'
-              : 'bg-amber-950/25 border-amber-500/35'
+              ? 'bg-red-950/20 border-red-500/25'
+              : 'bg-amber-950/20 border-amber-500/25'
           }`}
         >
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs min-w-0">
             <span
-              className={`inline-flex items-center gap-1.5 text-xs font-bold shrink-0 ${
+              className={`inline-flex items-center gap-1.5 font-semibold shrink-0 ${
                 attention.outCount > 0 ? 'text-red-300' : 'text-amber-300'
               }`}
             >
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>{attention.outCount > 0 ? 'Out / Low Stock:' : 'Low Stock:'}</span>
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <span>Needs Attention</span>
             </span>
 
             {attention.lowMaterials.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {attention.lowMaterials.slice(0, 4).map((mat) => {
-                  const isOut = (Number(mat.stock) || 0) <= 0;
-                  return (
-                    <button
-                      key={mat.id}
-                      type="button"
-                      onClick={() => onNavigateTab?.('stock')}
-                      className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border tabular-nums cursor-pointer transition-colors ${
-                        isOut
-                          ? 'bg-red-500/15 border-red-500/40 text-red-200 hover:bg-red-500/25'
-                          : 'bg-amber-500/15 border-amber-500/40 text-amber-200 hover:bg-amber-500/25'
-                      }`}
-                    >
-                      {mat.name} <span className="opacity-80">• {mat.stock} left</span>
-                    </button>
-                  );
-                })}
-                {attention.lowMaterials.length > 4 && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigateTab?.('stock')}
-                    className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-zinc-900/90 border border-zinc-700 text-zinc-300 hover:text-amber-200 cursor-pointer"
-                  >
-                    +{attention.lowMaterials.length - 4} more
-                  </button>
+              <button
+                type="button"
+                onClick={() => onNavigateTab?.('stock')}
+                className="text-zinc-300 hover:text-amber-200 transition-colors cursor-pointer tabular-nums"
+              >
+                <strong className="text-zinc-100">{attention.lowMaterials.length}</strong>{' '}
+                {attention.lowMaterials.length === 1 ? 'material' : 'materials'} low
+                {attention.outCount > 0 && (
+                  <span className="text-red-300/90"> ({attention.outCount} out)</span>
                 )}
-              </div>
+              </button>
+            )}
+
+            {attention.lowMaterials.length > 0 && attention.pendingOrdersCount > 0 && (
+              <span className="text-zinc-700">•</span>
             )}
 
             {attention.pendingOrdersCount > 0 && (
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('orders')}
-                className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-500/15 border border-sky-500/35 text-sky-200 hover:bg-sky-500/25 flex items-center gap-1 cursor-pointer transition-colors"
+                className="text-sky-300 hover:text-sky-200 inline-flex items-center gap-1 transition-colors cursor-pointer tabular-nums"
               >
                 <Scroll className="w-3 h-3" />
                 <span>
-                  {attention.pendingOrdersCount} pending{' '}
+                  <strong>{attention.pendingOrdersCount}</strong> pending{' '}
                   {attention.pendingOrdersCount === 1 ? 'order' : 'orders'}
                 </span>
               </button>
@@ -227,72 +214,72 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
                 type="button"
                 onClick={onGenerateParchment}
                 title="Generate & copy Jorrvaskr Restock Parchment showing needed materials"
-                className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <ScrollText className="w-3.5 h-3.5" />
-                <span>Restock Parchment ({attention.lowMaterials.length})</span>
+                <span>Restock Parchment</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => onNavigateTab?.('stock')}
-              className="px-2.5 py-1 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-semibold text-xs flex items-center gap-1 cursor-pointer transition-colors"
+              className="px-2.5 py-1.5 rounded-lg bg-zinc-900/70 hover:bg-zinc-800/80 border border-zinc-800 text-zinc-300 hover:text-zinc-100 font-medium text-xs flex items-center gap-1 cursor-pointer transition-colors"
             >
-              <span>Vault</span>
-              <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
+              <span>Open Vault</span>
+              <ArrowRight className="w-3.5 h-3.5 text-amber-400/90" />
             </button>
           </div>
         </div>
       )}
 
-      {/* Clean 4-Card KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
+      {/* Calm 4-Card KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="bg-[#16161a] border border-zinc-800/70 rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
             <span>Gross Revenue</span>
-            <Coins className="w-4 h-4 text-amber-400/80" />
+            <Coins className="w-3.5 h-3.5 text-amber-400/70" />
           </div>
-          <div className="text-xl sm:text-2xl font-serif font-bold text-amber-300 mt-1.5 tabular-nums">
+          <div className="text-xl sm:text-2xl font-serif font-bold text-amber-200 mt-2 tabular-nums">
             {dashboardStats.totalRevenue.toLocaleString()}g
           </div>
-          <div className="text-[11px] text-zinc-500 mt-1 tabular-nums">
+          <div className="text-[11px] text-zinc-500 mt-1.5 tabular-nums">
             {sales.length} {sales.length === 1 ? 'sale' : 'sales'} logged
           </div>
         </div>
 
-        <div className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
+        <div className="bg-[#16161a] border border-zinc-800/70 rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
             <span>Net Profit</span>
-            <TrendingUp className="w-4 h-4 text-emerald-400/80" />
+            <TrendingUp className="w-3.5 h-3.5 text-emerald-400/70" />
           </div>
-          <div className="flex items-baseline justify-between gap-2 mt-1.5">
+          <div className="flex items-baseline justify-between gap-2 mt-2">
             <span className="text-xl sm:text-2xl font-serif font-bold text-emerald-400 tabular-nums">
               {dashboardStats.totalNetProfit.toLocaleString()}g
             </span>
             {dashboardStats.totalRevenue > 0 && (
-              <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 tabular-nums">
+              <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-300 tabular-nums">
                 {marginRatio}%
               </span>
             )}
           </div>
-          <div className="text-[11px] text-zinc-500 mt-1">After material craft cost</div>
+          <div className="text-[11px] text-zinc-500 mt-1.5">After craft cost</div>
         </div>
 
-        <div className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
+        <div className="bg-[#16161a] border border-zinc-800/70 rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
             <span>Supply Spent</span>
-            <PackagePlus className="w-4 h-4 text-red-400/80" />
+            <PackagePlus className="w-3.5 h-3.5 text-rose-400/70" />
           </div>
-          <div className="text-xl sm:text-2xl font-serif font-bold text-red-300 mt-1.5 tabular-nums">
+          <div className="text-xl sm:text-2xl font-serif font-bold text-rose-300 mt-2 tabular-nums">
             {dashboardStats.totalSpent.toLocaleString()}g
           </div>
-          <div className="text-[11px] mt-1 tabular-nums">
-            <span className="text-zinc-500">Net cash: </span>
+          <div className="text-[11px] mt-1.5 tabular-nums">
+            <span className="text-zinc-500">Net cash </span>
             <span
               className={
                 netCashFlow >= 0
-                  ? 'text-emerald-400 font-semibold'
-                  : 'text-red-400 font-semibold'
+                  ? 'text-emerald-400 font-medium'
+                  : 'text-rose-400 font-medium'
               }
             >
               {netCashFlow >= 0 ? '+' : ''}
@@ -301,29 +288,29 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
           </div>
         </div>
 
-        <div className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
+        <div className="bg-[#16161a] border border-zinc-800/70 rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
             <span>Wares Sold</span>
-            <Package className="w-4 h-4 text-zinc-400" />
+            <Package className="w-3.5 h-3.5 text-zinc-500" />
           </div>
-          <div className="text-xl sm:text-2xl font-serif font-bold text-zinc-100 mt-1.5 tabular-nums">
+          <div className="text-xl sm:text-2xl font-serif font-bold text-zinc-100 mt-2 tabular-nums">
             {dashboardStats.totalUnitsSold.toLocaleString()}
           </div>
-          <div className="text-[11px] text-zinc-500 mt-1 tabular-nums">
-            Vault stock value:{' '}
-            <span className="text-amber-200 font-semibold">{fmtCompactGold(vaultGoldValue)}</span>
+          <div className="text-[11px] text-zinc-500 mt-1.5 tabular-nums">
+            Vault value{' '}
+            <span className="text-amber-200/90 font-medium">{fmtCompactGold(vaultGoldValue)}</span>
           </div>
         </div>
       </div>
 
       {/* Unified Transactions | Sales Charts Switcher */}
-      <div className="bg-[#18181b] border border-zinc-800/90 rounded-xl p-4 sm:p-5 space-y-4">
+      <div className="bg-[#16161a] border border-zinc-800/70 rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex p-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs">
+          <div className="inline-flex p-1 rounded-xl bg-zinc-950/90 border border-zinc-800/80 text-xs">
             <button
               type="button"
               onClick={() => setSectionView('ledger')}
-              className={`px-3 py-1.5 rounded font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
                 sectionView === 'ledger'
                   ? 'bg-amber-500 text-zinc-950'
                   : 'text-zinc-400 hover:text-zinc-200'
@@ -335,14 +322,14 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
             <button
               type="button"
               onClick={() => setSectionView('charts')}
-              className={`px-3 py-1.5 rounded font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
                 sectionView === 'charts'
                   ? 'bg-amber-500 text-zinc-950'
                   : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               <TrendingUp className="w-3.5 h-3.5" />
-              <span>Sales Charts</span>
+              <span>Charts</span>
             </button>
           </div>
 
@@ -408,21 +395,21 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
           </div>
         ) : (
           <>
-            <div className="divide-y divide-zinc-800/70 rounded-xl border border-zinc-800/80 bg-zinc-950/50 overflow-hidden">
+            <div className="divide-y divide-zinc-800/40 rounded-xl border border-zinc-800/60 bg-[#121215] overflow-hidden">
               {displayedEntries.map((entry) => {
                 const isSale = entry.entryType === 'sale';
                 const r = entry.record;
                 return (
                   <div
                     key={`${entry.entryType}_${entry.id}`}
-                    className="px-3.5 py-2.5 hover:bg-zinc-900/70 flex items-center justify-between gap-3 text-xs transition-colors"
+                    className="group/tx px-4 py-3 hover:bg-zinc-900/50 flex items-center justify-between gap-3 text-xs transition-colors"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0">
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide shrink-0 ${
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wide shrink-0 ${
                           isSale
-                            ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                            : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                            ? 'bg-amber-500/10 text-amber-300'
+                            : 'bg-rose-500/10 text-rose-300'
                         }`}
                       >
                         {isSale ? 'Sale' : 'Buy'}
@@ -431,7 +418,7 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
                         <div className="font-semibold text-zinc-100 truncate text-[13px]">
                           {r.qty}× {r.itemName}
                         </div>
-                        <div className="text-[11px] text-zinc-400 truncate">
+                        <div className="text-[11px] text-zinc-500 truncate mt-0.5">
                           {isSale
                             ? `${r.date} • ${r.customer}`
                             : `${r.date} • ${r.kind} • ${r.supplier}`}
@@ -439,16 +426,16 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="flex items-center gap-3 shrink-0">
                       <div className="text-right tabular-nums">
                         {isSale ? (
                           <>
-                            <div className="font-bold text-amber-300 text-[13px]">
+                            <div className="font-semibold text-amber-200 text-[13px]">
                               +{Number(r.totalRevenue || 0).toLocaleString()}g
                             </div>
                             <div
                               className={`text-[11px] ${
-                                Number(r.netProfit || 0) >= 0 ? 'text-emerald-400' : 'text-red-400'
+                                Number(r.netProfit || 0) >= 0 ? 'text-emerald-400/90' : 'text-rose-400'
                               }`}
                             >
                               {Number(r.netProfit || 0) >= 0 ? '+' : ''}
@@ -457,7 +444,7 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
                           </>
                         ) : (
                           <>
-                            <div className="font-bold text-rose-300 text-[13px]">
+                            <div className="font-semibold text-rose-300 text-[13px]">
                               -{Number(r.totalCost || 0).toLocaleString()}g
                             </div>
                             <div className="text-[11px] text-zinc-500">
@@ -468,7 +455,7 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
                       </div>
 
                       {canLogSalesPurchases && (
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-0.5 opacity-0 group-hover/tx:opacity-100 group-focus-within/tx:opacity-100 transition-opacity">
                           <button
                             type="button"
                             onClick={() =>
@@ -476,14 +463,14 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
                             }
                             title={isSale ? 'Edit Sale' : 'Edit Purchase'}
                             aria-label={isSale ? 'Edit Sale' : 'Edit Purchase'}
-                            className="p-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-amber-300 cursor-pointer"
+                            className="p-1.5 rounded-lg text-zinc-400 hover:text-amber-300 hover:bg-zinc-800/80 cursor-pointer transition-colors"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
                           <ConfirmDeleteButton
                             onConfirm={() => (isSale ? deleteSale(r.id) : deletePurchase(r.id))}
                             title={isSale ? 'Remove Sale' : 'Remove Purchase'}
-                            className="p-1.5 rounded-lg bg-zinc-950 hover:bg-red-950/70 border border-zinc-800 text-zinc-400 hover:text-red-300 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-300 hover:bg-rose-950/50 transition-colors cursor-pointer"
                           />
                         </div>
                       )}

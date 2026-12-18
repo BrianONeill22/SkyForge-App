@@ -5,6 +5,7 @@ import {
   Copy,
   Download,
   Eye,
+  EyeOff,
   FileText,
   Flame,
   Gem,
@@ -75,9 +76,14 @@ export default function ParchmentNoticeModal({
   const variationCounts = useMemo(() => {
     const counts = {};
     const routineLow = resolvedMaterials.filter(
-      (m) => isRoutineLowStock(m) && !isCommonSmeltedIngot(m)
+      (m) =>
+        isRoutineLowStock(m) &&
+        !isCommonSmeltedIngot(m) &&
+        parchmentPriceModes?.[m.id] !== 'omit'
     );
-    const openBounties = resolvedMaterials.filter((m) => isOpenBountyMaterial(m));
+    const openBounties = resolvedMaterials.filter(
+      (m) => isOpenBountyMaterial(m) && parchmentPriceModes?.[m.id] !== 'omit'
+    );
 
     PARCHMENT_VARIATIONS.forEach((v) => {
       const routineCount = routineLow.filter((m) =>
@@ -89,7 +95,7 @@ export default function ParchmentNoticeModal({
       counts[v.id] = { routineCount, bountyCount };
     });
     return counts;
-  }, [resolvedMaterials]);
+  }, [resolvedMaterials, parchmentPriceModes]);
 
   const neededData = useMemo(
     () =>
@@ -103,7 +109,7 @@ export default function ParchmentNoticeModal({
     [enrichedCatalog, resolvedMaterials, maxItems, variationId, parchmentPriceModes]
   );
 
-  // Resources shown on the current notice (routine + open bounties)
+  // Resources eligible for the current notice (routine + open bounties + omitted items from this variation)
   const currentNoticeResources = useMemo(() => {
     const seen = new Set();
     const list = [];
@@ -116,7 +122,8 @@ export default function ParchmentNoticeModal({
         category: item.category,
         vaultPrice: item.rawUnitPrice,
         kind: 'routine',
-        needQty: item.needQty
+        needQty: item.needQty,
+        onNotice: true
       });
     });
     neededData.openBountyItems.forEach((b) => {
@@ -128,7 +135,21 @@ export default function ParchmentNoticeModal({
         category: b.category,
         vaultPrice: b.rawUnitPrice,
         kind: 'bounty',
-        needQty: 0
+        needQty: 0,
+        onNotice: true
+      });
+    });
+    (neededData.omittedItems || []).forEach((om) => {
+      if (seen.has(om.matId)) return;
+      seen.add(om.matId);
+      list.push({
+        id: om.matId,
+        name: om.name,
+        category: om.category,
+        vaultPrice: om.rawUnitPrice,
+        kind: om.kind,
+        needQty: om.needQty || 0,
+        onNotice: false
       });
     });
     return list;
@@ -136,7 +157,9 @@ export default function ParchmentNoticeModal({
 
   // All eligible parchment resources in Vault (so users can pre-configure any resource)
   const allConfigurableResources = useMemo(() => {
-    const onNoticeIds = new Set(currentNoticeResources.map((r) => r.id));
+    const onNoticeIds = new Set(
+      currentNoticeResources.filter((r) => r.onNotice).map((r) => r.id)
+    );
     return resolvedMaterials
       .filter((m) => !isRareMaterial(m) && !isCommonSmeltedIngot(m))
       .map((m) => ({
@@ -152,7 +175,7 @@ export default function ParchmentNoticeModal({
   const configurableList = useMemo(() => {
     const base =
       configScope === 'notice' && currentNoticeResources.length > 0
-        ? currentNoticeResources.map((r) => ({ ...r, onNotice: true }))
+        ? currentNoticeResources
         : allConfigurableResources;
     const q = configSearch.trim().toLowerCase();
     if (!q) return base;
@@ -164,6 +187,11 @@ export default function ParchmentNoticeModal({
 
   const totalAskCount = useMemo(
     () => Object.values(parchmentPriceModes || {}).filter((v) => v === 'ask').length,
+    [parchmentPriceModes]
+  );
+
+  const totalOmitCount = useMemo(
+    () => Object.values(parchmentPriceModes || {}).filter((v) => v === 'omit').length,
     [parchmentPriceModes]
   );
 
@@ -202,7 +230,9 @@ export default function ParchmentNoticeModal({
     setJustCopied(false);
     setJustCopiedText(false);
     showToast(
-      mode === 'ask'
+      mode === 'omit'
+        ? `Omitted ${ids.length} resources from the restock parchment.`
+        : mode === 'ask'
         ? `Set ${ids.length} resources to "Ask at Forge".`
         : `Set ${ids.length} resources to show gold prices.`
     );
@@ -298,19 +328,47 @@ export default function ParchmentNoticeModal({
                   {totalAskCount} Ask
                 </span>
               )}
+              {totalOmitCount > 0 && (
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold tabular-nums ${
+                    activeTab === 'configure'
+                      ? 'bg-zinc-950/20 text-zinc-950'
+                      : 'bg-rose-500/20 text-rose-300'
+                  }`}
+                >
+                  {totalOmitCount} Omitted
+                </span>
+              )}
             </button>
           </div>
 
-          {activeTab === 'preview' && neededData.askAtForgeCount > 0 && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('configure')}
-              className="text-[11px] text-sky-300 hover:text-sky-200 underline underline-offset-2 cursor-pointer"
-            >
-              {neededData.askAtForgeCount}{' '}
-              {neededData.askAtForgeCount === 1 ? 'resource' : 'resources'} set to &ldquo;Ask at
-              Forge&rdquo;
-            </button>
+          {activeTab === 'preview' && (
+            <div className="flex flex-wrap items-center gap-3">
+              {neededData.omittedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('configure')}
+                  className="text-[11px] text-rose-300 hover:text-rose-200 underline underline-offset-2 cursor-pointer inline-flex items-center gap-1"
+                >
+                  <EyeOff className="w-3 h-3" />
+                  <span>
+                    {neededData.omittedCount}{' '}
+                    {neededData.omittedCount === 1 ? 'item' : 'items'} omitted
+                  </span>
+                </button>
+              )}
+              {neededData.askAtForgeCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('configure')}
+                  className="text-[11px] text-sky-300 hover:text-sky-200 underline underline-offset-2 cursor-pointer"
+                >
+                  {neededData.askAtForgeCount}{' '}
+                  {neededData.askAtForgeCount === 1 ? 'resource' : 'resources'} set to &ldquo;Ask at
+                  Forge&rdquo;
+                </button>
+              )}
+            </div>
           )}
         </div>
 
@@ -458,16 +516,17 @@ export default function ParchmentNoticeModal({
             </div>
           </>
         ) : (
-          /* CONFIGURE TAB: Per-Resource Gold Price vs "Ask at Forge" */
+          /* CONFIGURE TAB: Per-Resource Gold Price vs "Ask at Forge" vs Omit */
           <div className="p-3.5 rounded-xl bg-zinc-950/85 border border-zinc-800 space-y-3 text-xs">
             <div className="space-y-1">
               <h4 className="text-xs font-serif font-bold text-amber-200">
-                Per-Resource Parchment Price Display
+                Per-Resource Parchment Display &amp; Visibility
               </h4>
               <p className="text-[11px] text-zinc-400">
-                Choose whether each resource displays its gold payout or{' '}
-                <strong className="text-zinc-200">&ldquo;Ask at Forge&rdquo;</strong> on the
-                parchment image and copied in-game text. Changes save automatically.
+                Choose whether each resource displays its gold payout,{' '}
+                <strong className="text-zinc-200">&ldquo;Ask at Forge&rdquo;</strong>, or is{' '}
+                <strong className="text-rose-300">omitted</strong> from the parchment image and
+                copied in-game text. Changes save automatically.
               </p>
             </div>
 
@@ -529,6 +588,13 @@ export default function ParchmentNoticeModal({
                 >
                   All Ask at Forge
                 </button>
+                <button
+                  type="button"
+                  onClick={() => handleBulkMode('omit')}
+                  className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-rose-300 cursor-pointer transition-colors"
+                >
+                  Omit All
+                </button>
               </div>
             </div>
 
@@ -547,15 +613,27 @@ export default function ParchmentNoticeModal({
             ) : (
               <div className="max-h-[380px] overflow-y-auto pr-1 divide-y divide-zinc-800/70 rounded-lg border border-zinc-800 bg-zinc-900/40">
                 {configurableList.map((res) => {
-                  const isAsk = parchmentPriceModes?.[res.id] === 'ask';
+                  const mode = parchmentPriceModes?.[res.id] || 'gold';
+                  const isAsk = mode === 'ask';
+                  const isOmit = mode === 'omit';
                   return (
                     <div
                       key={res.id}
-                      className="px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 hover:bg-zinc-900/80 transition-colors"
+                      className={`px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 transition-colors ${
+                        isOmit
+                          ? 'bg-zinc-950/60 hover:bg-zinc-900/60'
+                          : 'hover:bg-zinc-900/80'
+                      }`}
                     >
-                      <div className="min-w-0 flex-1">
+                      <div className={`min-w-0 flex-1 ${isOmit ? 'opacity-60' : ''}`}>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-semibold text-zinc-100 truncate">{res.name}</span>
+                          <span
+                            className={`font-semibold truncate ${
+                              isOmit ? 'text-zinc-400 line-through' : 'text-zinc-100'
+                            }`}
+                          >
+                            {res.name}
+                          </span>
                           <span className="px-1.5 py-0.2 rounded bg-zinc-950 border border-zinc-800 text-[10px] text-zinc-400">
                             {res.category}
                           </span>
@@ -564,14 +642,25 @@ export default function ParchmentNoticeModal({
                               Open Bounty
                             </span>
                           )}
-                          {configScope === 'all' && res.onNotice && (
-                            <span className="px-1.5 py-0.2 rounded bg-amber-500/15 border border-amber-500/35 text-[9px] font-bold uppercase text-amber-300">
-                              On Notice
+                          {isOmit ? (
+                            <span className="px-1.5 py-0.2 rounded bg-rose-500/15 border border-rose-500/35 text-[9px] font-bold uppercase text-rose-300">
+                              Omitted
                             </span>
+                          ) : (
+                            configScope === 'all' &&
+                            res.onNotice && (
+                              <span className="px-1.5 py-0.2 rounded bg-amber-500/15 border border-amber-500/35 text-[9px] font-bold uppercase text-amber-300">
+                                On Notice
+                              </span>
+                            )
                           )}
                         </div>
                         <div className="text-[11px] text-zinc-500 mt-0.5 tabular-nums">
-                          {res.vaultPrice > 0 ? (
+                          {isOmit ? (
+                            <span className="text-rose-300/80">
+                              Hidden from restock parchment image &amp; copied text
+                            </span>
+                          ) : res.vaultPrice > 0 ? (
                             <>
                               Vault Buy Price:{' '}
                               <strong className="text-zinc-300">
@@ -586,13 +675,13 @@ export default function ParchmentNoticeModal({
                         </div>
                       </div>
 
-                      {/* 2-Way Toggle: Gold Price vs Ask at Forge */}
+                      {/* 3-Way Toggle: Gold Price vs Ask at Forge vs Omit */}
                       <div className="inline-flex p-0.5 rounded-lg bg-zinc-950 border border-zinc-800 shrink-0 text-[11px]">
                         <button
                           type="button"
                           onClick={() => handleToggleResourceMode(res.id, 'gold')}
                           className={`px-2.5 py-1 rounded-md font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                            !isAsk
+                            !isAsk && !isOmit
                               ? 'bg-amber-500 text-zinc-950 shadow-xs'
                               : 'text-zinc-400 hover:text-zinc-200'
                           }`}
@@ -615,6 +704,19 @@ export default function ParchmentNoticeModal({
                         >
                           <MessageSquare className="w-3 h-3" />
                           <span>Ask at Forge</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleResourceMode(res.id, 'omit')}
+                          title="Exclude this item from the restock parchment"
+                          className={`px-2.5 py-1 rounded-md font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                            isOmit
+                              ? 'bg-rose-500 text-zinc-950 shadow-xs'
+                              : 'text-zinc-400 hover:text-rose-300'
+                          }`}
+                        >
+                          <EyeOff className="w-3 h-3" />
+                          <span>Omit</span>
                         </button>
                       </div>
                     </div>

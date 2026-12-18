@@ -229,8 +229,8 @@ export function sanitizeParchmentPriceModes(raw) {
   const clean = {};
   Object.entries(raw).forEach(([matId, mode]) => {
     if (!matId) return;
-    if (mode === 'ask') {
-      clean[String(matId)] = 'ask';
+    if (mode === 'ask' || mode === 'omit') {
+      clean[String(matId)] = mode;
     }
   });
   return clean;
