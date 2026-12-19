@@ -1,10 +1,17 @@
 import { useCallback } from 'react';
 import { ROLE_PRESETS } from '../../data/roles';
 import { getLocalDateString } from '../../utils/formatters';
+import { sanitizeAvatarUrl } from '../../utils/avatarImage';
 
 export function useAccountActions({ managedUsers, setManagedUsers, showToast }) {
   const createManagedUser = useCallback(
-    ({ displayName: rawDisplay, username: rawUsername, password: rawPassword, role }) => {
+    ({
+      displayName: rawDisplay,
+      username: rawUsername,
+      password: rawPassword,
+      role,
+      avatarUrl: rawAvatar = ''
+    }) => {
       const displayName = rawDisplay.trim();
       const username = rawUsername.trim();
       const password = rawPassword.trim();
@@ -21,6 +28,7 @@ export function useAccountActions({ managedUsers, setManagedUsers, showToast }) 
       }
 
       const preset = ROLE_PRESETS[role] || ROLE_PRESETS.smith;
+      const cleanAvatar = sanitizeAvatarUrl(rawAvatar);
       const createdUser = {
         id: `usr_${Date.now()}`,
         displayName,
@@ -30,7 +38,8 @@ export function useAccountActions({ managedUsers, setManagedUsers, showToast }) 
         title: preset.title,
         isOnline: true,
         permissions: { ...preset.permissions },
-        createdAt: getLocalDateString(0)
+        createdAt: getLocalDateString(0),
+        ...(cleanAvatar ? { avatarUrl: cleanAvatar } : {})
       };
 
       setManagedUsers((prev) => [...prev, createdUser]);
@@ -38,6 +47,30 @@ export function useAccountActions({ managedUsers, setManagedUsers, showToast }) 
       return true;
     },
     [managedUsers, setManagedUsers, showToast]
+  );
+
+  const updateUserAvatar = useCallback(
+    (userId, rawAvatarUrl) => {
+      if (!userId) return false;
+      const cleanAvatar = sanitizeAvatarUrl(rawAvatarUrl);
+      if (rawAvatarUrl && !cleanAvatar) {
+        showToast('Image must be a valid image file or https:// URL.', 'error');
+        return false;
+      }
+      setManagedUsers((prev) =>
+        prev.map((u) => {
+          if (u.id !== userId) return u;
+          if (!cleanAvatar) {
+            const { avatarUrl: _removed, ...rest } = u;
+            return rest;
+          }
+          return { ...u, avatarUrl: cleanAvatar };
+        })
+      );
+      showToast(cleanAvatar ? 'Profile picture updated.' : 'Profile picture removed.');
+      return true;
+    },
+    [setManagedUsers, showToast]
   );
 
   const updateUserRole = useCallback(
@@ -107,6 +140,7 @@ export function useAccountActions({ managedUsers, setManagedUsers, showToast }) 
 
   return {
     createManagedUser,
+    updateUserAvatar,
     updateUserRole,
     toggleUserPermission,
     toggleManagedUserOnline,

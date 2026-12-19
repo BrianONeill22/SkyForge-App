@@ -1,5 +1,14 @@
-import React, { useState, useRef } from 'react';
-import { Download, FileSpreadsheet, Lock, RotateCcw, Unlock, Upload, Users } from 'lucide-react';
+import React, { useState, useRef, useMemo } from 'react';
+import {
+  Camera,
+  Download,
+  FileSpreadsheet,
+  Lock,
+  RotateCcw,
+  Trash2,
+  Unlock,
+  Upload
+} from 'lucide-react';
 import {
   useForgeAuth,
   useForgeLedgerContext,
@@ -9,15 +18,22 @@ import {
   downloadFullBackupJson,
   downloadLedgerSpreadsheetCsv
 } from '../../../utils/exportImport';
+import { compressAvatarFile } from '../../../utils/avatarImage';
+import { computeMemberStats } from '../../../utils/memberStats';
+import MemberAvatar from '../../common/MemberAvatar';
 import UserAccountsManager from './UserAccountsManager';
 
 export default function ProfilesTab({ onOpenResetModal }) {
   const {
     managedUsers,
+    sales,
+    purchases,
+    orders,
     resolvedMaterials,
     enrichedCatalog,
     ledgerSnapshot,
-    applyLedgerData
+    applyLedgerData,
+    updateUserAvatar
   } = useForgeLedgerContext();
   const {
     workerProfile,
@@ -32,6 +48,26 @@ export default function ProfilesTab({ onOpenResetModal }) {
   const [adminPasscodeInput, setAdminPasscodeInput] = useState('');
   const [adminError, setAdminError] = useState('');
   const backupFileInputRef = useRef(null);
+  const myAvatarInputRef = useRef(null);
+
+  const memberStats = useMemo(
+    () => computeMemberStats({ managedUsers, sales, purchases, orders }),
+    [managedUsers, sales, purchases, orders]
+  );
+
+  const myStats = activeUserRecord?.id ? memberStats.byUserId[activeUserRecord.id] || null : null;
+
+  const handleMyAvatarFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !activeUserRecord?.id) return;
+    try {
+      const compressed = await compressAvatarFile(file);
+      updateUserAvatar(activeUserRecord.id, compressed);
+    } catch (err) {
+      showToast(err?.message || 'Could not process profile picture.', 'error');
+    }
+  };
 
   const handleUnlockSubmit = (e) => {
     e.preventDefault();
@@ -74,45 +110,114 @@ export default function ProfilesTab({ onOpenResetModal }) {
     showToast('Exported Skyforge spreadsheet (.csv)!');
   };
 
+  const myDisplayName = activeUserRecord?.displayName || workerProfile.name;
+
   return (
     <div className="space-y-6">
       {/* Unboxed Page Header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-zinc-50">Guild &amp; Admin</h2>
+          <h1 className="text-xl font-semibold tracking-tight text-zinc-50">Guild &amp; Admin</h1>
           <p className="text-xs text-zinc-500 mt-0.5">
-            Online presence, member accounts, and data backups
+            Member profiles, sales performance, online presence, and data backups.
           </p>
         </div>
       </div>
 
-      {/* Row 1: Your Online Status + Master Admin Tools */}
+      {/* Row 1: Your Profile Card + Admin Controls */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-5 bg-[#0f0f12] border border-white/[0.07] rounded-xl p-5 flex flex-col justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <span
-              className={`w-2.5 h-2.5 rounded-full shrink-0 mt-1.5 ${
-                profileOnlineStatus ? 'bg-emerald-400' : 'bg-zinc-600'
-              }`}
-            />
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-semibold text-zinc-100">
-                  {activeUserRecord?.displayName || workerProfile.name}
-                </h3>
+          <div className="flex items-start gap-3.5">
+            <div className="relative group shrink-0">
+              <MemberAvatar
+                name={myDisplayName}
+                avatarUrl={activeUserRecord?.avatarUrl || ''}
+                size="lg"
+                online={profileOnlineStatus}
+              />
+              {activeUserRecord?.id && (
+                <>
+                  <input
+                    ref={myAvatarInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleMyAvatarFile}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => myAvatarInputRef.current?.click()}
+                    title="Upload profile picture"
+                    aria-label="Upload profile picture"
+                    className="absolute inset-0 rounded-full bg-black/60 opacity-0 group-hover:opacity-100 focus:opacity-100 flex items-center justify-center text-zinc-100 transition-opacity cursor-pointer"
+                  >
+                    <Camera className="w-4 h-4" />
+                  </button>
+                </>
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold text-zinc-100 truncate">{myDisplayName}</h2>
                 <span
-                  className={`px-2 py-0.5 rounded-md text-[10px] font-medium ${
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
                     profileOnlineStatus
-                      ? 'bg-emerald-500/10 text-emerald-300'
+                      ? 'bg-emerald-500/10 text-emerald-400'
                       : 'bg-white/[0.05] text-zinc-400'
                   }`}
                 >
                   {profileOnlineStatus ? 'Online' : 'Offline'}
                 </span>
               </div>
-              <p className="text-xs text-zinc-500 mt-1">
-                Toggle whether your profile appears online to others.
-              </p>
+
+              {myStats ? (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-zinc-500 mt-1 tabular-nums">
+                  <span>
+                    <strong className="text-zinc-200">{myStats.salesCount}</strong> sales
+                  </span>
+                  <span>
+                    <strong className="text-amber-200">
+                      {myStats.revenue.toLocaleString()}g
+                    </strong>{' '}
+                    rev
+                  </span>
+                  <span>
+                    <strong className="text-emerald-400">
+                      {myStats.netProfit >= 0 ? '+' : ''}
+                      {myStats.netProfit.toLocaleString()}g
+                    </strong>{' '}
+                    net
+                  </span>
+                </div>
+              ) : (
+                <p className="text-xs text-zinc-500 mt-1">
+                  Toggle whether your profile appears online to others.
+                </p>
+              )}
+
+              {activeUserRecord?.id && (
+                <div className="flex items-center gap-2 mt-2">
+                  <button
+                    type="button"
+                    onClick={() => myAvatarInputRef.current?.click()}
+                    className="text-[11px] font-medium text-zinc-400 hover:text-zinc-100 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <Camera className="w-3 h-3" />
+                    <span>{activeUserRecord.avatarUrl ? 'Change photo' : 'Add photo'}</span>
+                  </button>
+                  {activeUserRecord.avatarUrl && (
+                    <button
+                      type="button"
+                      onClick={() => updateUserAvatar(activeUserRecord.id, '')}
+                      className="text-[11px] font-medium text-zinc-500 hover:text-rose-400 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Remove</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -126,10 +231,10 @@ export default function ProfilesTab({ onOpenResetModal }) {
         </div>
 
         {/* Master Admin Unlock & Direct Backup / Export / Reset Tools */}
-        <div className="lg:col-span-7 bg-[#0f0f12] border border-white/[0.07] rounded-xl p-5 space-y-4">
+        <div className="lg:col-span-7 bg-[#0f0f12] border border-white/[0.07] rounded-xl p-5 flex flex-col justify-between gap-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold text-zinc-100">Admin Controls</h3>
+              <h2 className="text-sm font-semibold text-zinc-100">Admin Controls</h2>
               <p className="text-xs text-zinc-500 mt-0.5">
                 {effectiveAdminUnlocked
                   ? 'Back up or restore JSON, export CSV, or reset ledger data.'
@@ -137,7 +242,7 @@ export default function ProfilesTab({ onOpenResetModal }) {
               </p>
             </div>
             {effectiveAdminUnlocked ? (
-              <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-[11px] font-medium text-emerald-300 flex items-center gap-1 shrink-0">
+              <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-[11px] font-medium text-emerald-400 flex items-center gap-1 shrink-0">
                 <Unlock className="w-3 h-3" />
                 <span>Unlocked</span>
               </span>
@@ -157,7 +262,7 @@ export default function ProfilesTab({ onOpenResetModal }) {
                   value={adminPasscodeInput}
                   onChange={(e) => setAdminPasscodeInput(e.target.value)}
                   placeholder="Admin passcode"
-                  className="flex-1 px-3 py-2 rounded-lg bg-[#141418] border border-white/[0.08] focus:border-white/25 text-xs text-zinc-100 focus:outline-none"
+                  className="flex-1 px-3 py-2 rounded-lg bg-[#141418] border border-white/[0.08] focus:border-white/25 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -217,17 +322,8 @@ export default function ProfilesTab({ onOpenResetModal }) {
         </div>
       </div>
 
-      {/* Unified Guild Members & Accounts Section */}
-      <div className="bg-[#0f0f12] border border-white/[0.07] rounded-xl p-5 space-y-4">
-        <div>
-          <h3 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
-            <Users className="w-4 h-4 text-zinc-400" />
-            <span>Members ({managedUsers.length})</span>
-          </h3>
-        </div>
-
-        <UserAccountsManager showSearch />
-      </div>
+      {/* Members Directory + Overall Guild Stats */}
+      <UserAccountsManager showSearch precomputedStats={memberStats} />
     </div>
   );
 }

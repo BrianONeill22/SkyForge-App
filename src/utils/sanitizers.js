@@ -10,6 +10,7 @@ import {
   DWARVEN_INGOT_ID,
   isDwemerScrapName
 } from './dwemerScrap.js';
+import { sanitizeAvatarUrl } from './avatarImage.js';
 
 const SEED_PACK_ORDER = [
   '',
@@ -234,6 +235,29 @@ export function sanitizeParchmentPriceModes(raw) {
     }
   });
   return clean;
+}
+
+export function sanitizeManagedUsersArray(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((u) => u && typeof u === 'object' && u.id)
+    .map((u) => {
+      const { avatarUrl: rawAvatar, ...rest } = u;
+      const cleanAvatar = sanitizeAvatarUrl(rawAvatar);
+      const clean = {
+        ...rest,
+        id: String(u.id),
+        displayName: String(u.displayName || u.username || 'Member'),
+        username: String(u.username || ''),
+        password: String(u.password || ''),
+        role: String(u.role || 'smith'),
+        isOnline: u.isOnline !== false
+      };
+      if (cleanAvatar) {
+        clean.avatarUrl = cleanAvatar;
+      }
+      return clean;
+    });
 }
 
 export function mergeMissingSeedPack({

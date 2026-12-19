@@ -69,11 +69,23 @@ function mergeOrderLines(existingLines, incomingLines) {
   return merged;
 }
 
+function resolveOrderActor(activeActorRef) {
+  const actor = activeActorRef?.current || null;
+  if (!actor) return {};
+  const userId = String(actor.userId || '').trim();
+  const name = String(actor.name || '').trim();
+  const meta = {};
+  if (userId) meta.recordedByUserId = userId;
+  if (name) meta.recordedByName = name;
+  return meta;
+}
+
 export function useOrderActions({
   enrichedCatalog,
   setOrders,
   setSales,
   applySaleInventoryDeductions,
+  activeActorRef,
   showToast
 }) {
   const resolveIncomingLines = useCallback(
@@ -144,13 +156,15 @@ export function useOrderActions({
 
       const patron = (customerName || '').trim() || 'Skyforge Patron';
       const summary = summarizeOrderLines(normalizedLines);
+      const actorMeta = resolveOrderActor(activeActorRef);
       const newOrder = {
         id: `ord_${Date.now()}`,
         customerName: patron,
         ...summary,
         notes: cleanNotes,
         status: 'pending',
-        date: getLocalDateString(0)
+        date: getLocalDateString(0),
+        ...actorMeta
       };
 
       setOrders((prev) => [newOrder, ...prev]);
@@ -161,7 +175,7 @@ export function useOrderActions({
       );
       return true;
     },
-    [resolveIncomingLines, setOrders, showToast]
+    [resolveIncomingLines, setOrders, activeActorRef, showToast]
   );
 
   const addOrder = useCallback(
@@ -213,8 +227,22 @@ export function useOrderActions({
   const completeOrder = useCallback(
     (ord) => {
       const orderLines = getOrderItems(ord);
+      const actorMeta = resolveOrderActor(activeActorRef);
+      const completedMeta = {};
+      if (actorMeta.recordedByUserId) completedMeta.completedByUserId = actorMeta.recordedByUserId;
+      if (actorMeta.recordedByName) completedMeta.completedByName = actorMeta.recordedByName;
+
+      const saleActorMeta = actorMeta.recordedByUserId || actorMeta.recordedByName
+        ? actorMeta
+        : {
+            ...(ord.recordedByUserId ? { recordedByUserId: ord.recordedByUserId } : {}),
+            ...(ord.recordedByName ? { recordedByName: ord.recordedByName } : {})
+          };
+
       setOrders((prev) =>
-        prev.map((o) => (o.id === ord.id ? { ...o, status: 'completed' } : o))
+        prev.map((o) =>
+          o.id === ord.id ? { ...o, status: 'completed', ...completedMeta } : o
+        )
       );
 
       const availableFinishedStockMap = {};
@@ -267,7 +295,8 @@ export function useOrderActions({
           unitCost,
           totalRevenue: unitSell * qty,
           netProfit: (unitSell - unitCost) * qty,
-          customer: ord.customerName || 'Commission Patron'
+          customer: ord.customerName || 'Commission Patron',
+          ...saleActorMeta
         });
       });
 
@@ -279,7 +308,7 @@ export function useOrderActions({
         `Completed ${ord.customerName}'s order (+${grandTotal.toLocaleString()}g) & updated vault stock!`
       );
     },
-    [enrichedCatalog, setOrders, setSales, applySaleInventoryDeductions, showToast]
+    [enrichedCatalog, setOrders, setSales, applySaleInventoryDeductions, activeActorRef, showToast]
   );
 
   const deleteOrder = useCallback(

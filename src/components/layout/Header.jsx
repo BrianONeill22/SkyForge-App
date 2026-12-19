@@ -7,6 +7,7 @@ import {
   useForgeLedgerContext
 } from '../../context/ForgeContext';
 import WuuthradBannerIcon from '../common/WuuthradBannerIcon';
+import MemberAvatar from '../common/MemberAvatar';
 
 export default function Header({ onOpenAdmin, onSignOut }) {
   const {
@@ -56,6 +57,7 @@ export default function Header({ onOpenAdmin, onSignOut }) {
       seen.set(key, {
         key,
         name: matchedUser?.displayName || s.profileName || 'Guild Member',
+        avatarUrl: matchedUser?.avatarUrl || '',
         roleKey,
         roleLabel,
         isMe: Boolean(
@@ -144,7 +146,12 @@ export default function Header({ onOpenAdmin, onSignOut }) {
                         className="px-2 py-1.5 rounded-lg hover:bg-white/[0.04] flex items-center justify-between gap-2 text-xs"
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                          <MemberAvatar
+                            name={prof.name}
+                            avatarUrl={prof.avatarUrl}
+                            size="xs"
+                            online
+                          />
                           <span className="font-medium text-zinc-200 truncate">
                             {prof.name}
                           </span>
@@ -200,11 +207,12 @@ export default function Header({ onOpenAdmin, onSignOut }) {
                 </button>
               )}
 
-              <div className="hidden sm:flex items-center gap-2 pl-2 ml-1 border-l border-white/[0.07] text-xs">
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    profileOnlineStatus ? 'bg-emerald-400' : 'bg-zinc-600'
-                  }`}
+              <div className="hidden sm:flex items-center gap-2 pl-2.5 ml-1 border-l border-white/[0.07] text-xs">
+                <MemberAvatar
+                  name={activeUserRecord?.displayName || workerProfile.name}
+                  avatarUrl={activeUserRecord?.avatarUrl || ''}
+                  size="xs"
+                  online={profileOnlineStatus}
                 />
                 <span className="font-medium text-zinc-300 max-w-[120px] truncate">
                   {activeUserRecord?.displayName || workerProfile.name}

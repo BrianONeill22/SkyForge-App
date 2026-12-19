@@ -2,6 +2,17 @@ import { useCallback } from 'react';
 import { getLocalDateString } from '../../utils/formatters';
 import { inferDefaultMaterialCategory } from '../../utils/dwemerScrap';
 
+function resolveActorMeta(explicitActor, activeActorRef) {
+  const actor = explicitActor || activeActorRef?.current || null;
+  if (!actor) return {};
+  const userId = String(actor.userId || '').trim();
+  const name = String(actor.name || '').trim();
+  const meta = {};
+  if (userId) meta.recordedByUserId = userId;
+  if (name) meta.recordedByName = name;
+  return meta;
+}
+
 export function useTransactionActions({
   materials,
   setMaterials,
@@ -13,10 +24,11 @@ export function useTransactionActions({
   setSales,
   setPurchases,
   applySaleInventoryDeductions,
+  activeActorRef,
   showToast
 }) {
   const recordSaleLines = useCallback(
-    ({ lines, customer, deductStock, deductMaterials }) => {
+    ({ lines, customer, deductStock, deductMaterials, recordedBy }) => {
       if (!lines || lines.length === 0) {
         showToast('Select an item or add at least one item to the sale.', 'error');
         return false;
@@ -24,6 +36,7 @@ export function useTransactionActions({
 
       const todayStr = getLocalDateString(0);
       const buyerName = (customer || '').trim() || 'Walk-in Traveler';
+      const actorMeta = resolveActorMeta(recordedBy, activeActorRef);
       const newCatalogEntries = [];
       const stockDeductions = {};
       const materialDeductions = {};
@@ -102,7 +115,8 @@ export function useTransactionActions({
           unitCost,
           totalRevenue,
           netProfit,
-          customer: buyerName
+          customer: buyerName,
+          ...actorMeta
         });
       });
 
@@ -121,11 +135,11 @@ export function useTransactionActions({
       );
       return true;
     },
-    [catalogItems, setSales, applySaleInventoryDeductions, showToast]
+    [catalogItems, setSales, applySaleInventoryDeductions, activeActorRef, showToast]
   );
 
   const recordQuickPublicSale = useCallback(
-    ({ item, customer, qty: rawQty, deductStock, deductMaterials }) => {
+    ({ item, customer, qty: rawQty, deductStock, deductMaterials, recordedBy }) => {
       if (!item) return false;
       const qty = Math.max(1, Number(rawQty) || 1);
       const unitSell = Number(item.sellPrice) || 0;
@@ -133,6 +147,7 @@ export function useTransactionActions({
       const totalRevenue = unitSell * qty;
       const netProfit = (unitSell - unitCost) * qty;
       const buyerName = (customer || '').trim() || 'Walk-in Traveler';
+      const actorMeta = resolveActorMeta(recordedBy, activeActorRef);
 
       const stockDeductions = {};
       const materialDeductions = {};
@@ -169,7 +184,8 @@ export function useTransactionActions({
           unitCost,
           totalRevenue,
           netProfit,
-          customer: buyerName
+          customer: buyerName,
+          ...actorMeta
         },
         ...prev
       ]);
@@ -181,7 +197,7 @@ export function useTransactionActions({
       );
       return true;
     },
-    [setSales, applySaleInventoryDeductions, showToast]
+    [setSales, applySaleInventoryDeductions, activeActorRef, showToast]
   );
 
   const updateSale = useCallback(
@@ -199,23 +215,34 @@ export function useTransactionActions({
         : Math.max(0, Number(editedSale.unitSell) || 0);
       const unitCost = Math.max(0, Number(editedSale.unitCost) || 0);
       const netProfit = Math.round(totalRevenue - unitCost * qty);
+      const hasActorField =
+        Object.prototype.hasOwnProperty.call(editedSale, 'recordedByUserId') ||
+        Object.prototype.hasOwnProperty.call(editedSale, 'recordedByName');
 
       setSales((prev) =>
-        prev.map((s) =>
-          s.id === editedSale.id
-            ? {
-                ...s,
-                itemName: editedSale.itemName?.trim() || s.itemName,
-                qty,
-                unitSell,
-                unitCost,
-                totalRevenue,
-                netProfit,
-                customer: editedSale.customer?.trim() || 'Walk-in Traveler',
-                date: editedSale.date || s.date
-              }
-            : s
-        )
+        prev.map((s) => {
+          if (s.id !== editedSale.id) return s;
+          const next = {
+            ...s,
+            itemName: editedSale.itemName?.trim() || s.itemName,
+            qty,
+            unitSell,
+            unitCost,
+            totalRevenue,
+            netProfit,
+            customer: editedSale.customer?.trim() || 'Walk-in Traveler',
+            date: editedSale.date || s.date
+          };
+          if (hasActorField) {
+            const nextUid = String(editedSale.recordedByUserId || '').trim();
+            const nextUname = String(editedSale.recordedByName || '').trim();
+            if (nextUid) next.recordedByUserId = nextUid;
+            else delete next.recordedByUserId;
+            if (nextUname) next.recordedByName = nextUname;
+            else delete next.recordedByName;
+          }
+          return next;
+        })
       );
       showToast('Updated sale record!');
     },
@@ -231,7 +258,7 @@ export function useTransactionActions({
   );
 
   const recordPurchaseLines = useCallback(
-    ({ lines, supplier: rawSupplier, updateUnitCost }) => {
+    ({ lines, supplier: rawSupplier, updateUnitCost, recordedBy }) => {
       if (!lines || lines.length === 0) {
         showToast('Select or enter at least one item to purchase.', 'error');
         return false;
@@ -239,6 +266,7 @@ export function useTransactionActions({
 
       const todayStr = getLocalDateString(0);
       const supplier = (rawSupplier || '').trim() || 'Traveling Merchant';
+      const actorMeta = resolveActorMeta(recordedBy, activeActorRef);
       let nextMats = [...materials];
       let nextCats = [...catalogItems];
       let matsChanged = false;
@@ -307,7 +335,8 @@ export function useTransactionActions({
           qty: line.qty,
           unitCost: line.unitCost,
           totalCost,
-          supplier
+          supplier,
+          ...actorMeta
         });
       });
 
@@ -337,6 +366,7 @@ export function useTransactionActions({
       setCategories,
       setCatalogItems,
       setPurchases,
+      activeActorRef,
       showToast
     ]
   );
@@ -346,21 +376,32 @@ export function useTransactionActions({
       const qty = Math.max(1, Number(editedPurchase.qty) || 1);
       const unitCost = Math.max(0, Number(editedPurchase.unitCost) || 0);
       const totalCost = unitCost * qty;
+      const hasActorField =
+        Object.prototype.hasOwnProperty.call(editedPurchase, 'recordedByUserId') ||
+        Object.prototype.hasOwnProperty.call(editedPurchase, 'recordedByName');
 
       setPurchases((prev) =>
-        prev.map((p) =>
-          p.id === editedPurchase.id
-            ? {
-                ...p,
-                itemName: editedPurchase.itemName?.trim() || p.itemName,
-                qty,
-                unitCost,
-                totalCost,
-                supplier: editedPurchase.supplier?.trim() || 'Traveling Merchant',
-                date: editedPurchase.date || p.date
-              }
-            : p
-        )
+        prev.map((p) => {
+          if (p.id !== editedPurchase.id) return p;
+          const next = {
+            ...p,
+            itemName: editedPurchase.itemName?.trim() || p.itemName,
+            qty,
+            unitCost,
+            totalCost,
+            supplier: editedPurchase.supplier?.trim() || 'Traveling Merchant',
+            date: editedPurchase.date || p.date
+          };
+          if (hasActorField) {
+            const nextUid = String(editedPurchase.recordedByUserId || '').trim();
+            const nextUname = String(editedPurchase.recordedByName || '').trim();
+            if (nextUid) next.recordedByUserId = nextUid;
+            else delete next.recordedByUserId;
+            if (nextUname) next.recordedByName = nextUname;
+            else delete next.recordedByName;
+          }
+          return next;
+        })
       );
       showToast('Updated purchase record!');
     },

@@ -1,4 +1,4 @@
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useRef } from 'react';
 import { useToast } from '../hooks/useToast';
 import { useForgeLedger } from '../hooks/useForgeLedger';
 import { useAuth } from '../hooks/useAuth';
@@ -11,12 +11,22 @@ const CloudContext = createContext(null);
 
 export function ForgeProvider({ children }) {
   const toast = useToast();
-  const ledger = useForgeLedger({ showToast: toast.showToast });
+  const activeActorRef = useRef(null);
+  const ledger = useForgeLedger({ showToast: toast.showToast, activeActorRef });
   const auth = useAuth({
     managedUsers: ledger.managedUsers,
     setManagedUserOnline: ledger.setManagedUserOnline,
     showToast: toast.showToast
   });
+
+  activeActorRef.current = auth.workerProfile
+    ? {
+        userId: auth.activeUserRecord?.id || auth.workerProfile.userId || '',
+        name: auth.activeUserRecord?.displayName || auth.workerProfile.name || '',
+        username: auth.activeUserRecord?.username || auth.workerProfile.username || ''
+      }
+    : null;
+
   const cloud = useCloudSync({
     ledgerSnapshot: ledger.ledgerSnapshot,
     applyRemoteSnapshot: ledger.applyLedgerData,

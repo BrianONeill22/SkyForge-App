@@ -134,10 +134,12 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
     const q = ledgerHistorySearch.toLowerCase();
     return combined.filter((entry) => {
       const r = entry.record;
+      const recordedBy = (r.recordedByName || '').toLowerCase();
       if (entry.entryType === 'sale') {
         return (
           (r.itemName || '').toLowerCase().includes(q) ||
           (r.customer || '').toLowerCase().includes(q) ||
+          recordedBy.includes(q) ||
           (r.date || '').includes(q)
         );
       }
@@ -145,6 +147,7 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
         (r.itemName || '').toLowerCase().includes(q) ||
         (r.supplier || '').toLowerCase().includes(q) ||
         (r.kind || '').toLowerCase().includes(q) ||
+        recordedBy.includes(q) ||
         (r.date || '').includes(q)
       );
     });
@@ -433,6 +436,9 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab }) {
                           {isSale
                             ? `${r.date} · ${r.customer}`
                             : `${r.date} · ${r.kind} · ${r.supplier}`}
+                          {r.recordedByName && (
+                            <span className="text-zinc-600"> · by {r.recordedByName}</span>
+                          )}
                         </div>
                       </div>
                     </div>

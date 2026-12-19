@@ -12,6 +12,7 @@ import {
   sanitizeMaterialsArray,
   sanitizeWeaponUpgrades,
   sanitizeParchmentPriceModes,
+  sanitizeManagedUsersArray,
   cloneDefaultWeaponUpgrades,
   mergeMissingSeedPack
 } from '../utils/sanitizers';
@@ -31,7 +32,7 @@ import { useOrderActions } from './ledger/useOrderActions';
 import { useAccountActions } from './ledger/useAccountActions';
 import { useWeaponUpgradeActions } from './ledger/useWeaponUpgradeActions';
 
-export function useForgeLedger({ showToast }) {
+export function useForgeLedger({ showToast, activeActorRef = null }) {
   const initialLocalSeedState = useMemo(() => {
     const storedPackVersion = readLocalLedger('seedCatalogPackVersion', '');
     const storedMaterialsRaw = readLocalLedger('materials', null);
@@ -95,7 +96,9 @@ export function useForgeLedger({ showToast }) {
   const [sales, setSales] = useState(() => readLocalLedger('sales', []));
   const [purchases, setPurchases] = useState(() => readLocalLedger('purchases', []));
   const [orders, setOrders] = useState(() => readLocalLedger('orders', []));
-  const [managedUsers, setManagedUsers] = useState(() => readLocalLedger('managedUsers', []));
+  const [managedUsers, setManagedUsers] = useState(() =>
+    sanitizeManagedUsersArray(readLocalLedger('managedUsers', []))
+  );
   const [weaponUpgrades, setWeaponUpgrades] = useState(() =>
     sanitizeWeaponUpgrades(readLocalLedger('weaponUpgrades', null))
   );
@@ -296,7 +299,9 @@ export function useForgeLedger({ showToast }) {
     if (Array.isArray(data.sales)) setSales(data.sales);
     if (Array.isArray(data.purchases)) setPurchases(data.purchases);
     if (Array.isArray(data.orders)) setOrders(data.orders);
-    if (Array.isArray(data.managedUsers)) setManagedUsers(data.managedUsers);
+    if (Array.isArray(data.managedUsers)) {
+      setManagedUsers(sanitizeManagedUsersArray(data.managedUsers));
+    }
     if (data.weaponUpgrades && typeof data.weaponUpgrades === 'object') {
       setWeaponUpgrades(sanitizeWeaponUpgrades(data.weaponUpgrades));
     }
@@ -353,6 +358,7 @@ export function useForgeLedger({ showToast }) {
     setSales,
     setPurchases,
     applySaleInventoryDeductions,
+    activeActorRef,
     showToast
   });
 
@@ -361,6 +367,7 @@ export function useForgeLedger({ showToast }) {
     setOrders,
     setSales,
     applySaleInventoryDeductions,
+    activeActorRef,
     showToast
   });
 
