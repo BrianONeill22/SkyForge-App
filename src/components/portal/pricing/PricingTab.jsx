@@ -9,7 +9,7 @@ import NewCatalogItemForm from './NewCatalogItemForm';
 import EditCatalogItemModal from './EditCatalogItemModal';
 import RecipeScreenshotScanModal from './RecipeScreenshotScanModal';
 
-export default function PricingTab({ onOpenSmeltRecipes }) {
+export default function PricingTab({ onOpenSmeltRecipes, requestedSection = null }) {
   const {
     profitMarginPct,
     setProfitMarginPct,
@@ -293,6 +293,7 @@ export default function PricingTab({ onOpenSmeltRecipes }) {
       <CatalogRecipeBoard
         onEditItem={setEditingItem}
         onCreateNewSet={() => setBuilderMode('set')}
+        requestedSection={requestedSection}
       />
 
       {editingItem && canEditRecipes && (

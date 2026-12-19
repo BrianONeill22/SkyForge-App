@@ -59,7 +59,7 @@ function inferCategoryAndTier(name) {
   return { category, subCategory, packSize };
 }
 
-export function useCatalogActions({ setCatalogItems, setSubCategories, showToast }) {
+export function useCatalogActions({ setCatalogItems, setSubCategories, logActivity, showToast }) {
   const quickChangeItemSubCategory = useCallback(
     (itemId, nextSubCat) => {
       setCatalogItems((prev) =>
@@ -164,10 +164,11 @@ export function useCatalogActions({ setCatalogItems, setSubCategories, showToast
         }
         return synced.items;
       });
+      logActivity?.('catalog', `Added catalog item "${created.name}"`);
       showToast(`Added "${created.name}" to catalog${setFeedback || '!'}`);
       return true;
     },
-    [setCatalogItems, showToast]
+    [setCatalogItems, logActivity, showToast]
   );
 
   const setCatalogManualPrice = useCallback(

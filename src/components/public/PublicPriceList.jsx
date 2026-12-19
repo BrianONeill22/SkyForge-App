@@ -216,7 +216,7 @@ function GoldAmount({ amount, tone = 'sell', size = 'md' }) {
   );
 }
 
-export default function PublicPriceList() {
+export default function PublicPriceList({ onEditUpgradesInArmory } = {}) {
   const { enrichedCatalog, categories, subCategories, weaponUpgrades } = useForgeLedgerContext();
   const { workerProfile, canLogSalesPurchases, canManageOrders } = useForgeAuth();
 
@@ -852,6 +852,7 @@ export default function PublicPriceList() {
             cartQuantities={cartQuantities}
             onAddUpgradeToCart={handleAddVirtualCartItem}
             onStepCartQty={handleStepCartQty}
+            onEditInArmory={onEditUpgradesInArmory}
           />
         ) : filteredPublicItems.length === 0 ? (
           <div className="rounded-xl border border-dashed border-white/[0.08] bg-[#0f0f12] p-12 text-center space-y-3">

@@ -9,8 +9,11 @@ import { isRareMaterial, isOpenBountyMaterial } from './rareMaterials.js';
 export function buildForgeAdvisorReport({
   resolvedMaterials = [],
   materialMap = {},
-  smeltableVaultIngots = []
+  smeltableVaultIngots = [],
+  openOrdersDemand = null
 }) {
+  const orderDemandByMatId = openOrdersDemand?.totalRequiredByMatId || {};
+
   // Map which ingots share each raw ore or fuel
   const oreUsersMap = {};
   smeltableVaultIngots.forEach((ing) => {
@@ -21,10 +24,12 @@ export function buildForgeAdvisorReport({
     });
   });
 
-  // 1. Evaluate every smeltable ingot purely against its Vault cut-off point (lowThreshold)
+  // 1. Evaluate every smeltable ingot against its Vault cut-off point + optional open order demand
   const ingotEntries = smeltableVaultIngots.map((ing) => {
     const currentStock = Math.max(0, Number(ing.stock) || 0);
-    const cutoffTarget = Math.max(0, Number(ing.lowThreshold) || 0);
+    const baseCutoffTarget = Math.max(0, Number(ing.lowThreshold) || 0);
+    const orderDemandQty = Math.max(0, Math.round(Number(orderDemandByMatId[ing.id]) || 0));
+    const cutoffTarget = baseCutoffTarget + orderDemandQty;
     const shortage = Math.max(0, cutoffTarget - currentStock);
     const fillPct =
       cutoffTarget > 0 ? Math.min(100, Math.round((currentStock / cutoffTarget) * 100)) : 100;
@@ -123,6 +128,8 @@ export function buildForgeAdvisorReport({
       isDwarvenIngot: Boolean(ing.isDwarvenIngot),
       unitCost: Number(ing.buyPrice) || 0,
       currentStock,
+      baseCutoffTarget,
+      orderDemandQty,
       cutoffTarget,
       shortage,
       fillPct,

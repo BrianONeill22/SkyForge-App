@@ -1,5 +1,6 @@
 import React, { useState, useRef, useMemo } from 'react';
 import {
+  Activity,
   Camera,
   Download,
   FileSpreadsheet,
@@ -16,12 +17,26 @@ import {
 } from '../../../context/ForgeContext';
 import {
   downloadFullBackupJson,
-  downloadLedgerSpreadsheetCsv
+  downloadLedgerSpreadsheetCsv,
+  downloadTransactionsCsv
 } from '../../../utils/exportImport';
 import { compressAvatarFile } from '../../../utils/avatarImage';
 import { computeMemberStats } from '../../../utils/memberStats';
+import { formatLocalDateTime } from '../../../utils/formatters';
 import MemberAvatar from '../../common/MemberAvatar';
 import UserAccountsManager from './UserAccountsManager';
+
+const ACTIVITY_TYPE_META = {
+  sale: { label: 'Sale', cls: 'bg-amber-500/10 text-amber-300' },
+  purchase: { label: 'Buy', cls: 'bg-emerald-500/10 text-emerald-300' },
+  order: { label: 'Order', cls: 'bg-sky-500/10 text-sky-300' },
+  smelt: { label: 'Smelt', cls: 'bg-orange-500/10 text-orange-300' },
+  craft: { label: 'Craft', cls: 'bg-violet-500/10 text-violet-300' },
+  vault: { label: 'Vault', cls: 'bg-white/[0.06] text-zinc-300' },
+  void: { label: 'Void', cls: 'bg-rose-500/10 text-rose-300' },
+  undo: { label: 'Undo', cls: 'bg-amber-500/10 text-amber-200' },
+  catalog: { label: 'Armory', cls: 'bg-indigo-500/10 text-indigo-300' }
+};
 
 export default function ProfilesTab({ onOpenResetModal }) {
   const {
@@ -31,6 +46,8 @@ export default function ProfilesTab({ onOpenResetModal }) {
     orders,
     resolvedMaterials,
     enrichedCatalog,
+    activityLog,
+    clearActivityLog,
     ledgerSnapshot,
     applyLedgerData,
     updateUserAvatar
@@ -40,6 +57,8 @@ export default function ProfilesTab({ onOpenResetModal }) {
     activeUserRecord,
     profileOnlineStatus,
     effectiveAdminUnlocked,
+    canManageMembers,
+    isSharedPasscodeSession,
     toggleMyOnlineStatus,
     unlockAdmin
   } = useForgeAuth();
@@ -47,6 +66,8 @@ export default function ProfilesTab({ onOpenResetModal }) {
 
   const [adminPasscodeInput, setAdminPasscodeInput] = useState('');
   const [adminError, setAdminError] = useState('');
+  const [activityFilter, setActivityFilter] = useState('all');
+  const [activityLimit, setActivityLimit] = useState(20);
   const backupFileInputRef = useRef(null);
   const myAvatarInputRef = useRef(null);
 
@@ -107,8 +128,19 @@ export default function ProfilesTab({ onOpenResetModal }) {
 
   const handleExportCsv = () => {
     downloadLedgerSpreadsheetCsv(resolvedMaterials, enrichedCatalog);
-    showToast('Exported Skyforge spreadsheet (.csv)!');
+    showToast('Exported Inventory & Prices spreadsheet (.csv)!');
   };
+
+  const handleExportTransactionsCsv = () => {
+    downloadTransactionsCsv(sales, purchases);
+    showToast('Exported Sales & Purchases history (.csv)!');
+  };
+
+  const filteredActivity = useMemo(() => {
+    const list = Array.isArray(activityLog) ? activityLog : [];
+    if (activityFilter === 'all') return list;
+    return list.filter((a) => a.type === activityFilter);
+  }, [activityLog, activityFilter]);
 
   const myDisplayName = activeUserRecord?.displayName || workerProfile.name;
 
@@ -192,7 +224,9 @@ export default function ProfilesTab({ onOpenResetModal }) {
                 </div>
               ) : (
                 <p className="text-xs text-zinc-500 mt-1">
-                  Toggle whether your profile appears online to others.
+                  {isSharedPasscodeSession
+                    ? 'Signed in with a shared passcode — use a personal account to attribute sales to your stats.'
+                    : 'Toggle whether your profile appears online to others.'}
                 </p>
               )}
 
@@ -274,7 +308,7 @@ export default function ProfilesTab({ onOpenResetModal }) {
               {adminError && <p className="text-xs text-rose-400">{adminError}</p>}
             </form>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               <button
                 type="button"
                 onClick={handleDownloadBackup}
@@ -303,10 +337,21 @@ export default function ProfilesTab({ onOpenResetModal }) {
               <button
                 type="button"
                 onClick={handleExportCsv}
+                title="Export Vault materials & Catalog prices (.csv)"
                 className="py-2 px-3 rounded-lg bg-[#141418] hover:bg-white/[0.07] border border-white/[0.08] text-zinc-200 font-medium text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>CSV</span>
+                <span>Prices CSV</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportTransactionsCsv}
+                title="Export Sales & Purchases transaction history (.csv)"
+                className="py-2 px-3 rounded-lg bg-[#141418] hover:bg-white/[0.07] border border-white/[0.08] text-zinc-200 font-medium text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span>Ledger CSV</span>
               </button>
 
               <button
@@ -324,6 +369,97 @@ export default function ProfilesTab({ onOpenResetModal }) {
 
       {/* Members Directory + Overall Guild Stats */}
       <UserAccountsManager showSearch precomputedStats={memberStats} />
+
+      {/* Forge Activity Log (Harbingers & Admins) */}
+      {canManageMembers && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Activity className="w-4 h-4 text-amber-400" />
+              <h2 className="text-sm font-semibold text-zinc-100">Forge Activity Log</h2>
+              <span className="text-xs text-zinc-500 tabular-nums">
+                ({filteredActivity.length})
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              {['all', 'sale', 'purchase', 'order', 'smelt', 'craft', 'vault', 'void'].map(
+                (typeKey) => (
+                  <button
+                    key={typeKey}
+                    type="button"
+                    onClick={() => {
+                      setActivityFilter(typeKey);
+                      setActivityLimit(20);
+                    }}
+                    className={`px-2 py-1 rounded-md font-medium capitalize cursor-pointer transition-colors ${
+                      activityFilter === typeKey
+                        ? 'bg-white/[0.09] text-zinc-100'
+                        : 'text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    {typeKey === 'all' ? 'All' : ACTIVITY_TYPE_META[typeKey]?.label || typeKey}
+                  </button>
+                )
+              )}
+              {effectiveAdminUnlocked && (activityLog || []).length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearActivityLog}
+                  className="ml-1 px-2 py-1 rounded-md text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 cursor-pointer transition-colors"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+
+          {filteredActivity.length === 0 ? (
+            <div className="py-8 text-center text-xs text-zinc-500 border border-dashed border-white/[0.08] rounded-xl bg-[#0f0f12]">
+              No forge activity logged yet.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="bg-[#0f0f12] border border-white/[0.07] rounded-xl overflow-hidden divide-y divide-white/[0.05]">
+                {filteredActivity.slice(0, activityLimit).map((item) => {
+                  const meta = ACTIVITY_TYPE_META[item.type] || ACTIVITY_TYPE_META.vault;
+                  const dt = formatLocalDateTime(item.timestamp);
+                  return (
+                    <div
+                      key={item.id}
+                      className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-medium uppercase tracking-wide shrink-0 ${meta.cls}`}
+                        >
+                          {meta.label}
+                        </span>
+                        <span className="text-zinc-200 truncate">{item.summary}</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-[11px] text-zinc-500 shrink-0 tabular-nums">
+                        <span className="text-zinc-400">{item.actorName}</span>
+                        <span>·</span>
+                        <span title={dt.fullTooltip}>{dt.display}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {filteredActivity.length > activityLimit && (
+                <button
+                  type="button"
+                  onClick={() => setActivityLimit((n) => n + 25)}
+                  className="w-full py-2 rounded-lg bg-[#141418] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-medium text-zinc-300 cursor-pointer transition-colors"
+                >
+                  Show more activity ({filteredActivity.length - activityLimit} remaining)
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

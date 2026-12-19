@@ -6,10 +6,10 @@ import {
   Flame,
   GripVertical,
   Minus,
+  PackagePlus,
   Plus,
   RefreshCw,
   RotateCcw,
-  ScrollText,
   SlidersHorizontal,
   X,
   Zap
@@ -118,7 +118,7 @@ function parseVaultBatchCommand(rawInput, materials) {
 
 export default function StockTab({
   onOpenSmeltRecipes,
-  onGenerateParchment
+  onOpenBuyDraft
 }) {
   const {
     materialCategories,
@@ -134,7 +134,7 @@ export default function StockTab({
     resetMaterialOrder,
     deleteMaterial
   } = useForgeLedgerContext();
-  const { canEditStock, effectiveAdminUnlocked } = useForgeAuth();
+  const { canEditStock, canLogSalesPurchases, effectiveAdminUnlocked } = useForgeAuth();
   const canDragVaultItems = Boolean(effectiveAdminUnlocked);
 
   const [materialCatFilter, setMaterialCatFilter] = useState('All');
@@ -499,18 +499,6 @@ export default function StockTab({
                 <span className="hidden md:inline">Scan</span>
               </button>
             </>
-          )}
-
-          {vaultSummary.lowCount > 0 && onGenerateParchment && (
-            <button
-              type="button"
-              onClick={onGenerateParchment}
-              title="Open Restock Parchment"
-              className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
-            >
-              <ScrollText className="w-3.5 h-3.5" />
-              <span>Parchment ({vaultSummary.lowCount})</span>
-            </button>
           )}
 
           {canEditStock && (
@@ -1000,6 +988,26 @@ export default function StockTab({
 
                           {/* Vault Stock Column */}
                           <div className="col-span-5 flex items-center justify-end gap-1">
+                            {isLow && canLogSalesPurchases && onOpenBuyDraft && (
+                              <button
+                                type="button"
+                                tabIndex={-1}
+                                onClick={() => {
+                                  const target = Math.max(1, Number(mat.lowThreshold ?? 5));
+                                  const shortage = Math.max(1, target - (Number(mat.stock) || 0));
+                                  onOpenBuyDraft({
+                                    title: `Restock ${mat.name}`,
+                                    subtitle: `Currently ${Number(mat.stock) || 0} / ${target} target in Vault.`,
+                                    items: [{ materialId: mat.id, qty: shortage }]
+                                  });
+                                }}
+                                title={`Log purchase to fill ${mat.name} to target (${mat.lowThreshold ?? 5})`}
+                                className="px-2 py-1 rounded-md bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-[10px] font-medium text-emerald-300 inline-flex items-center gap-1 cursor-pointer mr-1 shrink-0 transition-colors"
+                              >
+                                <PackagePlus className="w-3 h-3" />
+                                <span className="hidden sm:inline">Buy</span>
+                              </button>
+                            )}
                             {canEditStock && (
                               <>
                                 <button

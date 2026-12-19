@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import {
+  CLOUD_DOMAIN_KEYS,
+  extractDomainPayload,
   connectCloudLedger,
-  pushLedgerStateToCloud,
+  pushDomainToCloud,
   startPresenceHeartbeat
 } from '../services/cloudSync';
 
@@ -19,12 +21,13 @@ export function useCloudSync({
   );
   const [presenceList, setPresenceList] = useState([]);
 
-  const sharedDocRef = useRef(null);
+  const domainsColRef = useRef(null);
   const presenceColRef = useRef(null);
   const isApplyingRemoteRef = useRef(false);
   const hasHydratedFromCloudRef = useRef(false);
   const saveTimeoutRef = useRef(null);
-  const writeSeqRef = useRef(0);
+  const writeSeqByDomainRef = useRef({});
+  const lastSyncedHashByDomainRef = useRef({});
   const applyRemoteRef = useRef(applyRemoteSnapshot);
   applyRemoteRef.current = applyRemoteSnapshot;
 
@@ -41,24 +44,49 @@ export function useCloudSync({
           onPresenceUpdate: (active) => {
             if (!cancelled) setPresenceList(active);
           },
-          onRemoteState: (data, metadata) => {
+          onRemoteDomains: (domainUpdates, { isLegacyMigration = false } = {}) => {
             if (cancelled) return;
-            // Ignore local optimistic echoes and echoes of our own recent writes so inline edits never bounce back
-            if (hasHydratedFromCloudRef.current) {
-              if (metadata?.hasPendingWrites) return;
-              if (
-                data?.lastWriteSessionId === sessionId &&
-                (Number(data?.lastWriteSeq) || 0) <= writeSeqRef.current
-              ) {
-                return;
-              }
+
+            if (isLegacyMigration && domainUpdates.__legacyFull) {
+              const legacyData = domainUpdates.__legacyFull.data || {};
+              isApplyingRemoteRef.current = true;
+              applyRemoteRef.current(legacyData);
+              setTimeout(() => {
+                isApplyingRemoteRef.current = false;
+              }, 80);
+              // Leave hashes empty so the next save cycle writes migrated per-domain docs
+              lastSyncedHashByDomainRef.current = {};
+              hasHydratedFromCloudRef.current = true;
+              return;
             }
 
-            isApplyingRemoteRef.current = true;
-            applyRemoteRef.current(data);
-            setTimeout(() => {
-              isApplyingRemoteRef.current = false;
-            }, 80);
+            const mergedPartial = {};
+            let hasAnyChange = false;
+
+            Object.entries(domainUpdates).forEach(([domainKey, { data, metadata }]) => {
+              if (hasHydratedFromCloudRef.current) {
+                if (metadata?.hasPendingWrites) return;
+                if (
+                  data?.lastWriteSessionId === sessionId &&
+                  (Number(data?.lastWriteSeq) || 0) <= (writeSeqByDomainRef.current[domainKey] || 0)
+                ) {
+                  return;
+                }
+              }
+
+              const cleanPayload = extractDomainPayload(data, domainKey);
+              Object.assign(mergedPartial, cleanPayload);
+              lastSyncedHashByDomainRef.current[domainKey] = JSON.stringify(cleanPayload);
+              hasAnyChange = true;
+            });
+
+            if (hasAnyChange) {
+              isApplyingRemoteRef.current = true;
+              applyRemoteRef.current(mergedPartial);
+              setTimeout(() => {
+                isApplyingRemoteRef.current = false;
+              }, 80);
+            }
             hasHydratedFromCloudRef.current = true;
           },
           onStatusChange: (status, errMsg) => {
@@ -78,7 +106,7 @@ export function useCloudSync({
 
         if (connection) {
           activeConnection = connection;
-          sharedDocRef.current = connection.stateDocRef;
+          domainsColRef.current = connection.domainsColRef;
           presenceColRef.current = connection.presenceColRef;
         }
       } catch (err) {
@@ -109,21 +137,42 @@ export function useCloudSync({
   }, [cloudUser, sessionId, workerProfile, profileOnlineStatus]);
 
   useEffect(() => {
-    if (!cloudUser || !sharedDocRef.current || !hasHydratedFromCloudRef.current) return;
+    if (!cloudUser || !domainsColRef.current || !hasHydratedFromCloudRef.current) return;
     if (isApplyingRemoteRef.current) return;
 
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     saveTimeoutRef.current = setTimeout(async () => {
       saveTimeoutRef.current = null;
-      const nextSeq = writeSeqRef.current + 1;
-      writeSeqRef.current = nextSeq;
+      const changedDomains = [];
+
+      CLOUD_DOMAIN_KEYS.forEach((domainKey) => {
+        const payload = extractDomainPayload(ledgerSnapshot, domainKey);
+        const hash = JSON.stringify(payload);
+        if (lastSyncedHashByDomainRef.current[domainKey] !== hash) {
+          changedDomains.push({ domainKey, payload, hash });
+        }
+      });
+
+      if (changedDomains.length === 0) return;
+
       try {
-        await pushLedgerStateToCloud(sharedDocRef.current, ledgerSnapshot, {
-          sessionId,
-          writeSeq: nextSeq
-        });
+        await Promise.all(
+          changedDomains.map(({ domainKey, payload, hash }) => {
+            const nextSeq = (writeSeqByDomainRef.current[domainKey] || 0) + 1;
+            writeSeqByDomainRef.current[domainKey] = nextSeq;
+            lastSyncedHashByDomainRef.current[domainKey] = hash;
+            return pushDomainToCloud(domainsColRef.current, domainKey, payload, {
+              sessionId,
+              writeSeq: nextSeq
+            });
+          })
+        );
         setCloudStatus('synced');
       } catch (err) {
+        // Clear hashes of failed writes so the next edit retries them
+        changedDomains.forEach(({ domainKey }) => {
+          delete lastSyncedHashByDomainRef.current[domainKey];
+        });
         setCloudStatus('offline');
         setCloudErrorMsg(err?.message || 'Failed to sync changes to cloud.');
       }

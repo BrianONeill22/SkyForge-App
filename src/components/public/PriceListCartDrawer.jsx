@@ -17,6 +17,7 @@ import {
   useForgeToast
 } from '../../context/ForgeContext';
 import { getOrderItems } from '../../hooks/ledger/useOrderActions';
+import { isOrderOpen } from '../../utils/orderUtils';
 import { createId } from '../../utils/formatters';
 import { distributeTotalAcrossLines } from '../../utils/pricing';
 import EditableNumberInput from '../common/EditableNumberInput';
@@ -57,7 +58,7 @@ export default function PriceListCartDrawer({
   }, []);
 
   const pendingOrders = useMemo(
-    () => orders.filter((o) => o.status === 'pending'),
+    () => orders.filter(isOrderOpen),
     [orders]
   );
 

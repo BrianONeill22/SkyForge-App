@@ -8,6 +8,7 @@ export const ROLE_PRESETS = {
       manageOrders: false,
       editStock: false,
       editRecipes: false,
+      manageMembers: false,
       isAdmin: false
     }
   },
@@ -20,6 +21,7 @@ export const ROLE_PRESETS = {
       manageOrders: true,
       editStock: true,
       editRecipes: true,
+      manageMembers: false,
       isAdmin: false
     }
   },
@@ -32,6 +34,7 @@ export const ROLE_PRESETS = {
       manageOrders: true,
       editStock: true,
       editRecipes: true,
+      manageMembers: true,
       isAdmin: false
     }
   },
@@ -44,6 +47,7 @@ export const ROLE_PRESETS = {
       manageOrders: true,
       editStock: true,
       editRecipes: true,
+      manageMembers: true,
       isAdmin: true
     }
   }
@@ -55,6 +59,7 @@ export const PERMISSION_LABELS = [
   { key: 'manageOrders', label: 'Manage Orders & Deliveries' },
   { key: 'editStock', label: 'Edit Vault Stock & Ore' },
   { key: 'editRecipes', label: 'Edit Recipes & Pricing' },
+  { key: 'manageMembers', label: 'Manage Roster & Activity Log' },
   { key: 'isAdmin', label: 'Master Admin Access' }
 ];
 

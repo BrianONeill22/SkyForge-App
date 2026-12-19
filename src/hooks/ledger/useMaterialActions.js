@@ -9,6 +9,7 @@ export function useMaterialActions({
   setMaterialCategories,
   catalogItems,
   setCatalogItems,
+  logActivity,
   showToast
 }) {
   const recalculateIngotCosts = useCallback(() => {
@@ -76,10 +77,28 @@ export function useMaterialActions({
 
       const resolvedName =
         ingotName || materials.find((m) => m.id === ingotId)?.name || 'ingots';
-      showToast(`Completed step: +${qty} ${resolvedName} added & inputs deducted!`);
+      logActivity?.('smelt', `Smelted +${qty} ${resolvedName} via Advisor`);
+
+      const undoSmelt = () => {
+        setMaterials((prev) =>
+          prev.map((m) => {
+            const current = Number(m.stock) || 0;
+            let nextStock = current;
+            if (deductions[m.id]) nextStock += deductions[m.id];
+            if (m.id === ingotId) nextStock = Math.max(0, nextStock - qty);
+            return nextStock === current ? m : { ...m, stock: nextStock };
+          })
+        );
+        logActivity?.('undo', `Undid smelting +${qty} ${resolvedName}`);
+        showToast(`Undid smelt: -${qty} ${resolvedName} & restored ores/fuel.`);
+      };
+
+      showToast(`Completed step: +${qty} ${resolvedName} added & inputs deducted!`, 'success', {
+        action: { label: 'Undo', onClick: undoSmelt }
+      });
       return true;
     },
-    [materials, setMaterials, showToast]
+    [materials, setMaterials, logActivity, showToast]
   );
 
   const updateDwemerScrapConversion = useCallback(
@@ -210,10 +229,11 @@ export function useMaterialActions({
                 : `${valid[0].amount >= 0 ? '+' : ''}${valid[0].amount}`
             }`
           : `Updated stock for ${valid.length} vault materials!`;
+      logActivity?.('vault', `Batch vault update: ${summary}`);
       showToast(summary);
       return true;
     },
-    [setMaterials, showToast]
+    [setMaterials, logActivity, showToast]
   );
 
   const addMaterial = useCallback(

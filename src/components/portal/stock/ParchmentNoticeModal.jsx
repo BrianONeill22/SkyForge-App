@@ -53,6 +53,7 @@ export default function ParchmentNoticeModal({
   const {
     enrichedCatalog,
     resolvedMaterials,
+    orders,
     parchmentPriceModes,
     setParchmentMaterialPriceMode,
     setBatchParchmentPriceModes
@@ -102,11 +103,12 @@ export default function ParchmentNoticeModal({
       buildTopNeededSupplies({
         enrichedCatalog,
         resolvedMaterials,
+        orders,
         maxItems,
         variationId,
         parchmentPriceModes
       }),
-    [enrichedCatalog, resolvedMaterials, maxItems, variationId, parchmentPriceModes]
+    [enrichedCatalog, resolvedMaterials, orders, maxItems, variationId, parchmentPriceModes]
   );
 
   // Resources eligible for the current notice (routine + open bounties + omitted items from this variation)

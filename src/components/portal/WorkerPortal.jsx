@@ -21,8 +21,9 @@ import {
   copyParchmentCanvasToClipboard
 } from '../../utils/parchmentNotice';
 import { isRoutineLowStock } from '../../utils/rareMaterials';
+import { isOrderOpen } from '../../utils/orderUtils';
 import DashboardTab from './dashboard/DashboardTab';
-import OrdersTab from './orders/OrdersTab';
+import CustomerOrdersPanel from './orders/CustomerOrdersPanel';
 import ForgeAdvisorTab from './advisor/ForgeAdvisorTab';
 import StockTab from './stock/StockTab';
 import PricingTab from './pricing/PricingTab';
@@ -31,6 +32,7 @@ import SmeltRecipesModal from './stock/SmeltRecipesModal';
 import ParchmentNoticeModal from './stock/ParchmentNoticeModal';
 import RecordSaleModal from './dashboard/RecordSaleModal';
 import RecordPurchaseModal from './dashboard/RecordPurchaseModal';
+import PatronProfileModal from './dashboard/PatronProfileModal';
 
 const WORKER_TABS = [
   { id: 'dashboard', label: 'Sales & Ledger', shortLabel: 'Ledger', icon: Coins },
@@ -75,15 +77,18 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
   const { showToast } = useForgeToast();
 
   const [activeTab, setActiveTabState] = useState(getInitialPortalTab);
+  const [requestedPricingSection, setRequestedPricingSection] = useState(null);
   const [showSmeltRecipesModal, setShowSmeltRecipesModal] = useState(false);
   const [showRecordSaleModal, setShowRecordSaleModal] = useState(false);
   const [purchaseDraft, setPurchaseDraft] = useState(null);
   const [parchmentModalOpts, setParchmentModalOpts] = useState(null);
+  const [selectedPatronName, setSelectedPatronName] = useState('');
 
   const handleGenerateParchment = useCallback(async () => {
     const needed = buildTopNeededSupplies({
       enrichedCatalog,
       resolvedMaterials,
+      orders,
       maxItems: 10,
       parchmentPriceModes
     });
@@ -101,7 +106,7 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
       showToast('Parchment notice copied to clipboard! Paste anywhere with Ctrl+V.');
     }
     setParchmentModalOpts({ initialCopied: copyRes.ok });
-  }, [enrichedCatalog, resolvedMaterials, parchmentPriceModes, showToast]);
+  }, [enrichedCatalog, resolvedMaterials, orders, parchmentPriceModes, showToast]);
 
   const setActiveTab = useCallback((tabId) => {
     if (!VALID_TAB_IDS.has(tabId)) return;
@@ -119,6 +124,9 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
   useEffect(() => {
     if (requestedTab?.tab && VALID_TAB_IDS.has(requestedTab.tab)) {
       setActiveTab(requestedTab.tab);
+      if (requestedTab.tab === 'pricing' && requestedTab.subSection) {
+        setRequestedPricingSection({ section: requestedTab.subSection, nonce: requestedTab.nonce });
+      }
     }
   }, [requestedTab, setActiveTab]);
 
@@ -134,7 +142,7 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
   }, []);
 
   const tabBadges = useMemo(() => {
-    const pendingOrdersCount = orders.filter((o) => o.status === 'pending').length;
+    const pendingOrdersCount = orders.filter(isOrderOpen).length;
     const lowStockCount = resolvedMaterials.filter((m) => isRoutineLowStock(m)).length;
     const readyToSmeltCount = smeltableVaultIngots.filter((ing) => {
       const target = Number(ing.lowThreshold) || 0;
@@ -308,23 +316,27 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
             <DashboardTab
               onGenerateParchment={handleGenerateParchment}
               onNavigateTab={setActiveTab}
+              onSelectPatron={setSelectedPatronName}
             />
           )}
-          {activeTab === 'orders' && <OrdersTab />}
-          {activeTab === 'advisor' && (
-            <ForgeAdvisorTab
+          {activeTab === 'orders' && (
+            <CustomerOrdersPanel
               onOpenBuyDraft={setPurchaseDraft}
-              onGenerateParchment={handleGenerateParchment}
+              onSelectPatron={setSelectedPatronName}
             />
           )}
+          {activeTab === 'advisor' && <ForgeAdvisorTab onOpenBuyDraft={setPurchaseDraft} />}
           {activeTab === 'stock' && (
             <StockTab
               onOpenSmeltRecipes={() => setShowSmeltRecipesModal(true)}
-              onGenerateParchment={handleGenerateParchment}
+              onOpenBuyDraft={setPurchaseDraft}
             />
           )}
           {activeTab === 'pricing' && (
-            <PricingTab onOpenSmeltRecipes={() => setShowSmeltRecipesModal(true)} />
+            <PricingTab
+              onOpenSmeltRecipes={() => setShowSmeltRecipesModal(true)}
+              requestedSection={requestedPricingSection}
+            />
           )}
           {activeTab === 'profiles' && (
             <ProfilesTab onOpenResetModal={onOpenResetModal} />
@@ -387,6 +399,12 @@ export default function WorkerPortal({ requestedTab, onOpenResetModal }) {
         <ParchmentNoticeModal
           {...parchmentModalOpts}
           onClose={() => setParchmentModalOpts(null)}
+        />
+      )}
+      {selectedPatronName && (
+        <PatronProfileModal
+          patronName={selectedPatronName}
+          onClose={() => setSelectedPatronName('')}
         />
       )}
     </div>

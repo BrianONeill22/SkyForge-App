@@ -549,10 +549,6 @@ export function buildDailyPerformanceData(sales, purchases = [], daysCount = 7) 
   return days;
 }
 
-export function buildSevenDayChartData(sales) {
-  return buildDailyPerformanceData(sales, [], 7);
-}
-
 export function buildBreakdownChartsData(sales, catalogItems, pieMetricMode) {
   const itemLookup = {};
   catalogItems.forEach((c) => {

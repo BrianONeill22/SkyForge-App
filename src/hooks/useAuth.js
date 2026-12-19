@@ -25,10 +25,12 @@ export function useAuth({ managedUsers, setManagedUserOnline, showToast }) {
   const effectiveRole = activeUserRecord?.role || workerProfile?.roleType || 'guest';
 
   const effectivePermissions = useMemo(() => {
+    const presetPerms =
+      ROLE_PRESETS[effectiveRole]?.permissions || ROLE_PRESETS.guest.permissions;
     if (activeUserRecord?.permissions) {
-      return activeUserRecord.permissions;
+      return { ...presetPerms, ...activeUserRecord.permissions };
     }
-    return ROLE_PRESETS[effectiveRole]?.permissions || ROLE_PRESETS.guest.permissions;
+    return presetPerms;
   }, [activeUserRecord, effectiveRole]);
 
   const effectiveAdminUnlocked = isAdminUnlocked || Boolean(effectivePermissions.isAdmin);
@@ -36,6 +38,8 @@ export function useAuth({ managedUsers, setManagedUserOnline, showToast }) {
   const canManageOrders = Boolean(effectivePermissions.manageOrders);
   const canEditStock = Boolean(effectivePermissions.editStock);
   const canEditRecipes = Boolean(effectivePermissions.editRecipes);
+  const canManageMembers = Boolean(effectiveAdminUnlocked || effectivePermissions.manageMembers);
+  const isSharedPasscodeSession = Boolean(workerProfile && !workerProfile.userId);
 
   const loginWithAccount = useCallback(
     (usernameRaw, passwordRaw) => {
@@ -176,6 +180,8 @@ export function useAuth({ managedUsers, setManagedUserOnline, showToast }) {
     canManageOrders,
     canEditStock,
     canEditRecipes,
+    canManageMembers,
+    isSharedPasscodeSession,
     loginWithAccount,
     loginWithPasscode,
     unlockAdmin,

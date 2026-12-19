@@ -21,10 +21,13 @@ export function useTransactionActions({
   setCatalogItems,
   categories,
   setCategories,
+  sales = [],
   setSales,
+  purchases = [],
   setPurchases,
   applySaleInventoryDeductions,
   activeActorRef,
+  logActivity,
   showToast
 }) {
   const recordSaleLines = useCallback(
@@ -34,6 +37,8 @@ export function useTransactionActions({
         return false;
       }
 
+      const nowMs = Date.now();
+      const createdAtIso = new Date(nowMs).toISOString();
       const todayStr = getLocalDateString(0);
       const buyerName = (customer || '').trim() || 'Walk-in Traveler';
       const actorMeta = resolveActorMeta(recordedBy, activeActorRef);
@@ -61,10 +66,12 @@ export function useTransactionActions({
         const netProfit = Math.round(totalRevenue - unitCost * qty);
         let resolvedItemId = line.itemId;
         let unitsToForgeFromMaterials = qty;
+        const lineStockDeductions = {};
+        const lineMaterialDeductions = {};
 
         if (line.mode === 'custom') {
-          const newCatId = `cat_${Date.now()}_${idx}`;
-          resolvedItemId = line.saveToRecipes ? newCatId : `custom_${Date.now()}_${idx}`;
+          const newCatId = `cat_${nowMs}_${idx}`;
+          resolvedItemId = line.saveToRecipes ? newCatId : `custom_${nowMs}_${idx}`;
           if (line.saveToRecipes) {
             newCatalogEntries.push({
               id: newCatId,
@@ -82,8 +89,11 @@ export function useTransactionActions({
           if (deductMaterials && Array.isArray(line.recipe)) {
             line.recipe.forEach((req) => {
               if (!req.materialId) return;
-              materialDeductions[req.materialId] =
-                (materialDeductions[req.materialId] || 0) + (Number(req.qty) || 0) * line.qty;
+              const amt = (Number(req.qty) || 0) * line.qty;
+              if (amt <= 0) return;
+              materialDeductions[req.materialId] = (materialDeductions[req.materialId] || 0) + amt;
+              lineMaterialDeductions[req.materialId] =
+                (lineMaterialDeductions[req.materialId] || 0) + amt;
             });
           }
         } else if (line.itemId) {
@@ -91,21 +101,26 @@ export function useTransactionActions({
             const avail = availableFinishedStockMap[line.itemId] || 0;
             const usedFromStock = Math.min(avail, line.qty);
             availableFinishedStockMap[line.itemId] = avail - usedFromStock;
-            stockDeductions[line.itemId] = (stockDeductions[line.itemId] || 0) + usedFromStock;
+            if (usedFromStock > 0) {
+              stockDeductions[line.itemId] = (stockDeductions[line.itemId] || 0) + usedFromStock;
+              lineStockDeductions[line.itemId] = usedFromStock;
+            }
             unitsToForgeFromMaterials = line.qty - usedFromStock;
           }
           if (deductMaterials && unitsToForgeFromMaterials > 0 && line.totalMaterialsMap) {
             Object.entries(line.totalMaterialsMap).forEach(([matId, perUnitQty]) => {
-              materialDeductions[matId] =
-                (materialDeductions[matId] || 0) +
-                (Number(perUnitQty) || 0) * unitsToForgeFromMaterials;
+              const amt = (Number(perUnitQty) || 0) * unitsToForgeFromMaterials;
+              if (amt <= 0) return;
+              materialDeductions[matId] = (materialDeductions[matId] || 0) + amt;
+              lineMaterialDeductions[matId] = (lineMaterialDeductions[matId] || 0) + amt;
             });
           }
         }
 
         newSaleRecords.push({
-          id: `sale_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+          id: `sale_${nowMs}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
           date: todayStr,
+          createdAt: createdAtIso,
           itemId: resolvedItemId,
           itemName: line.itemName,
           category: line.category || 'Unsorted',
@@ -116,6 +131,12 @@ export function useTransactionActions({
           totalRevenue,
           netProfit,
           customer: buyerName,
+          ...(Object.keys(lineStockDeductions).length > 0
+            ? { stockDeductions: lineStockDeductions }
+            : {}),
+          ...(Object.keys(lineMaterialDeductions).length > 0
+            ? { materialDeductions: lineMaterialDeductions }
+            : {}),
           ...actorMeta
         });
       });
@@ -128,76 +149,59 @@ export function useTransactionActions({
       });
 
       const grandRev = newSaleRecords.reduce((s, r) => s + r.totalRevenue, 0);
+      const insertedIds = new Set(newSaleRecords.map((r) => r.id));
+
+      logActivity?.(
+        'sale',
+        `Logged sale to ${buyerName}: ${newSaleRecords
+          .map((r) => `${r.qty}× ${r.itemName}`)
+          .slice(0, 3)
+          .join(', ')}${newSaleRecords.length > 3 ? ` +${newSaleRecords.length - 3} more` : ''} (+${grandRev.toLocaleString()}g)`
+      );
+
+      const undoSale = () => {
+        setSales((prev) => prev.filter((s) => !insertedIds.has(s.id)));
+        if (Object.keys(stockDeductions).length > 0) {
+          setCatalogItems((prev) =>
+            prev.map((c) =>
+              stockDeductions[c.id]
+                ? { ...c, stock: (Number(c.stock) || 0) + stockDeductions[c.id] }
+                : c
+            )
+          );
+        }
+        if (Object.keys(materialDeductions).length > 0) {
+          setMaterials((prev) =>
+            prev.map((m) =>
+              materialDeductions[m.id]
+                ? { ...m, stock: (Number(m.stock) || 0) + materialDeductions[m.id] }
+                : m
+            )
+          );
+        }
+        logActivity?.('undo', `Undid sale to ${buyerName} (+${grandRev.toLocaleString()}g) & restored inventory`);
+        showToast('Undid sale & restored inventory!');
+      };
+
       showToast(
-        `Logged ${newSaleRecords.length} sale ${newSaleRecords.length === 1 ? 'item' : 'items'} (+${grandRev}g)${
+        `Logged ${newSaleRecords.length} sale ${newSaleRecords.length === 1 ? 'item' : 'items'} (+${grandRev.toLocaleString()}g)${
           deductedMaterials ? ' & deducted vault materials!' : '!'
-        }`
+        }`,
+        'success',
+        { action: { label: 'Undo', onClick: undoSale } }
       );
       return true;
     },
-    [catalogItems, setSales, applySaleInventoryDeductions, activeActorRef, showToast]
-  );
-
-  const recordQuickPublicSale = useCallback(
-    ({ item, customer, qty: rawQty, deductStock, deductMaterials, recordedBy }) => {
-      if (!item) return false;
-      const qty = Math.max(1, Number(rawQty) || 1);
-      const unitSell = Number(item.sellPrice) || 0;
-      const unitCost = Number(item.materialCost) || 0;
-      const totalRevenue = unitSell * qty;
-      const netProfit = (unitSell - unitCost) * qty;
-      const buyerName = (customer || '').trim() || 'Walk-in Traveler';
-      const actorMeta = resolveActorMeta(recordedBy, activeActorRef);
-
-      const stockDeductions = {};
-      const materialDeductions = {};
-      let unitsToForgeFromMaterials = qty;
-
-      if (deductStock) {
-        const avail = Math.max(0, Number(item.stock) || 0);
-        const usedFromStock = Math.min(avail, qty);
-        unitsToForgeFromMaterials = qty - usedFromStock;
-        if (usedFromStock > 0) stockDeductions[item.id] = usedFromStock;
-      }
-
-      if (deductMaterials && unitsToForgeFromMaterials > 0 && item.totalMaterialsMap) {
-        Object.entries(item.totalMaterialsMap).forEach(([matId, perUnitQty]) => {
-          materialDeductions[matId] = (Number(perUnitQty) || 0) * unitsToForgeFromMaterials;
-        });
-      }
-
-      const deductedMaterials = applySaleInventoryDeductions({
-        stockDeductions,
-        materialDeductions
-      });
-
-      setSales((prev) => [
-        {
-          id: `sale_${Date.now()}`,
-          date: getLocalDateString(0),
-          itemId: item.id,
-          itemName: item.name,
-          category: item.category || 'Unsorted',
-          subCategory: item.subCategory || '',
-          qty,
-          unitSell,
-          unitCost,
-          totalRevenue,
-          netProfit,
-          customer: buyerName,
-          ...actorMeta
-        },
-        ...prev
-      ]);
-
-      showToast(
-        `Recorded sale (${qty}x ${item.name}, +${totalRevenue}g)${
-          deductedMaterials ? ' & deducted vault materials!' : '!'
-        }`
-      );
-      return true;
-    },
-    [setSales, applySaleInventoryDeductions, activeActorRef, showToast]
+    [
+      catalogItems,
+      setCatalogItems,
+      setMaterials,
+      setSales,
+      applySaleInventoryDeductions,
+      activeActorRef,
+      logActivity,
+      showToast
+    ]
   );
 
   const updateSale = useCallback(
@@ -250,11 +254,62 @@ export function useTransactionActions({
   );
 
   const deleteSale = useCallback(
-    (saleId) => {
+    (saleId, { restoreInventory = false } = {}) => {
+      const target = sales.find((s) => s.id === saleId);
       setSales((prev) => prev.filter((s) => s.id !== saleId));
-      showToast('Removed sale entry.');
+
+      let restoredAny = false;
+      if (restoreInventory && target) {
+        const stockToRestore =
+          target.stockDeductions && Object.keys(target.stockDeductions).length > 0
+            ? target.stockDeductions
+            : !target.materialDeductions &&
+              target.itemId &&
+              catalogItems.some((c) => c.id === target.itemId)
+            ? { [target.itemId]: Math.max(1, Number(target.qty) || 1) }
+            : {};
+
+        const matsToRestore =
+          target.materialDeductions && Object.keys(target.materialDeductions).length > 0
+            ? target.materialDeductions
+            : {};
+
+        if (Object.keys(stockToRestore).length > 0) {
+          restoredAny = true;
+          setCatalogItems((prev) =>
+            prev.map((c) =>
+              stockToRestore[c.id]
+                ? { ...c, stock: (Number(c.stock) || 0) + stockToRestore[c.id] }
+                : c
+            )
+          );
+        }
+        if (Object.keys(matsToRestore).length > 0) {
+          restoredAny = true;
+          setMaterials((prev) =>
+            prev.map((m) =>
+              matsToRestore[m.id]
+                ? { ...m, stock: (Number(m.stock) || 0) + matsToRestore[m.id] }
+                : m
+            )
+          );
+        }
+      }
+
+      if (target) {
+        logActivity?.(
+          'void',
+          `${restoreInventory ? 'Voided sale & restored stock' : 'Removed sale'}: ${target.qty}× ${target.itemName} (${target.customer || 'Patron'})`
+        );
+      }
+
+      showToast(
+        restoreInventory && restoredAny
+          ? 'Voided sale & restored deducted stock/materials.'
+          : 'Removed sale entry.'
+      );
     },
-    [setSales, showToast]
+    [sales, catalogItems, setSales, setCatalogItems, setMaterials, logActivity, showToast]
   );
 
   const recordPurchaseLines = useCallback(
@@ -264,6 +319,8 @@ export function useTransactionActions({
         return false;
       }
 
+      const nowMs = Date.now();
+      const createdAtIso = new Date(nowMs).toISOString();
       const todayStr = getLocalDateString(0);
       const supplier = (rawSupplier || '').trim() || 'Traveling Merchant';
       const actorMeta = resolveActorMeta(recordedBy, activeActorRef);
@@ -272,13 +329,18 @@ export function useTransactionActions({
       let matsChanged = false;
       let needsUnsorted = false;
       const newPurchaseRecords = [];
+      const addedMatStock = {};
+      const addedCatStock = {};
 
       lines.forEach((line, idx) => {
         const totalCost = line.qty * line.unitCost;
+        let resolvedTargetId = line.targetId || '';
+        let resolvedTargetKind = line.kind || (line.dest === 'material' ? 'mat' : 'cat');
 
         if (line.targetType === 'existing') {
           if (line.kind === 'mat') {
             matsChanged = true;
+            addedMatStock[line.targetId] = (addedMatStock[line.targetId] || 0) + line.qty;
             nextMats = nextMats.map((m) => {
               if (m.id !== line.targetId) return m;
               const nextPrice =
@@ -292,6 +354,7 @@ export function useTransactionActions({
               };
             });
           } else {
+            addedCatStock[line.targetId] = (addedCatStock[line.targetId] || 0) + line.qty;
             nextCats = nextCats.map((c) =>
               c.id === line.targetId
                 ? {
@@ -303,8 +366,11 @@ export function useTransactionActions({
           }
         } else if (line.dest === 'material') {
           matsChanged = true;
+          resolvedTargetId = `mat_${nowMs}_${idx}`;
+          resolvedTargetKind = 'mat';
+          addedMatStock[resolvedTargetId] = line.qty;
           nextMats.push({
-            id: `mat_${Date.now()}_${idx}`,
+            id: resolvedTargetId,
             name: line.itemName,
             category: inferDefaultMaterialCategory(line.itemName, materialCategories),
             buyPrice: line.unitCost,
@@ -313,8 +379,11 @@ export function useTransactionActions({
           });
         } else {
           needsUnsorted = true;
+          resolvedTargetId = `cat_${nowMs}_${idx}`;
+          resolvedTargetKind = 'cat';
+          addedCatStock[resolvedTargetId] = line.qty;
           nextCats.push({
-            id: `cat_${Date.now()}_${idx}`,
+            id: resolvedTargetId,
             name: line.itemName,
             category: 'Unsorted',
             subCategory: 'General',
@@ -328,14 +397,17 @@ export function useTransactionActions({
         }
 
         newPurchaseRecords.push({
-          id: `pur_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+          id: `pur_${nowMs}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
           date: todayStr,
+          createdAt: createdAtIso,
           itemName: line.itemName,
           kind: line.displayKind,
           qty: line.qty,
           unitCost: line.unitCost,
           totalCost,
           supplier,
+          targetId: resolvedTargetId,
+          targetKind: resolvedTargetKind,
           ...actorMeta
         });
       });
@@ -350,10 +422,46 @@ export function useTransactionActions({
       setPurchases((prev) => [...newPurchaseRecords, ...prev]);
 
       const grandSpent = newPurchaseRecords.reduce((s, r) => s + r.totalCost, 0);
+      const insertedIds = new Set(newPurchaseRecords.map((r) => r.id));
+
+      logActivity?.(
+        'purchase',
+        `Purchased from ${supplier}: ${newPurchaseRecords
+          .map((r) => `${r.qty}× ${r.itemName}`)
+          .slice(0, 3)
+          .join(', ')}${newPurchaseRecords.length > 3 ? ` +${newPurchaseRecords.length - 3} more` : ''} (-${grandSpent.toLocaleString()}g)`
+      );
+
+      const undoPurchase = () => {
+        setPurchases((prev) => prev.filter((p) => !insertedIds.has(p.id)));
+        if (Object.keys(addedMatStock).length > 0) {
+          setMaterials((prev) =>
+            prev.map((m) =>
+              addedMatStock[m.id]
+                ? { ...m, stock: Math.max(0, (Number(m.stock) || 0) - addedMatStock[m.id]) }
+                : m
+            )
+          );
+        }
+        if (Object.keys(addedCatStock).length > 0) {
+          setCatalogItems((prev) =>
+            prev.map((c) =>
+              addedCatStock[c.id]
+                ? { ...c, stock: Math.max(0, (Number(c.stock) || 0) - addedCatStock[c.id]) }
+                : c
+            )
+          );
+        }
+        logActivity?.('undo', `Undid purchase from ${supplier} (-${grandSpent.toLocaleString()}g)`);
+        showToast('Undid purchase & removed added stock!');
+      };
+
       showToast(
         `Logged ${newPurchaseRecords.length} purchased ${
           newPurchaseRecords.length === 1 ? 'item' : 'items'
-        } (-${grandSpent}g)!`
+        } (-${grandSpent.toLocaleString()}g)!`,
+        'success',
+        { action: { label: 'Undo', onClick: undoPurchase } }
       );
       return true;
     },
@@ -367,6 +475,7 @@ export function useTransactionActions({
       setCatalogItems,
       setPurchases,
       activeActorRef,
+      logActivity,
       showToast
     ]
   );
@@ -409,16 +518,66 @@ export function useTransactionActions({
   );
 
   const deletePurchase = useCallback(
-    (purchaseId) => {
+    (purchaseId, { revertInventory = false } = {}) => {
+      const target = purchases.find((p) => p.id === purchaseId);
       setPurchases((prev) => prev.filter((p) => p.id !== purchaseId));
-      showToast('Removed purchase entry.');
+
+      let revertedAny = false;
+      if (revertInventory && target) {
+        const qty = Math.max(1, Number(target.qty) || 1);
+        const targetId = target.targetId || '';
+        const targetKind = target.targetKind || '';
+        const normName = String(target.itemName || '').trim().toLowerCase();
+
+        if (targetKind === 'mat' || (!targetKind && target.kind !== 'Armory Ware')) {
+          const matchedMat = targetId
+            ? materials.find((m) => m.id === targetId)
+            : materials.find((m) => m.name.trim().toLowerCase() === normName);
+          if (matchedMat) {
+            revertedAny = true;
+            setMaterials((prev) =>
+              prev.map((m) =>
+                m.id === matchedMat.id
+                  ? { ...m, stock: Math.max(0, (Number(m.stock) || 0) - qty) }
+                  : m
+              )
+            );
+          }
+        } else {
+          const matchedCat = targetId
+            ? catalogItems.find((c) => c.id === targetId)
+            : catalogItems.find((c) => c.name.trim().toLowerCase() === normName);
+          if (matchedCat) {
+            revertedAny = true;
+            setCatalogItems((prev) =>
+              prev.map((c) =>
+                c.id === matchedCat.id
+                  ? { ...c, stock: Math.max(0, (Number(c.stock) || 0) - qty) }
+                  : c
+              )
+            );
+          }
+        }
+      }
+
+      if (target) {
+        logActivity?.(
+          'void',
+          `${revertInventory ? 'Voided purchase & reverted stock' : 'Removed purchase'}: ${target.qty}× ${target.itemName} (${target.supplier || 'Supplier'})`
+        );
+      }
+
+      showToast(
+        revertInventory && revertedAny
+          ? 'Voided purchase & removed added stock.'
+          : 'Removed purchase entry.'
+      );
     },
-    [setPurchases, showToast]
+    [purchases, materials, catalogItems, setPurchases, setMaterials, setCatalogItems, logActivity, showToast]
   );
 
   return {
     recordSaleLines,
-    recordQuickPublicSale,
     updateSale,
     deleteSale,
     recordPurchaseLines,

@@ -3,10 +3,12 @@ import {
   isCommonSmeltedIngot,
   isOpenBountyMaterial,
   isRoutineLowStock,
+  isSpecialTierMaterial,
   getSuggestedRestockQty,
   RARE_MATERIALS_CALLOUT_TITLE,
   RARE_MATERIALS_CALLOUT_TEXT
 } from './rareMaterials.js';
+import { computeOpenOrdersMaterialDemand } from './orderUtils.js';
 
 export const PARCHMENT_VARIATIONS = [
   {
@@ -268,6 +270,7 @@ function truncateText(ctx, text, maxWidth) {
 export function buildTopNeededSupplies({
   enrichedCatalog = [],
   resolvedMaterials = [],
+  orders = [],
   maxItems = 12,
   variationId = 'all',
   parchmentPriceModes = {}
@@ -275,6 +278,17 @@ export function buildTopNeededSupplies({
   const variation = getParchmentVariation(variationId);
   const priceModes =
     parchmentPriceModes && typeof parchmentPriceModes === 'object' ? parchmentPriceModes : {};
+
+  const materialMap = {};
+  (resolvedMaterials || []).forEach((m) => {
+    if (m?.id) materialMap[m.id] = m;
+  });
+
+  const openOrdersDemand =
+    Array.isArray(orders) && orders.length > 0
+      ? computeOpenOrdersMaterialDemand({ orders, enrichedCatalog, materialMap })
+      : null;
+  const orderRequiredByMatId = openOrdersDemand?.totalRequiredByMatId || {};
 
   // Lookup catalog fallback prices in case a material's Vault buyPrice is 0 but its Catalog price was set
   const catalogById = {};
@@ -302,19 +316,25 @@ export function buildTopNeededSupplies({
     return 0;
   };
 
-  const eligibleRoutineMaterials = resolvedMaterials.filter(
-    (m) =>
-      isRoutineLowStock(m) &&
-      !isCommonSmeltedIngot(m) &&
-      matchesParchmentVariationRoutine(m, variation.id)
-  );
+  const eligibleRoutineMaterials = resolvedMaterials.filter((m) => {
+    if (isSpecialTierMaterial(m) || isCommonSmeltedIngot(m)) return false;
+    if (!matchesParchmentVariationRoutine(m, variation.id)) return false;
+    if (isRoutineLowStock(m)) return true;
+    const orderNeed = Number(orderRequiredByMatId[m.id]) || 0;
+    const stock = Math.max(0, Number(m.stock) || 0);
+    const target = Math.max(0, Number(m.lowThreshold ?? 5));
+    return orderNeed > 0 && stock < target + orderNeed;
+  });
 
   const lowStockRows = eligibleRoutineMaterials
     .filter((m) => priceModes[m.id] !== 'omit')
     .map((m) => {
       const stock = Number(m.stock) || 0;
       const min = Math.max(1, Number(m.lowThreshold ?? 5));
-      const needQty = getSuggestedRestockQty(m, 0);
+      const orderExtra = Math.max(0, Math.round(Number(orderRequiredByMatId[m.id]) || 0));
+      const baseNeed = getSuggestedRestockQty(m, 0);
+      const effectiveTarget = Math.max(0, Number(m.lowThreshold ?? 5)) + orderExtra;
+      const needQty = orderExtra > 0 ? Math.max(baseNeed, Math.max(0, effectiveTarget - stock)) : baseNeed;
       const rawUnitPrice = resolveMyUnitPrice(m);
       const askAtForge = priceModes[m.id] === 'ask';
       const unitPrice = askAtForge ? 0 : rawUnitPrice;

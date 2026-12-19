@@ -22,6 +22,11 @@ function SkyforgeShell() {
     setRequestedTab({ tab: 'profiles', nonce: Date.now() });
   };
 
+  const handleEditUpgradesInArmory = () => {
+    setViewMode('worker');
+    setRequestedTab({ tab: 'pricing', subSection: 'upgrades', nonce: Date.now() });
+  };
+
   const handleSignOut = () => {
     setShowResetModal(false);
     signOut();
@@ -33,7 +38,9 @@ function SkyforgeShell() {
 
       <Header onOpenAdmin={handleOpenAdmin} onSignOut={handleSignOut} />
 
-      {viewMode === 'public' && <PublicPriceList />}
+      {viewMode === 'public' && (
+        <PublicPriceList onEditUpgradesInArmory={handleEditUpgradesInArmory} />
+      )}
       {viewMode === 'login' && <LoginView />}
       {viewMode === 'worker' && workerProfile && (
         <WorkerPortal

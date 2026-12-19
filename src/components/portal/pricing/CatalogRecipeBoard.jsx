@@ -1,12 +1,17 @@
-import React, { useState, useMemo } from 'react';
-import { Edit3, Layers, Plus, RotateCcw, Swords } from 'lucide-react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Edit3, Hammer, Layers, Minus, Plus, RotateCcw, Swords } from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
+import Modal from '../../common/Modal';
 import SearchInput from '../../common/SearchInput';
 import ConfirmDeleteButton from '../../common/ConfirmDeleteButton';
 import EditableNumberInput from '../../common/EditableNumberInput';
 import WeaponUpgradesSection from './WeaponUpgradesSection';
 
-export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
+export default function CatalogRecipeBoard({
+  onEditItem,
+  onCreateNewSet,
+  requestedSection = null
+}) {
   const {
     categories,
     subCategories,
@@ -18,6 +23,7 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
     removeSubTier,
     quickChangeItemSubCategory,
     setCatalogStockDirect,
+    craftCatalogItemToStock,
     setCatalogManualPrice,
     resetCatalogAutoPrice,
     deleteCatalogItem
@@ -31,6 +37,14 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
   const [manualOnly, setManualOnly] = useState(false);
   const [search, setSearch] = useState('');
   const [inlineNewSubCat, setInlineNewSubCat] = useState('');
+  const [craftTargetItem, setCraftTargetItem] = useState(null);
+  const [craftQty, setCraftQty] = useState(1);
+
+  useEffect(() => {
+    if (requestedSection?.section) {
+      setSectionTab(requestedSection.section);
+    }
+  }, [requestedSection]);
 
   const setsCount = useMemo(
     () => enrichedCatalog.filter((item) => (item.bundleItems || []).length > 0).length,
@@ -461,6 +475,20 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
                       </div>
 
                       <div className="md:col-span-1 flex items-center justify-end gap-0.5">
+                        {canEditStock &&
+                          Object.keys(item.totalMaterialsMap || {}).length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCraftTargetItem(item);
+                                setCraftQty(1);
+                              }}
+                              title={`Craft ${item.name} to armory stock (auto-deducts vault materials)`}
+                              className="p-1.5 rounded-lg text-zinc-500 hover:text-amber-300 hover:bg-amber-500/10 cursor-pointer transition-colors"
+                            >
+                              <Hammer className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         {canEditRecipes && (
                           <>
                             <button
@@ -487,6 +515,128 @@ export default function CatalogRecipeBoard({ onEditItem, onCreateNewSet }) {
           )}
         </>
       )}
+
+      {/* Craft-to-Stock Modal */}
+      {craftTargetItem && canEditStock && (() => {
+        const liveItem =
+          enrichedCatalog.find((c) => c.id === craftTargetItem.id) || craftTargetItem;
+        const reqEntries = Object.entries(liveItem.totalMaterialsMap || {}).filter(
+          ([, perUnit]) => Number(perUnit) > 0
+        );
+        let maxCraftable = Infinity;
+        const previewRows = reqEntries.map(([matId, perUnit]) => {
+          const mat = materialMap[matId];
+          const have = Math.max(0, Number(mat?.stock) || 0);
+          const per = Math.max(1, Number(perUnit) || 1);
+          maxCraftable = Math.min(maxCraftable, Math.floor(have / per));
+          const need = per * Math.max(1, Number(craftQty) || 1);
+          return {
+            materialId: matId,
+            name: mat?.name || matId,
+            per,
+            have,
+            need,
+            enough: have >= need
+          };
+        });
+        if (!Number.isFinite(maxCraftable)) maxCraftable = 0;
+        const parsedCraftQty = Math.max(1, Math.floor(Number(craftQty) || 1));
+        const canCraftNow = previewRows.length > 0 && previewRows.every((r) => r.enough);
+
+        return (
+          <Modal
+            title={`Craft to Stock — ${liveItem.name}`}
+            subtitle={`Deducts vault materials and adds directly to armory stock (currently ${liveItem.stock} ready).`}
+            maxWidth="max-w-md"
+            onClose={() => setCraftTargetItem(null)}
+          >
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="text-xs text-zinc-400">
+                  Max craftable from Vault:{' '}
+                  <strong className={maxCraftable > 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                    {maxCraftable}
+                  </strong>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setCraftQty((q) => Math.max(1, (Number(q) || 1) - 1))}
+                    className="p-1.5 rounded-lg bg-[#141418] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300 cursor-pointer"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <input
+                    type="number"
+                    min="1"
+                    value={craftQty}
+                    onChange={(e) => setCraftQty(e.target.value)}
+                    className="w-16 py-1.5 px-2 rounded-lg bg-[#141418] border border-white/[0.08] text-center text-xs font-semibold text-zinc-100 tabular-nums focus:outline-none focus:border-white/[0.22]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCraftQty((q) => (Number(q) || 1) + 1)}
+                    className="p-1.5 rounded-lg bg-[#141418] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                  {maxCraftable > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setCraftQty(maxCraftable)}
+                      className="px-2 py-1.5 rounded-lg bg-[#141418] hover:bg-white/[0.08] border border-white/[0.08] text-[11px] font-medium text-amber-300 cursor-pointer"
+                    >
+                      Max ({maxCraftable})
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#09090b] border border-white/[0.07] divide-y divide-white/[0.05]">
+                {previewRows.map((row) => (
+                  <div
+                    key={row.materialId}
+                    className="px-3 py-2 flex items-center justify-between text-xs tabular-nums"
+                  >
+                    <span className="text-zinc-300">{row.name}</span>
+                    <span className={row.enough ? 'text-emerald-400' : 'text-rose-400 font-medium'}>
+                      -{row.need}{' '}
+                      <span className="text-zinc-500 font-normal">
+                        (have {row.have} → {Math.max(0, row.have - row.need)})
+                      </span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setCraftTargetItem(null)}
+                  className="px-3 py-2 rounded-lg bg-[#141418] hover:bg-white/[0.07] border border-white/[0.08] text-xs font-medium text-zinc-300 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!canCraftNow}
+                  onClick={() => {
+                    if (craftCatalogItemToStock(liveItem.id, parsedCraftQty)) {
+                      setCraftTargetItem(null);
+                    }
+                  }}
+                  className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-zinc-950 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                >
+                  <Hammer className="w-3.5 h-3.5" />
+                  <span>
+                    Craft +{parsedCraftQty} to Stock
+                  </span>
+                </button>
+              </div>
+            </div>
+          </Modal>
+        );
+      })()}
     </div>
   );
 }

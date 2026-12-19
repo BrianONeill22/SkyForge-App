@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { getLocalDateString } from '../../utils/formatters';
+import { ORDER_STATUS_META, normalizeOrderStatus } from '../../utils/orderUtils';
 
 export function getOrderItems(ord) {
   if (!ord) return [];
@@ -37,7 +38,7 @@ export function getOrderItems(ord) {
 
 function summarizeOrderLines(items) {
   const totalQty = items.reduce((sum, l) => sum + l.qty, 0);
-  const agreedTotal = items.reduce((sum, l) => sum + l.agreedUnitPrice * l.qty, 0);
+  const agreedTotal = Math.round(items.reduce((sum, l) => sum + l.agreedUnitPrice * l.qty, 0));
   const first = items[0];
   const itemName =
     items.length === 1
@@ -59,7 +60,12 @@ function summarizeOrderLines(items) {
 function mergeOrderLines(existingLines, incomingLines) {
   const merged = existingLines.map((l) => ({ ...l }));
   incomingLines.forEach((inc) => {
-    const match = merged.find((m) => m.itemId && m.itemId === inc.itemId);
+    const match = merged.find(
+      (m) =>
+        m.itemId &&
+        m.itemId === inc.itemId &&
+        Math.round(Number(m.agreedUnitPrice) || 0) === Math.round(Number(inc.agreedUnitPrice) || 0)
+    );
     if (match) {
       match.qty += inc.qty;
     } else {
@@ -86,31 +92,53 @@ export function useOrderActions({
   setSales,
   applySaleInventoryDeductions,
   activeActorRef,
+  logActivity,
   showToast
 }) {
   const resolveIncomingLines = useCallback(
     (rawItems) => {
+      const now = Date.now();
       return (rawItems || [])
-        .map((entry) => {
-          const item =
-            entry.item || enrichedCatalog.find((i) => i.id === entry.itemId);
-          if (!item) return null;
+        .map((entry, idx) => {
+          const catalogMatch =
+            entry.item || (entry.itemId ? enrichedCatalog.find((i) => i.id === entry.itemId) : null);
+
+          if (!catalogMatch) {
+            const customName = String(entry.itemName || '').trim();
+            if (!customName) return null;
+            const qty = Math.max(1, Math.floor(Number(entry.qty) || 1));
+            const agreedUnitPrice = Math.max(0, Number(entry.agreedUnitPrice) || 0);
+            const unitCost = Math.max(0, Number(entry.unitCost) || 0);
+            return {
+              itemId: entry.itemId || `custom_ord_${now}_${idx}`,
+              itemName: customName,
+              category: entry.category || 'Custom',
+              subCategory: entry.subCategory || '',
+              qty,
+              agreedUnitPrice,
+              unitCost,
+              ...(entry.totalMaterialsMap ? { totalMaterialsMap: entry.totalMaterialsMap } : {})
+            };
+          }
+
           const qty = Math.max(1, Math.floor(Number(entry.qty) || 1));
           const agreedUnitPrice =
             entry.agreedUnitPrice !== undefined &&
             entry.agreedUnitPrice !== null &&
             Number.isFinite(Number(entry.agreedUnitPrice))
               ? Math.max(0, Number(entry.agreedUnitPrice))
-              : Number(item.sellPrice) || 0;
+              : Number(catalogMatch.sellPrice) || 0;
           return {
-            itemId: item.id,
-            itemName: item.name,
-            category: item.category || 'Unsorted',
-            subCategory: item.subCategory || '',
+            itemId: catalogMatch.id,
+            itemName: catalogMatch.name,
+            category: catalogMatch.category || 'Unsorted',
+            subCategory: catalogMatch.subCategory || '',
             qty,
             agreedUnitPrice,
-            unitCost: Number(item.materialCost) || 0,
-            ...(item.totalMaterialsMap ? { totalMaterialsMap: item.totalMaterialsMap } : {})
+            unitCost: Number(catalogMatch.materialCost) || 0,
+            ...(catalogMatch.totalMaterialsMap
+              ? { totalMaterialsMap: catalogMatch.totalMaterialsMap }
+              : {})
           };
         })
         .filter(Boolean);
@@ -119,11 +147,12 @@ export function useOrderActions({
   );
 
   const addItemsToOrder = useCallback(
-    ({ targetOrderId = '', customerName = '', items = [], notes = '' }) => {
+    ({ targetOrderId = '', customerName = '', items = [], notes = '', depositPaid = 0 }) => {
       const normalizedLines = resolveIncomingLines(items);
       if (normalizedLines.length === 0) return false;
 
       const cleanNotes = (notes || '').trim();
+      const cleanDeposit = Math.max(0, Math.round(Number(depositPaid) || 0));
       const totalAddedUnits = normalizedLines.reduce((s, l) => s + l.qty, 0);
 
       if (targetOrderId) {
@@ -139,12 +168,18 @@ export function useOrderActions({
                 ? `${ord.notes} • ${cleanNotes}`
                 : cleanNotes
               : ord.notes || '';
+            const nextDeposit = (Number(ord.depositPaid) || 0) + cleanDeposit;
             return {
               ...ord,
               ...summary,
+              depositPaid: nextDeposit,
               notes: combinedNotes
             };
           })
+        );
+        logActivity?.(
+          'order',
+          `Added ${totalAddedUnits} ${totalAddedUnits === 1 ? 'item' : 'items'} to ${matchedPatron || 'order'}'s commission`
         );
         showToast(
           `Added ${totalAddedUnits} ${totalAddedUnits === 1 ? 'item' : 'items'} to ${
@@ -157,17 +192,24 @@ export function useOrderActions({
       const patron = (customerName || '').trim() || 'Skyforge Patron';
       const summary = summarizeOrderLines(normalizedLines);
       const actorMeta = resolveOrderActor(activeActorRef);
+      const nowMs = Date.now();
       const newOrder = {
-        id: `ord_${Date.now()}`,
+        id: `ord_${nowMs}`,
         customerName: patron,
         ...summary,
         notes: cleanNotes,
+        depositPaid: cleanDeposit,
         status: 'pending',
         date: getLocalDateString(0),
+        createdAt: new Date(nowMs).toISOString(),
         ...actorMeta
       };
 
       setOrders((prev) => [newOrder, ...prev]);
+      logActivity?.(
+        'order',
+        `Created order for ${patron} (${totalAddedUnits} ${totalAddedUnits === 1 ? 'item' : 'items'} · ${summary.agreedTotal.toLocaleString()}g)`
+      );
       showToast(
         `Created order for ${patron} (${totalAddedUnits} ${
           totalAddedUnits === 1 ? 'item' : 'items'
@@ -175,16 +217,26 @@ export function useOrderActions({
       );
       return true;
     },
-    [resolveIncomingLines, setOrders, activeActorRef, showToast]
+    [resolveIncomingLines, setOrders, activeActorRef, logActivity, showToast]
   );
 
   const addOrder = useCallback(
-    ({ customerName, itemId, qty = 1, notes = '', targetOrderId = '' }) => {
+    ({
+      customerName,
+      itemId,
+      itemName,
+      agreedUnitPrice,
+      qty = 1,
+      notes = '',
+      depositPaid = 0,
+      targetOrderId = ''
+    }) => {
       return addItemsToOrder({
         targetOrderId,
         customerName,
-        items: [{ itemId, qty }],
-        notes
+        items: [{ itemId, itemName, agreedUnitPrice, qty }],
+        notes,
+        depositPaid
       });
     },
     [addItemsToOrder]
@@ -208,6 +260,22 @@ export function useOrderActions({
     [setOrders]
   );
 
+  const updateOrderLinePrice = useCallback(
+    (orderId, itemId, rawUnitPrice) => {
+      const nextPrice = Math.max(0, Number(rawUnitPrice) || 0);
+      setOrders((prev) =>
+        prev.map((ord) => {
+          if (ord.id !== orderId) return ord;
+          const updated = getOrderItems(ord).map((l) =>
+            l.itemId === itemId ? { ...l, agreedUnitPrice: nextPrice } : l
+          );
+          return { ...ord, ...summarizeOrderLines(updated) };
+        })
+      );
+    },
+    [setOrders]
+  );
+
   const removeOrderLine = useCallback(
     (orderId, itemId) => {
       setOrders((prev) =>
@@ -224,6 +292,69 @@ export function useOrderActions({
     [setOrders]
   );
 
+  const updateOrderStatus = useCallback(
+    (orderId, nextStatus) => {
+      const cleanStatus = normalizeOrderStatus(nextStatus);
+      if (cleanStatus === 'completed') return;
+      let customer = '';
+      setOrders((prev) =>
+        prev.map((ord) => {
+          if (ord.id !== orderId) return ord;
+          customer = ord.customerName || 'Patron';
+          return { ...ord, status: cleanStatus };
+        })
+      );
+      const label = ORDER_STATUS_META[cleanStatus]?.label || cleanStatus;
+      if (customer) {
+        logActivity?.('order', `Moved ${customer}'s order to ${label}`);
+      }
+      showToast(`Order marked as ${label}.`);
+    },
+    [setOrders, logActivity, showToast]
+  );
+
+  const assignOrderSmith = useCallback(
+    (orderId, { userId = '', name = '' } = {}) => {
+      const cleanUid = String(userId || '').trim();
+      const cleanName = String(name || '').trim();
+      let customer = '';
+      setOrders((prev) =>
+        prev.map((ord) => {
+          if (ord.id !== orderId) return ord;
+          customer = ord.customerName || 'Patron';
+          const next = { ...ord };
+          if (cleanName) {
+            next.assignedToName = cleanName;
+            if (cleanUid) next.assignedToUserId = cleanUid;
+            else delete next.assignedToUserId;
+          } else {
+            delete next.assignedToName;
+            delete next.assignedToUserId;
+          }
+          return next;
+        })
+      );
+      if (cleanName) {
+        logActivity?.('order', `${cleanName} claimed ${customer || 'patron'}'s order`);
+        showToast(`Assigned order to ${cleanName}.`);
+      } else {
+        logActivity?.('order', `Unclaimed ${customer || 'patron'}'s order`);
+        showToast('Order unassigned.');
+      }
+    },
+    [setOrders, logActivity, showToast]
+  );
+
+  const updateOrderDeposit = useCallback(
+    (orderId, rawDeposit) => {
+      const cleanDeposit = Math.max(0, Math.round(Number(rawDeposit) || 0));
+      setOrders((prev) =>
+        prev.map((ord) => (ord.id === orderId ? { ...ord, depositPaid: cleanDeposit } : ord))
+      );
+    },
+    [setOrders]
+  );
+
   const completeOrder = useCallback(
     (ord) => {
       const orderLines = getOrderItems(ord);
@@ -232,16 +363,20 @@ export function useOrderActions({
       if (actorMeta.recordedByUserId) completedMeta.completedByUserId = actorMeta.recordedByUserId;
       if (actorMeta.recordedByName) completedMeta.completedByName = actorMeta.recordedByName;
 
-      const saleActorMeta = actorMeta.recordedByUserId || actorMeta.recordedByName
-        ? actorMeta
-        : {
-            ...(ord.recordedByUserId ? { recordedByUserId: ord.recordedByUserId } : {}),
-            ...(ord.recordedByName ? { recordedByName: ord.recordedByName } : {})
-          };
+      const saleActorMeta =
+        actorMeta.recordedByUserId || actorMeta.recordedByName
+          ? actorMeta
+          : {
+              ...(ord.recordedByUserId ? { recordedByUserId: ord.recordedByUserId } : {}),
+              ...(ord.recordedByName ? { recordedByName: ord.recordedByName } : {})
+            };
 
+      const completedAtIso = new Date().toISOString();
       setOrders((prev) =>
         prev.map((o) =>
-          o.id === ord.id ? { ...o, status: 'completed', ...completedMeta } : o
+          o.id === ord.id
+            ? { ...o, status: 'completed', completedAt: completedAtIso, ...completedMeta }
+            : o
         )
       );
 
@@ -259,6 +394,8 @@ export function useOrderActions({
         const unitSell = Number(line.agreedUnitPrice) || 0;
         const unitCost = Number(line.unitCost) || 0;
         const qty = Math.max(1, Number(line.qty) || 1);
+        const lineStockDeductions = {};
+        const lineMaterialDeductions = {};
 
         const catItem = enrichedCatalog.find((c) => c.id === line.itemId);
         if (catItem) {
@@ -269,23 +406,29 @@ export function useOrderActions({
 
           if (fromStock > 0) {
             stockDeductions[catItem.id] = (stockDeductions[catItem.id] || 0) + fromStock;
+            lineStockDeductions[catItem.id] = fromStock;
           }
           if (unitsToForge > 0 && catItem.totalMaterialsMap) {
             Object.entries(catItem.totalMaterialsMap).forEach(([matId, perUnit]) => {
-              materialDeductions[matId] =
-                (materialDeductions[matId] || 0) + (Number(perUnit) || 0) * unitsToForge;
+              const amt = (Number(perUnit) || 0) * unitsToForge;
+              if (amt <= 0) return;
+              materialDeductions[matId] = (materialDeductions[matId] || 0) + amt;
+              lineMaterialDeductions[matId] = (lineMaterialDeductions[matId] || 0) + amt;
             });
           }
         } else if (line.totalMaterialsMap) {
           Object.entries(line.totalMaterialsMap).forEach(([matId, perUnit]) => {
-            materialDeductions[matId] =
-              (materialDeductions[matId] || 0) + (Number(perUnit) || 0) * qty;
+            const amt = (Number(perUnit) || 0) * qty;
+            if (amt <= 0) return;
+            materialDeductions[matId] = (materialDeductions[matId] || 0) + amt;
+            lineMaterialDeductions[matId] = (lineMaterialDeductions[matId] || 0) + amt;
           });
         }
 
         newSaleRecords.push({
           id: `sale_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
           date: todayStr,
+          createdAt: completedAtIso,
           itemId: line.itemId,
           itemName: line.itemName,
           category: line.category || 'Unsorted',
@@ -293,9 +436,15 @@ export function useOrderActions({
           qty,
           unitSell,
           unitCost,
-          totalRevenue: unitSell * qty,
-          netProfit: (unitSell - unitCost) * qty,
+          totalRevenue: Math.round(unitSell * qty),
+          netProfit: Math.round((unitSell - unitCost) * qty),
           customer: ord.customerName || 'Commission Patron',
+          ...(Object.keys(lineStockDeductions).length > 0
+            ? { stockDeductions: lineStockDeductions }
+            : {}),
+          ...(Object.keys(lineMaterialDeductions).length > 0
+            ? { materialDeductions: lineMaterialDeductions }
+            : {}),
           ...saleActorMeta
         });
       });
@@ -304,11 +453,23 @@ export function useOrderActions({
       setSales((prev) => [...newSaleRecords, ...prev]);
 
       const grandTotal = newSaleRecords.reduce((s, r) => s + r.totalRevenue, 0);
+      logActivity?.(
+        'order',
+        `Completed ${ord.customerName}'s order (+${grandTotal.toLocaleString()}g)`
+      );
       showToast(
         `Completed ${ord.customerName}'s order (+${grandTotal.toLocaleString()}g) & updated vault stock!`
       );
     },
-    [enrichedCatalog, setOrders, setSales, applySaleInventoryDeductions, activeActorRef, showToast]
+    [
+      enrichedCatalog,
+      setOrders,
+      setSales,
+      applySaleInventoryDeductions,
+      activeActorRef,
+      logActivity,
+      showToast
+    ]
   );
 
   const deleteOrder = useCallback(
@@ -322,7 +483,11 @@ export function useOrderActions({
     addOrder,
     addItemsToOrder,
     stepOrderLineQty,
+    updateOrderLinePrice,
     removeOrderLine,
+    updateOrderStatus,
+    assignOrderSmith,
+    updateOrderDeposit,
     completeOrder,
     deleteOrder
   };

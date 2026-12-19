@@ -22,9 +22,9 @@ import {
   findSmeltRecipeForMaterial,
   resolveMaterialsWithSmeltCost,
   enrichCatalogItems,
-  computeDashboardStats,
-  buildSevenDayChartData
+  computeDashboardStats
 } from '../utils/pricing';
+import { createId } from '../utils/formatters';
 import { useMaterialActions } from './ledger/useMaterialActions';
 import { useCatalogActions } from './ledger/useCatalogActions';
 import { useTransactionActions } from './ledger/useTransactionActions';
@@ -105,6 +105,14 @@ export function useForgeLedger({ showToast, activeActorRef = null }) {
   const [parchmentPriceModes, setParchmentPriceModes] = useState(() =>
     sanitizeParchmentPriceModes(readLocalLedger('parchmentPriceModes', {}))
   );
+  const [patronNotes, setPatronNotes] = useState(() => {
+    const raw = readLocalLedger('patronNotes', {});
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  });
+  const [activityLog, setActivityLog] = useState(() => {
+    const raw = readLocalLedger('activityLog', []);
+    return Array.isArray(raw) ? raw.slice(0, 250) : [];
+  });
 
   const ledgerSnapshot = useMemo(
     () => ({
@@ -123,6 +131,8 @@ export function useForgeLedger({ showToast, activeActorRef = null }) {
       managedUsers,
       weaponUpgrades,
       parchmentPriceModes,
+      patronNotes,
+      activityLog,
       seedCatalogPackVersion
     }),
     [
@@ -141,6 +151,8 @@ export function useForgeLedger({ showToast, activeActorRef = null }) {
       managedUsers,
       weaponUpgrades,
       parchmentPriceModes,
+      patronNotes,
+      activityLog,
       seedCatalogPackVersion
     ]
   );
@@ -213,7 +225,142 @@ export function useForgeLedger({ showToast, activeActorRef = null }) {
     [sales, purchases]
   );
 
-  const sevenDayChartData = useMemo(() => buildSevenDayChartData(sales), [sales]);
+  const logActivity = useCallback(
+    (type, summary) => {
+      const cleanSummary = String(summary || '').trim();
+      if (!cleanSummary) return;
+      const actor = activeActorRef?.current || null;
+      const entry = {
+        id: createId('act'),
+        timestamp: new Date().toISOString(),
+        type: String(type || 'system'),
+        summary: cleanSummary,
+        actorName: String(actor?.name || '').trim() || 'System',
+        ...(actor?.userId ? { actorUserId: String(actor.userId) } : {})
+      };
+      setActivityLog((prev) => [entry, ...prev].slice(0, 250));
+    },
+    [activeActorRef]
+  );
+
+  const upsertPatronNote = useCallback(
+    (rawName, patch = {}) => {
+      const displayName = String(rawName || '').trim();
+      if (!displayName) return false;
+      const key = displayName.toLowerCase();
+      setPatronNotes((prev) => {
+        const existing = prev[key] || { name: displayName, notes: '', guildTag: '', tabBalance: 0 };
+        return {
+          ...prev,
+          [key]: {
+            ...existing,
+            name: displayName,
+            notes: patch.notes !== undefined ? String(patch.notes || '').trim() : existing.notes,
+            guildTag:
+              patch.guildTag !== undefined ? String(patch.guildTag || '').trim() : existing.guildTag,
+            tabBalance:
+              patch.tabBalance !== undefined
+                ? Math.round(Number(patch.tabBalance) || 0)
+                : Number(existing.tabBalance) || 0,
+            updatedAt: new Date().toISOString()
+          }
+        };
+      });
+      showToast(`Saved profile for ${displayName}.`);
+      return true;
+    },
+    [showToast]
+  );
+
+  const deletePatronNote = useCallback(
+    (rawName) => {
+      const key = String(rawName || '')
+        .trim()
+        .toLowerCase();
+      if (!key) return;
+      setPatronNotes((prev) => {
+        if (!prev[key]) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    },
+    []
+  );
+
+  const clearActivityLog = useCallback(() => {
+    setActivityLog([]);
+    showToast('Cleared activity log.');
+  }, [showToast]);
+
+  const craftCatalogItemToStock = useCallback(
+    (itemId, rawQty = 1) => {
+      const qty = Math.max(1, Math.floor(Number(rawQty) || 1));
+      const item = enrichedCatalog.find((c) => c.id === itemId);
+      if (!item) return false;
+
+      const matMapForItem = item.totalMaterialsMap || {};
+      const reqEntries = Object.entries(matMapForItem).filter(([, perUnit]) => Number(perUnit) > 0);
+      if (reqEntries.length === 0) {
+        showToast(`${item.name} has no recipe materials to craft from.`, 'error');
+        return false;
+      }
+
+      const shortages = [];
+      const deductions = {};
+      reqEntries.forEach(([matId, perUnit]) => {
+        const need = Math.round(Number(perUnit) * qty);
+        const mat = materialMap[matId];
+        const have = Number(mat?.stock) || 0;
+        if (have < need) {
+          shortages.push(`${mat?.name || matId} (need ${need}, have ${have})`);
+        } else {
+          deductions[matId] = need;
+        }
+      });
+
+      if (shortages.length > 0) {
+        showToast(`Not enough materials in vault: ${shortages.join(', ')}`, 'error');
+        return false;
+      }
+
+      setMaterials((prev) =>
+        prev.map((m) =>
+          deductions[m.id]
+            ? { ...m, stock: Math.max(0, (Number(m.stock) || 0) - deductions[m.id]) }
+            : m
+        )
+      );
+      setCatalogItems((prev) =>
+        prev.map((c) =>
+          c.id === itemId ? { ...c, stock: (Number(c.stock) || 0) + qty } : c
+        )
+      );
+
+      logActivity('craft', `Crafted ${qty}× ${item.name} to armory stock`);
+
+      const undoCraft = () => {
+        setMaterials((prev) =>
+          prev.map((m) =>
+            deductions[m.id] ? { ...m, stock: (Number(m.stock) || 0) + deductions[m.id] } : m
+          )
+        );
+        setCatalogItems((prev) =>
+          prev.map((c) =>
+            c.id === itemId ? { ...c, stock: Math.max(0, (Number(c.stock) || 0) - qty) } : c
+          )
+        );
+        logActivity('undo', `Undid crafting ${qty}× ${item.name} to stock`);
+        showToast(`Undid crafting ${qty}× ${item.name} & restored vault materials.`);
+      };
+
+      showToast(`Crafted ${qty}× ${item.name} to stock & deducted vault materials!`, 'success', {
+        action: { label: 'Undo', onClick: undoCraft }
+      });
+      return true;
+    },
+    [enrichedCatalog, materialMap, setMaterials, setCatalogItems, logActivity, showToast]
+  );
 
   // --- SHARED STATE HELPERS ---
   const applySaleInventoryDeductions = useCallback(
@@ -251,14 +398,15 @@ export function useForgeLedger({ showToast, activeActorRef = null }) {
 
   const applyLedgerData = useCallback((data) => {
     if (!data || typeof data !== 'object') return;
-    const needsSeedMerge = data.seedCatalogPackVersion !== SEED_CATALOG_PACK_VERSION;
+    const hasBothSeedArrays =
+      Array.isArray(data.catalogItems) && Array.isArray(data.materials);
+    const needsSeedMerge =
+      hasBothSeedArrays && data.seedCatalogPackVersion !== SEED_CATALOG_PACK_VERSION;
 
-    if (needsSeedMerge && (Array.isArray(data.catalogItems) || Array.isArray(data.materials))) {
+    if (needsSeedMerge) {
       const merged = mergeMissingSeedPack({
-        materials: Array.isArray(data.materials) ? data.materials : INITIAL_MATERIALS,
-        catalogItems: Array.isArray(data.catalogItems)
-          ? data.catalogItems
-          : INITIAL_CATALOG_ITEMS_RAW,
+        materials: data.materials,
+        catalogItems: data.catalogItems,
         categories: Array.isArray(data.categories) ? data.categories : DEFAULT_CATEGORIES,
         subCategories:
           data.subCategories && typeof data.subCategories === 'object'
@@ -266,7 +414,7 @@ export function useForgeLedger({ showToast, activeActorRef = null }) {
             : DEFAULT_SUBCATEGORIES,
         currentVersion:
           typeof data.seedCatalogPackVersion === 'string' ? data.seedCatalogPackVersion : '',
-        isFreshDefault: !Array.isArray(data.catalogItems)
+        isFreshDefault: false
       });
       setMaterials(merged.materials);
       setCatalogItems(merged.catalogItems);
@@ -308,6 +456,12 @@ export function useForgeLedger({ showToast, activeActorRef = null }) {
     if (data.parchmentPriceModes && typeof data.parchmentPriceModes === 'object') {
       setParchmentPriceModes(sanitizeParchmentPriceModes(data.parchmentPriceModes));
     }
+    if (data.patronNotes && typeof data.patronNotes === 'object' && !Array.isArray(data.patronNotes)) {
+      setPatronNotes(data.patronNotes);
+    }
+    if (Array.isArray(data.activityLog)) {
+      setActivityLog(data.activityLog.slice(0, 250));
+    }
   }, []);
 
   const resetForgeToCleanSlate = useCallback(() => {
@@ -327,6 +481,8 @@ export function useForgeLedger({ showToast, activeActorRef = null }) {
     setManagedUsers([]);
     setWeaponUpgrades(cloneDefaultWeaponUpgrades());
     setParchmentPriceModes({});
+    setPatronNotes({});
+    setActivityLog([]);
     showToast('Forge wiped to a clean slate!');
   }, [showToast]);
 
@@ -338,12 +494,14 @@ export function useForgeLedger({ showToast, activeActorRef = null }) {
     setMaterialCategories,
     catalogItems,
     setCatalogItems,
+    logActivity,
     showToast
   });
 
   const catalogActions = useCatalogActions({
     setCatalogItems,
     setSubCategories,
+    logActivity,
     showToast
   });
 
@@ -355,10 +513,13 @@ export function useForgeLedger({ showToast, activeActorRef = null }) {
     setCatalogItems,
     categories,
     setCategories,
+    sales,
     setSales,
+    purchases,
     setPurchases,
     applySaleInventoryDeductions,
     activeActorRef,
+    logActivity,
     showToast
   });
 
@@ -368,6 +529,7 @@ export function useForgeLedger({ showToast, activeActorRef = null }) {
     setSales,
     applySaleInventoryDeductions,
     activeActorRef,
+    logActivity,
     showToast
   });
 
@@ -434,6 +596,13 @@ export function useForgeLedger({ showToast, activeActorRef = null }) {
     parchmentPriceModes,
     setParchmentMaterialPriceMode,
     setBatchParchmentPriceModes,
+    patronNotes,
+    upsertPatronNote,
+    deletePatronNote,
+    activityLog,
+    logActivity,
+    clearActivityLog,
+    craftCatalogItemToStock,
     ledgerSnapshot,
     resolvedMaterials,
     materialMap,
@@ -441,7 +610,6 @@ export function useForgeLedger({ showToast, activeActorRef = null }) {
     smeltableVaultIngots,
     enrichedCatalog,
     dashboardStats,
-    sevenDayChartData,
     applyLedgerData,
     resetForgeToCleanSlate,
     ...materialActions,

@@ -39,7 +39,8 @@ export default function UserAccountsManager({ showSearch = true, precomputedStat
     toggleUserPermission,
     deleteManagedUser
   } = useForgeLedgerContext();
-  const { activeUserRecord, effectiveAdminUnlocked } = useForgeAuth();
+  const { activeUserRecord, effectiveAdminUnlocked, canManageMembers } = useForgeAuth();
+  const canEditRoster = Boolean(effectiveAdminUnlocked || canManageMembers);
   const { presenceStats } = useForgeCloud();
   const { showToast } = useForgeToast();
 
@@ -178,12 +179,13 @@ export default function UserAccountsManager({ showSearch = true, precomputedStat
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!effectiveAdminUnlocked) return;
+    if (!canEditRoster) return;
+    const safeRole = !effectiveAdminUnlocked && role === 'admin' ? 'harbinger' : role;
     const ok = createManagedUser({
       displayName,
       username,
       password,
-      role,
+      role: safeRole,
       avatarUrl: newAvatarUrl
     });
     if (ok) {
@@ -347,7 +349,7 @@ export default function UserAccountsManager({ showSearch = true, precomputedStat
             />
           )}
 
-          {effectiveAdminUnlocked && (
+          {canEditRoster && (
             <button
               type="button"
               onClick={() => setShowAddForm((prev) => !prev)}
@@ -364,8 +366,8 @@ export default function UserAccountsManager({ showSearch = true, precomputedStat
         </div>
       </div>
 
-      {/* Collapsible Add Member Form (Admin) */}
-      {effectiveAdminUnlocked && showAddForm && (
+      {/* Collapsible Add Member Form (Admin / Harbinger) */}
+      {canEditRoster && showAddForm && (
         <form
           onSubmit={handleSubmit}
           className="p-4 rounded-xl bg-[#0f0f12] border border-white/[0.08] space-y-3"
@@ -468,9 +470,11 @@ export default function UserAccountsManager({ showSearch = true, precomputedStat
                 <option value="harbinger" className="bg-[#0f0f12]">
                   Harbinger
                 </option>
-                <option value="admin" className="bg-[#0f0f12]">
-                  Admin
-                </option>
+                {effectiveAdminUnlocked && (
+                  <option value="admin" className="bg-[#0f0f12]">
+                    Admin
+                  </option>
+                )}
               </select>
             </div>
             <button
@@ -516,7 +520,10 @@ export default function UserAccountsManager({ showSearch = true, precomputedStat
               topItemQty: 0
             };
             const isMe = activeUserRecord?.id === usr.id;
-            const canEditAvatar = effectiveAdminUnlocked || isMe;
+            const isTargetAdmin = usr.role === 'admin' || Boolean(usr.permissions?.isAdmin);
+            const canManageThisUser =
+              effectiveAdminUnlocked || (canEditRoster && !isTargetAdmin);
+            const canEditAvatar = canManageThisUser || isMe;
             const isTopSeller = guildTotals.topSeller?.userId === usr.id;
             const isAvatarEditorOpen = avatarEditorUserId === usr.id;
             const isPermsOpen = Boolean(expandedPermsIds[usr.id]);
@@ -638,7 +645,7 @@ export default function UserAccountsManager({ showSearch = true, precomputedStat
                       </button>
                     )}
 
-                    {effectiveAdminUnlocked && (
+                    {canManageThisUser && (
                       <>
                         <select
                           aria-label={`Role for ${usr.displayName}`}
@@ -655,9 +662,11 @@ export default function UserAccountsManager({ showSearch = true, precomputedStat
                           <option value="harbinger" className="bg-[#0f0f12]">
                             Harbinger
                           </option>
-                          <option value="admin" className="bg-[#0f0f12]">
-                            Admin
-                          </option>
+                          {effectiveAdminUnlocked && (
+                            <option value="admin" className="bg-[#0f0f12]">
+                              Admin
+                            </option>
+                          )}
                         </select>
 
                         <button
@@ -820,10 +829,12 @@ export default function UserAccountsManager({ showSearch = true, precomputedStat
                   </div>
                 </div>
 
-                {/* Collapsible Admin Permissions Grid */}
-                {effectiveAdminUnlocked && isPermsOpen && (
-                  <div className="px-4 py-3 border-t border-white/[0.06] grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 bg-[#0b0b0e]">
-                    {PERMISSION_LABELS.map((perm) => (
+                {/* Collapsible Permissions Grid */}
+                {canManageThisUser && isPermsOpen && (
+                  <div className="px-4 py-3 border-t border-white/[0.06] grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2 bg-[#0b0b0e]">
+                    {PERMISSION_LABELS.filter(
+                      (perm) => effectiveAdminUnlocked || perm.key !== 'isAdmin'
+                    ).map((perm) => (
                       <label
                         key={perm.key}
                         className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] cursor-pointer transition-colors ${
