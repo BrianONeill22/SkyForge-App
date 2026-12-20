@@ -193,6 +193,17 @@ export function buildForgeAdvisorReport({
         const ingotYield = Math.max(1, rb.ingotYield || 1);
         const maxBatches = Math.floor(haveNow / scrapQty);
         if (maxBatches <= 0) return;
+        // Avoid wasting high-yield scrap (e.g. 5-ingot Solid Metal) when a smaller scrap covers the tiny remainder
+        const hasSmallerExactOrBetterFit =
+          remainingNeed < ingotYield &&
+          sortedScrap.some(
+            (other) =>
+              other.materialId !== rb.materialId &&
+              (other.ingotYield || 1) < ingotYield &&
+              (other.ingotYield || 1) >= remainingNeed &&
+              Math.floor((simStock[other.materialId] || 0) / Math.max(1, other.scrapQty || 1)) > 0
+          );
+        if (hasSmallerExactOrBetterFit) return;
         const batchesNeeded = Math.min(maxBatches, Math.ceil(remainingNeed / ingotYield));
         if (batchesNeeded <= 0) return;
         const usedScrap = batchesNeeded * scrapQty;
@@ -323,35 +334,44 @@ export function buildForgeAdvisorReport({
         a.name.localeCompare(b.name)
     );
 
-  // 5. Biggest ore/fuel bottleneck blocking the largest ingot shortages
+  // 5. Biggest ore/fuel bottleneck across ALL ingots below target (subtract vault stock ONCE per shared input)
   const bottleneckAgg = {};
   ingotsByCutoffPriority.forEach((ing) => {
-    if (ing.shortage <= 0) return;
-    ing.missingInputsToCutoff.forEach((miss) => {
-      if (!bottleneckAgg[miss.materialId]) {
-        const mat = materialMap[miss.materialId];
-        bottleneckAgg[miss.materialId] = {
-          materialId: miss.materialId,
-          name: miss.name,
-          have: miss.have,
+    if (ing.shortage <= 0 || ing.isDwarvenIngot) return;
+    ing.recipeBreakdown.forEach((rb) => {
+      const totalNeedForThisIngot = rb.perBar * ing.shortage;
+      if (totalNeedForThisIngot <= 0) return;
+      if (!bottleneckAgg[rb.materialId]) {
+        const mat = materialMap[rb.materialId];
+        bottleneckAgg[rb.materialId] = {
+          materialId: rb.materialId,
+          name: rb.name,
+          have: rb.have,
           cutoffTarget: Number(mat?.lowThreshold) || 0,
+          totalRequiredForIngots: 0,
           totalShortageForIngots: 0,
           blocksIngots: []
         };
       }
-      bottleneckAgg[miss.materialId].totalShortageForIngots += miss.qty;
-      bottleneckAgg[miss.materialId].blocksIngots.push({
+      bottleneckAgg[rb.materialId].totalRequiredForIngots += totalNeedForThisIngot;
+      bottleneckAgg[rb.materialId].blocksIngots.push({
         ingotId: ing.id,
         ingotName: ing.name,
         ingotShortage: ing.shortage,
-        qtyNeeded: miss.qty
+        qtyNeeded: totalNeedForThisIngot
       });
     });
   });
 
-  const topBottlenecks = Object.values(bottleneckAgg).sort(
-    (a, b) => b.totalShortageForIngots - a.totalShortageForIngots || a.name.localeCompare(b.name)
-  );
+  const topBottlenecks = Object.values(bottleneckAgg)
+    .map((entry) => ({
+      ...entry,
+      totalShortageForIngots: Math.max(0, entry.totalRequiredForIngots - entry.have)
+    }))
+    .filter((entry) => entry.totalShortageForIngots > 0)
+    .sort(
+      (a, b) => b.totalShortageForIngots - a.totalShortageForIngots || a.name.localeCompare(b.name)
+    );
 
   // Summary totals
   const totalIngotShortage = ingotsByCutoffPriority.reduce((s, i) => s + i.shortage, 0);

@@ -928,7 +928,11 @@ export default function CustomerOrdersPanel({ onOpenBuyDraft, onSelectPatron }) 
                                   key={m.materialId}
                                   className="px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/25 text-rose-300 text-[10px] font-medium"
                                 >
-                                  -{m.missing} {m.name} (have {m.have}/{m.required})
+                                  -{m.missing} {m.name} (
+                                  {m.isContested
+                                    ? `${m.have} left after earlier orders / ${m.required}`
+                                    : `have ${m.have}/${m.required}`}
+                                  )
                                 </span>
                               ))}
                             </div>

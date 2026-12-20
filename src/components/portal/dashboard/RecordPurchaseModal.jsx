@@ -88,7 +88,9 @@ export default function RecordPurchaseModal({
           itemName: mat.name,
           displayKind: mat.category || 'Resource Vault',
           isAutoSmeltedCost: Boolean(mat.isAutoSmeltedCost),
+          isAutoDwemerPrice: Boolean(mat.isAutoDwemerPrice),
           qty,
+          exactTotal: null,
           unitCost:
             entry.unitCost !== undefined
               ? Math.max(0, Number(entry.unitCost) || 0)
@@ -206,11 +208,16 @@ export default function RecordPurchaseModal({
     return map;
   }, [cart]);
 
+  const getLineTotalCost = (l) =>
+    l.exactTotal !== undefined && l.exactTotal !== null
+      ? l.exactTotal
+      : Math.round((Number(l.qty) || 0) * (Number(l.unitCost) || 0));
+
   const totals = useMemo(() => {
     return cart.reduce(
       (acc, l) => ({
         units: acc.units + l.qty,
-        spent: acc.spent + Math.round(l.qty * l.unitCost)
+        spent: acc.spent + getLineTotalCost(l)
       }),
       { units: 0, spent: 0 }
     );
@@ -230,7 +237,9 @@ export default function RecordPurchaseModal({
       }
 
       if (existing) {
-        return prev.map((l) => (l.lineId === existing.lineId ? { ...l, qty: finalQty } : l));
+        return prev.map((l) =>
+          l.lineId === existing.lineId ? { ...l, qty: finalQty, exactTotal: null } : l
+        );
       }
 
       return [
@@ -243,7 +252,9 @@ export default function RecordPurchaseModal({
           itemName: item.name,
           displayKind: item.category || (kind === 'mat' ? 'Resource Vault' : 'Catalog Ware'),
           isAutoSmeltedCost: kind === 'mat' ? Boolean(item.isAutoSmeltedCost) : false,
+          isAutoDwemerPrice: kind === 'mat' ? Boolean(item.isAutoDwemerPrice) : false,
           qty: finalQty,
+          exactTotal: null,
           unitCost:
             kind === 'mat'
               ? Math.max(0, Number(item.buyPrice) || 0)
@@ -266,7 +277,7 @@ export default function RecordPurchaseModal({
           (l) => l.targetType === 'existing' && l.kind === 'mat' && l.targetId === mat.id
         );
         if (idx >= 0) {
-          next[idx] = { ...next[idx], qty: Math.max(next[idx].qty, qty) };
+          next[idx] = { ...next[idx], qty: Math.max(next[idx].qty, qty), exactTotal: null };
         } else {
           next.push({
             lineId: createId('pline'),
@@ -276,7 +287,9 @@ export default function RecordPurchaseModal({
             itemName: mat.name,
             displayKind: mat.category || 'Resource Vault',
             isAutoSmeltedCost: Boolean(mat.isAutoSmeltedCost),
+            isAutoDwemerPrice: Boolean(mat.isAutoDwemerPrice),
             qty,
+            exactTotal: null,
             unitCost: Math.max(0, Number(mat.buyPrice) || 0)
           });
         }
@@ -313,32 +326,40 @@ export default function RecordPurchaseModal({
 
   const handleSetQtyByLineId = (lineId, rawVal) => {
     const qty = Math.max(1, Math.floor(Number(rawVal) || 1));
-    setCart((prev) => prev.map((l) => (l.lineId === lineId ? { ...l, qty } : l)));
+    setCart((prev) =>
+      prev.map((l) => (l.lineId === lineId ? { ...l, qty, exactTotal: null } : l))
+    );
   };
 
   const handleSetUnitCost = (lineId, rawVal) => {
     const unitCost = Math.max(0, Number(rawVal) || 0);
-    setCart((prev) => prev.map((l) => (l.lineId === lineId ? { ...l, unitCost } : l)));
+    setCart((prev) =>
+      prev.map((l) => (l.lineId === lineId ? { ...l, unitCost, exactTotal: null } : l))
+    );
   };
 
   const handleSetLineTotalCost = (lineId, rawTotal) => {
-    const total = Math.max(0, Number(rawTotal) || 0);
+    const total = Math.max(0, Math.round(Number(rawTotal) || 0));
     setCart((prev) =>
       prev.map((l) => {
         if (l.lineId !== lineId) return l;
         const unitCost = l.qty > 0 ? Math.round((total / l.qty) * 100) / 100 : 0;
-        return { ...l, unitCost };
+        return { ...l, unitCost, exactTotal: total };
       })
     );
   };
 
   const completePurchase = () => {
     const draftNew = filterTab === 'new' ? buildNewItemLine() : null;
-    const lines = draftNew ? [...cart, draftNew] : [...cart];
-    if (lines.length === 0) {
+    const rawLines = draftNew ? [...cart, draftNew] : [...cart];
+    if (rawLines.length === 0) {
       showToast('Enter a quantity or type something like "120 iron" and press Enter.', 'error');
       return;
     }
+    const lines = rawLines.map((l) => ({
+      ...l,
+      totalCost: getLineTotalCost(l)
+    }));
     const ok = recordPurchaseLines({
       lines,
       supplier,
@@ -759,7 +780,7 @@ export default function RecordPurchaseModal({
             ) : (
               <div className="space-y-1.5 overflow-y-auto pr-1 flex-1 min-h-0">
                 {cart.map((line) => {
-                  const lineTotal = Math.round(line.qty * line.unitCost);
+                  const lineTotal = getLineTotalCost(line);
                   return (
                     <div
                       key={line.lineId}

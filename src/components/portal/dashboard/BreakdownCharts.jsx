@@ -157,13 +157,15 @@ export default function BreakdownCharts({
         </div>
       );
     }
-    const maxMetric = Math.max(1, ...rows.map(getRowMetric));
+    const maxMetric = Math.max(1, ...rows.map((r) => Math.abs(getRowMetric(r))));
 
     return (
       <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
         {rows.map((row, idx) => {
           const val = getRowMetric(row);
-          const pct = Math.max(4, Math.round((val / maxMetric) * 100));
+          const isNeg = val < 0;
+          const pct = Math.max(4, Math.round((Math.abs(val) / maxMetric) * 100));
+          const profitSign = row.profit >= 0 ? '+' : '';
           return (
             <div
               key={row.name}
@@ -185,13 +187,15 @@ export default function BreakdownCharts({
                     <div className="text-[10px] text-zinc-500 tabular-nums">
                       {isBuyer
                         ? `${row.orders} ${row.orders === 1 ? 'sale' : 'sales'} • ${row.units} items`
-                        : `${row.category} • ${row.units} sold • Profit +${row.profit.toLocaleString()}g`}
+                        : `${row.category} • ${row.units} sold • Profit ${profitSign}${row.profit.toLocaleString()}g`}
                     </div>
                   </div>
                 </div>
 
                 <div className="text-right shrink-0 tabular-nums">
-                  <div className="font-bold text-amber-300">{formatMetric(val, metricMode)}</div>
+                  <div className={`font-bold ${isNeg ? 'text-rose-400' : 'text-amber-300'}`}>
+                    {formatMetric(val, metricMode)}
+                  </div>
                   {metricMode !== 'revenue' && (
                     <div className="text-[10px] text-zinc-500">
                       Rev {row.revenue.toLocaleString()}g
@@ -204,7 +208,9 @@ export default function BreakdownCharts({
                 <div
                   style={{ width: `${pct}%` }}
                   className={`h-full rounded-full transition-all ${
-                    metricMode === 'profit'
+                    isNeg
+                      ? 'bg-rose-400'
+                      : metricMode === 'profit'
                       ? 'bg-emerald-400'
                       : metricMode === 'units'
                       ? 'bg-sky-400'

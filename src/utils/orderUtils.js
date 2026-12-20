@@ -91,13 +91,21 @@ export function computeOpenOrdersMaterialDemand({
   const totalRequiredByMatId = {};
   const byOrderId = {};
 
-  // Also track sequential reservation across open orders (oldest first) to detect contention
+  // Track sequential reservation across open orders (oldest first) for BOTH finished stock and Vault materials
   const stockPool = {};
   (enrichedCatalog || []).forEach((item) => {
     if (item?.id) stockPool[item.id] = Math.max(0, Number(item.stock) || 0);
   });
 
-  openOrders.forEach((ord) => {
+  const vaultPool = {};
+  Object.entries(materialMap || {}).forEach(([matId, mat]) => {
+    vaultPool[matId] = Math.max(0, Number(mat?.stock) || 0);
+  });
+
+  // Process oldest open orders first so earlier commissions get first claim on shared stock/materials
+  const prioritizedOpenOrders = [...openOrders].reverse();
+
+  prioritizedOpenOrders.forEach((ord) => {
     const lines = getNormalizedOrderLines(ord);
     const neededMats = {};
     let totalUnits = 0;
@@ -133,14 +141,20 @@ export function computeOpenOrdersMaterialDemand({
     const materialRows = Object.entries(neededMats)
       .map(([matId, required]) => {
         const mat = materialMap[matId];
-        const have = Math.max(0, Number(mat?.stock) || 0);
-        const missing = Math.max(0, required - have);
+        const totalVaultHave = Math.max(0, Number(mat?.stock) || 0);
+        const availableAfterEarlier = Math.max(0, vaultPool[matId] ?? totalVaultHave);
+        const reservedForThis = Math.min(availableAfterEarlier, required);
+        vaultPool[matId] = Math.max(0, availableAfterEarlier - reservedForThis);
+        const missing = Math.max(0, required - availableAfterEarlier);
+        const standaloneMissing = Math.max(0, required - totalVaultHave);
         return {
           materialId: matId,
           name: mat?.name || matId,
           required,
-          have,
-          missing
+          have: availableAfterEarlier,
+          totalVaultHave,
+          missing,
+          isContested: missing > 0 && standaloneMissing === 0
         };
       })
       .sort((a, b) => b.missing - a.missing || b.required - a.required || a.name.localeCompare(b.name));

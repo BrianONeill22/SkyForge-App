@@ -567,11 +567,12 @@ export function buildBreakdownChartsData(sales, catalogItems, pieMetricMode) {
       s.subCategory || (catItem?.subCategory ? catItem.subCategory : `${category} (General)`);
 
     const rev = Math.max(0, Number(s.totalRevenue) || 0);
-    const prof = Math.max(0, Number(s.netProfit) || 0);
+    const signedProf = Number(s.netProfit) || 0;
+    const sliceProf = Math.max(0, signedProf);
     const units = Math.max(0, Number(s.qty) || 0);
 
     const amount =
-      pieMetricMode === 'profit' ? prof : pieMetricMode === 'units' ? units : rev;
+      pieMetricMode === 'profit' ? sliceProf : pieMetricMode === 'units' ? units : rev;
 
     catTotals[category] = (catTotals[category] || 0) + amount;
     subTotals[subType] = (subTotals[subType] || 0) + amount;
@@ -581,7 +582,7 @@ export function buildBreakdownChartsData(sales, catalogItems, pieMetricMode) {
       itemAgg[itemKey] = { name: itemKey, category, revenue: 0, profit: 0, units: 0 };
     }
     itemAgg[itemKey].revenue += rev;
-    itemAgg[itemKey].profit += prof;
+    itemAgg[itemKey].profit += signedProf;
     itemAgg[itemKey].units += units;
 
     const buyerKey = (s.customer || '').trim() || 'Walk-in Traveler';
@@ -589,7 +590,7 @@ export function buildBreakdownChartsData(sales, catalogItems, pieMetricMode) {
       buyerAgg[buyerKey] = { name: buyerKey, revenue: 0, profit: 0, units: 0, orders: 0 };
     }
     buyerAgg[buyerKey].revenue += rev;
-    buyerAgg[buyerKey].profit += prof;
+    buyerAgg[buyerKey].profit += signedProf;
     buyerAgg[buyerKey].units += units;
     buyerAgg[buyerKey].orders += 1;
   });

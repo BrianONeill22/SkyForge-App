@@ -1,7 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { Camera, ChevronDown, Flame, Layers, Plus, SlidersHorizontal } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  AlertTriangle,
+  Camera,
+  ChevronDown,
+  Flame,
+  Layers,
+  Plus,
+  SlidersHorizontal
+} from 'lucide-react';
 import { useForgeAuth, useForgeLedgerContext } from '../../../context/ForgeContext';
-import { ROUND_TO_FIVE_THRESHOLD } from '../../../utils/formatters';
+import { ROUND_TO_FIVE_THRESHOLD, roundToNearestFive } from '../../../utils/formatters';
+import { calculateAutoSellPrice } from '../../../utils/pricing';
 import ActionMenu from '../../common/ActionMenu';
 import EditableNumberInput from '../../common/EditableNumberInput';
 import CatalogRecipeBoard from './CatalogRecipeBoard';
@@ -47,6 +56,60 @@ export default function PricingTab({ onOpenSmeltRecipes, requestedSection = null
     setBuilderMode((prev) => (prev === mode ? null : mode));
   };
 
+  const equivalentGrossMarginPct =
+    profitMarginPct > 0
+      ? Math.round((profitMarginPct / (100 + profitMarginPct)) * 100)
+      : 0;
+
+  const pricingExamples = useMemo(() => {
+    const sampleCosts =
+      lowCostThreshold > 20
+        ? [Math.round(lowCostThreshold / 2), lowCostThreshold, Math.max(200, lowCostThreshold * 3)]
+        : [20, 60, 200];
+
+    return sampleCosts.map((cost) => {
+      const sell = calculateAutoSellPrice(
+        cost,
+        profitMarginPct,
+        lowCostThreshold,
+        lowCostFlatProfit,
+        { category: 'Weapons' }
+      );
+      const profit = sell - cost;
+      const grossMargin = sell > 0 ? Math.round((profit / sell) * 100) : 0;
+      const rawBuyBack = roundToNearestFive(cost * ((Number(buyBackRatePct) || 0) / 100));
+      const step = sell >= ROUND_TO_FIVE_THRESHOLD ? 5 : 1;
+      const buyBack = sell > 0 ? Math.min(rawBuyBack, Math.max(0, sell - step)) : rawBuyBack;
+      const usedFlat =
+        lowCostThreshold > 0 && lowCostFlatProfit > 0 && cost < lowCostThreshold;
+      return { cost, sell, profit, grossMargin, buyBack, usedFlat };
+    });
+  }, [profitMarginPct, lowCostThreshold, lowCostFlatProfit, buyBackRatePct]);
+
+  const thresholdCliffWarning = useMemo(() => {
+    if (!(lowCostThreshold > 1 && lowCostFlatProfit > 0)) return null;
+    const belowCost = lowCostThreshold - 1;
+    const atCost = lowCostThreshold;
+    const belowSell = calculateAutoSellPrice(
+      belowCost,
+      profitMarginPct,
+      lowCostThreshold,
+      lowCostFlatProfit,
+      { category: 'Weapons' }
+    );
+    const atSell = calculateAutoSellPrice(
+      atCost,
+      profitMarginPct,
+      lowCostThreshold,
+      lowCostFlatProfit,
+      { category: 'Weapons' }
+    );
+    if (belowSell > atSell) {
+      return { belowCost, belowSell, atCost, atSell };
+    }
+    return null;
+  }, [profitMarginPct, lowCostThreshold, lowCostFlatProfit]);
+
   return (
     <div className="space-y-5">
       {/* Unboxed Page Header */}
@@ -54,21 +117,24 @@ export default function PricingTab({ onOpenSmeltRecipes, requestedSection = null
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-zinc-50">Armory &amp; Recipes</h1>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-zinc-500 mt-0.5 tabular-nums">
-            <span>
-              Margin <span className="text-zinc-300 font-medium">{profitMarginPct}%</span>
+            <span title="Markup added on top of craft cost; equivalent gross margin is profit divided by sell price">
+              Markup <span className="text-zinc-300 font-medium">+{profitMarginPct}%</span>
+              {profitMarginPct > 0 && (
+                <span className="text-zinc-500"> ({equivalentGrossMarginPct}% gross margin)</span>
+              )}
             </span>
             {lowCostFlatProfit > 0 && lowCostThreshold > 0 && (
               <>
                 <span className="text-zinc-700">·</span>
                 <span>
                   Under {lowCostThreshold}g{' '}
-                  <span className="text-zinc-300 font-medium">+{lowCostFlatProfit}g</span>
+                  <span className="text-zinc-300 font-medium">+{lowCostFlatProfit}g flat</span>
                 </span>
               </>
             )}
             <span className="text-zinc-700">·</span>
             <span>
-              Buy-Back <span className="text-zinc-300 font-medium">{buyBackRatePct}%</span>
+              Buy-Back <span className="text-zinc-300 font-medium">{buyBackRatePct}% of cost</span>
             </span>
           </div>
         </div>
@@ -151,11 +217,11 @@ export default function PricingTab({ onOpenSmeltRecipes, requestedSection = null
       {/* Expandable Pricing Rules Drawer */}
       {showPricingRules && (
         <div className="bg-[#0f0f12] border border-white/[0.07] rounded-xl p-4 sm:p-5 space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-center">
-            {/* 1. Standard Forge Profit Margin */}
-            <div>
-              <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="font-medium text-zinc-300">Forge Profit Margin</span>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-start">
+            {/* 1. Craft Cost Markup */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-zinc-300">Craft Cost Markup</span>
                 <div className="relative">
                   <EditableNumberInput
                     min={0}
@@ -180,11 +246,18 @@ export default function PricingTab({ onOpenSmeltRecipes, requestedSection = null
                 onChange={(e) => setProfitMarginPct(Number(e.target.value))}
                 className="w-full accent-amber-500 cursor-pointer"
               />
+              <p className="text-[11px] text-zinc-500 tabular-nums">
+                Sell = Cost × {(1 + profitMarginPct / 100).toFixed(2)} ·{' '}
+                <strong className="text-emerald-400/90">
+                  {equivalentGrossMarginPct}% gross margin
+                </strong>{' '}
+                (profit ÷ sell)
+              </p>
             </div>
 
             {/* 2. Low-Cost Item Flat Gold Profit */}
-            <div>
-              <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="font-medium text-zinc-300 flex items-center gap-1 flex-wrap">
                   <span>Under</span>
                   <span className="relative inline-block">
@@ -213,7 +286,7 @@ export default function PricingTab({ onOpenSmeltRecipes, requestedSection = null
                     disabled={!canEditRecipes}
                     value={lowCostFlatProfit}
                     onCommit={(val) => setLowCostFlatProfit(val)}
-                    title="Flat gold profit added to items below the craft cost threshold (0 = use % margin)"
+                    title="Flat gold profit added to items below the craft cost threshold (0 = use % markup)"
                     className="w-16 pl-4 pr-5 py-1 rounded-md bg-[#141418] border border-white/[0.08] focus:border-white/[0.2] text-right text-xs font-semibold text-sky-300 tabular-nums focus:outline-none"
                   />
                   <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-sky-400/80 pointer-events-none">
@@ -231,11 +304,14 @@ export default function PricingTab({ onOpenSmeltRecipes, requestedSection = null
                 onChange={(e) => setLowCostFlatProfit(Number(e.target.value))}
                 className="w-full accent-sky-400 cursor-pointer"
               />
+              <p className="text-[11px] text-zinc-500">
+                Optional flat gold profit for cheap wares (excludes ingots &amp; materials).
+              </p>
             </div>
 
             {/* 3. Customer Buy-Back Rate */}
-            <div>
-              <div className="flex items-center justify-between text-xs mb-1.5">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-zinc-300">Customer Buy-Back Rate</span>
                 <div className="relative">
                   <EditableNumberInput
@@ -261,28 +337,70 @@ export default function PricingTab({ onOpenSmeltRecipes, requestedSection = null
                 onChange={(e) => setBuyBackRatePct(Number(e.target.value))}
                 className="w-full accent-emerald-500 cursor-pointer"
               />
+              <p className="text-[11px] text-zinc-500">
+                Calculated as {buyBackRatePct}% of craft cost (always capped below sell price).
+              </p>
             </div>
           </div>
 
-          <p className="text-[11px] text-zinc-500 pt-3 border-t border-white/[0.06]">
-            {lowCostFlatProfit > 0 && lowCostThreshold > 0 ? (
-              <>
-                Wares under <strong className="text-zinc-300">{lowCostThreshold}g</strong> cost →{' '}
-                <strong className="text-sky-300">+{lowCostFlatProfit}g flat</strong> (excludes
-                ingots &amp; materials) ·{' '}
-                <strong className="text-zinc-300">{lowCostThreshold}g+</strong> →{' '}
-                <strong className="text-amber-300">{profitMarginPct}% margin</strong>. Rounds to
-                5g at {ROUND_TO_FIVE_THRESHOLD}g+.
-              </>
-            ) : (
-              <>
-                Auto prices use{' '}
-                <strong className="text-amber-300">{profitMarginPct}% margin</strong> (set flat{' '}
-                <strong className="text-sky-300">+g</strong> for wares under {lowCostThreshold}g
-                cost). Rounds to 5g at {ROUND_TO_FIVE_THRESHOLD}g+.
-              </>
-            )}
-          </p>
+          {/* Threshold Cliff Warning */}
+          {thresholdCliffWarning && (
+            <div className="px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 flex items-start gap-2 tabular-nums">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+              <span>
+                <strong>Pricing cliff detected:</strong> a {thresholdCliffWarning.belowCost}g craft
+                cost item sells for <strong>{thresholdCliffWarning.belowSell}g</strong> (flat rule),
+                which is higher than a {thresholdCliffWarning.atCost}g item at{' '}
+                <strong>{thresholdCliffWarning.atSell}g</strong> ({profitMarginPct}% markup). Raise
+                markup or lower flat profit to smooth this out.
+              </span>
+            </div>
+          )}
+
+          {/* Live Pricing Formula Preview */}
+          <div className="pt-3 border-t border-white/[0.06] space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
+              <span className="font-medium text-zinc-400">Live Formula Preview</span>
+              <span>Rounds to nearest 5g at {ROUND_TO_FIVE_THRESHOLD}g+</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {pricingExamples.map((ex) => (
+                <div
+                  key={ex.cost}
+                  className="px-3 py-2 rounded-lg bg-[#09090b] border border-white/[0.06] flex items-center justify-between gap-2 text-[11px] tabular-nums"
+                >
+                  <div>
+                    <div className="text-zinc-400">
+                      Cost <strong className="text-zinc-200">{ex.cost}g</strong>
+                      {ex.usedFlat && (
+                        <span className="ml-1 px-1 py-0.5 rounded bg-sky-500/10 text-[9px] text-sky-300 font-medium">
+                          Flat
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[10px] text-zinc-500">
+                      Buy-back {ex.buyBack}g
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-semibold text-amber-200">Sell {ex.sell}g</div>
+                    <div
+                      className={`text-[10px] font-medium ${
+                        ex.profit > 0
+                          ? 'text-emerald-400'
+                          : ex.profit < 0
+                          ? 'text-rose-400'
+                          : 'text-zinc-500'
+                      }`}
+                    >
+                      {ex.profit >= 0 ? '+' : ''}
+                      {ex.profit}g ({ex.grossMargin}% margin)
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 

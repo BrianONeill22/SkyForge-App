@@ -9,6 +9,7 @@ import {
   RARE_MATERIALS_CALLOUT_TEXT
 } from './rareMaterials.js';
 import { computeOpenOrdersMaterialDemand } from './orderUtils.js';
+import { findSmeltRecipeForMaterial } from './pricing.js';
 
 export const PARCHMENT_VARIATIONS = [
   {
@@ -288,7 +289,31 @@ export function buildTopNeededSupplies({
     Array.isArray(orders) && orders.length > 0
       ? computeOpenOrdersMaterialDemand({ orders, enrichedCatalog, materialMap })
       : null;
-  const orderRequiredByMatId = openOrdersDemand?.totalRequiredByMatId || {};
+
+  // Expand open-order common ingot requirements into underlying raw ores & fuel so Parchment matches Advisor
+  const orderRequiredByMatId = { ...(openOrdersDemand?.totalRequiredByMatId || {}) };
+  if (openOrdersDemand) {
+    Object.entries(openOrdersDemand.totalRequiredByMatId || {}).forEach(([matId, ingotNeed]) => {
+      const mat = materialMap[matId];
+      if (!mat || !isCommonSmeltedIngot(mat)) return;
+      const currentIngotStock = Math.max(0, Number(mat.stock) || 0);
+      const ingotTarget = Math.max(0, Number(mat.lowThreshold) || 0);
+      const spareIngotsAboveTarget = Math.max(0, currentIngotStock - ingotTarget);
+      const ingotsToSmeltForOrders = Math.max(0, ingotNeed - spareIngotsAboveTarget);
+      if (ingotsToSmeltForOrders <= 0) return;
+
+      const smeltRecipe = findSmeltRecipeForMaterial(mat, enrichedCatalog, resolvedMaterials);
+      if (!Array.isArray(smeltRecipe) || smeltRecipe.length === 0) return;
+      smeltRecipe.forEach((req) => {
+        if (!req?.materialId) return;
+        const extraRaw = Math.max(0, Number(req.qty) || 0) * ingotsToSmeltForOrders;
+        if (extraRaw > 0) {
+          orderRequiredByMatId[req.materialId] =
+            (orderRequiredByMatId[req.materialId] || 0) + extraRaw;
+        }
+      });
+    });
+  }
 
   // Lookup catalog fallback prices in case a material's Vault buyPrice is 0 but its Catalog price was set
   const catalogById = {};

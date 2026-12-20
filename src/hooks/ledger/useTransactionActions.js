@@ -333,7 +333,10 @@ export function useTransactionActions({
       const addedCatStock = {};
 
       lines.forEach((line, idx) => {
-        const totalCost = line.qty * line.unitCost;
+        const totalCost =
+          line.totalCost !== undefined && line.totalCost !== null
+            ? Math.max(0, Math.round(Number(line.totalCost) || 0))
+            : Math.round(line.qty * line.unitCost);
         let resolvedTargetId = line.targetId || '';
         let resolvedTargetKind = line.kind || (line.dest === 'material' ? 'mat' : 'cat');
 
@@ -484,7 +487,7 @@ export function useTransactionActions({
     (editedPurchase) => {
       const qty = Math.max(1, Number(editedPurchase.qty) || 1);
       const unitCost = Math.max(0, Number(editedPurchase.unitCost) || 0);
-      const totalCost = unitCost * qty;
+      const totalCost = Math.round(unitCost * qty);
       const hasActorField =
         Object.prototype.hasOwnProperty.call(editedPurchase, 'recordedByUserId') ||
         Object.prototype.hasOwnProperty.call(editedPurchase, 'recordedByName');

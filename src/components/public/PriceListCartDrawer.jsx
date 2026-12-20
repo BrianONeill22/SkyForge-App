@@ -116,8 +116,10 @@ export default function PriceListCartDrawer({
         catalogSellTotal: acc.catalogSellTotal + entry.catalogTotal,
         sellTotal: acc.sellTotal + entry.effectiveLineTotal,
         buyTotal: acc.buyTotal + entry.item.buyFromCustomerPrice * entry.qty,
-        costTotal: acc.costTotal + entry.item.materialCost * entry.qty,
-        profitTotal: acc.profitTotal + (entry.effectiveLineTotal - entry.item.materialCost * entry.qty),
+        costTotal: acc.costTotal + Math.round(entry.item.materialCost * entry.qty),
+        profitTotal:
+          acc.profitTotal +
+          Math.round(entry.effectiveLineTotal - entry.item.materialCost * entry.qty),
         hasAlteredPrices: acc.hasAlteredPrices || entry.isPriceAltered
       }),
       {

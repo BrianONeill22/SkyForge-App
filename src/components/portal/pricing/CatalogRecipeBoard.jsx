@@ -317,8 +317,8 @@ export default function CatalogRecipeBoard({
               <div className="hidden md:grid grid-cols-12 gap-3 px-4 py-2 bg-white/[0.02] border-b border-white/[0.06] text-[10px] uppercase tracking-wider font-medium text-zinc-500">
                 <div className="col-span-6">Item &amp; Recipe</div>
                 <div className="col-span-1 text-center">Stock</div>
-                <div className="col-span-2 text-right">Craft Cost</div>
-                <div className="col-span-2 text-right">Sell Price</div>
+                <div className="col-span-2 text-right">Cost / Buy-Back</div>
+                <div className="col-span-2 text-right">Sell &amp; Margin</div>
                 <div className="col-span-1 text-right">Actions</div>
               </div>
 
@@ -423,55 +423,101 @@ export default function CatalogRecipeBoard({
                         )}
                       </div>
 
-                      <div className="md:col-span-2 flex items-center justify-between md:justify-end text-xs tabular-nums">
+                      <div className="md:col-span-2 flex items-center justify-between md:flex-col md:items-end md:justify-center text-xs tabular-nums">
                         <span className="text-[11px] text-zinc-500 md:hidden">Craft Cost</span>
-                        <span className="text-zinc-400 font-medium">{item.materialCost}g</span>
+                        <div className="text-right">
+                          <div className="text-zinc-300 font-medium">
+                            {Math.round(item.materialCost).toLocaleString()}g
+                          </div>
+                          {item.buyFromCustomerPrice > 0 && (
+                            <div className="text-[10px] text-zinc-500">
+                              Buy-back {item.buyFromCustomerPrice.toLocaleString()}g
+                            </div>
+                          )}
+                        </div>
                       </div>
 
-                      <div className="md:col-span-2 flex items-center justify-between md:justify-end gap-1.5 tabular-nums">
-                        <span className="text-[11px] text-zinc-500 md:hidden">Sell Price</span>
-                        {canEditRecipes ? (
-                          <div className="flex items-center justify-end gap-1">
-                            {item.useCustomPrice ? (
-                              <button
-                                type="button"
-                                onClick={() => resetCatalogAutoPrice(item.id)}
-                                title={`Manual price active — click to reset to auto (${item.calculatedPrice}g)`}
-                                className="p-1 rounded text-amber-400 hover:text-zinc-100 hover:bg-white/[0.07] cursor-pointer"
-                              >
-                                <RotateCcw className="w-3 h-3" />
-                              </button>
-                            ) : (
-                              <span className="text-[9px] uppercase font-medium text-zinc-600">
-                                Auto
-                              </span>
-                            )}
-                            <div className="relative">
-                              <EditableNumberInput
-                                value={item.sellPrice}
-                                min={0}
-                                onCommit={(val) => setCatalogManualPrice(item.id, val)}
-                                title={
-                                  item.useCustomPrice
-                                    ? `Manual price (Auto would be ${item.calculatedPrice}g)`
-                                    : 'Type to manually adjust sell price'
-                                }
-                                className={`w-18 pl-2 pr-5 py-1 rounded-md text-right text-xs font-semibold focus:outline-none transition-colors ${
-                                  item.useCustomPrice
-                                    ? 'bg-amber-500/15 border border-amber-500/45 text-amber-200'
-                                    : 'bg-[#141418] border border-white/[0.08] focus:border-white/[0.22] text-amber-300'
-                                }`}
-                              />
-                              <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500 pointer-events-none">
-                                g
-                              </span>
+                      <div className="md:col-span-2 flex items-center justify-between md:flex-col md:items-end md:justify-center gap-0.5 tabular-nums">
+                        <span className="text-[11px] text-zinc-500 md:hidden">Sell &amp; Margin</span>
+                        <div className="flex flex-col items-end gap-0.5">
+                          {canEditRecipes ? (
+                            <div className="flex items-center justify-end gap-1">
+                              {item.useCustomPrice ? (
+                                <button
+                                  type="button"
+                                  onClick={() => resetCatalogAutoPrice(item.id)}
+                                  title={`Manual price active — click to reset to auto (${item.calculatedPrice}g)`}
+                                  className="p-1 rounded text-amber-400 hover:text-zinc-100 hover:bg-white/[0.07] cursor-pointer"
+                                >
+                                  <RotateCcw className="w-3 h-3" />
+                                </button>
+                              ) : item.usesFlatLowCostProfit ? (
+                                <span
+                                  title="Uses the low-cost flat gold profit rule"
+                                  className="px-1 py-0.5 rounded bg-sky-500/10 text-[9px] uppercase font-medium text-sky-300"
+                                >
+                                  Flat
+                                </span>
+                              ) : (
+                                <span className="text-[9px] uppercase font-medium text-zinc-600">
+                                  Auto
+                                </span>
+                              )}
+                              <div className="relative">
+                                <EditableNumberInput
+                                  value={item.sellPrice}
+                                  min={0}
+                                  onCommit={(val) => setCatalogManualPrice(item.id, val)}
+                                  title={
+                                    item.useCustomPrice
+                                      ? `Manual price (Auto would be ${item.calculatedPrice}g)`
+                                      : 'Type to manually adjust sell price'
+                                  }
+                                  className={`w-18 pl-2 pr-5 py-1 rounded-md text-right text-xs font-semibold focus:outline-none transition-colors ${
+                                    item.useCustomPrice
+                                      ? 'bg-amber-500/15 border border-amber-500/45 text-amber-200'
+                                      : 'bg-[#141418] border border-white/[0.08] focus:border-white/[0.22] text-amber-300'
+                                  }`}
+                                />
+                                <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500 pointer-events-none">
+                                  g
+                                </span>
+                              </div>
                             </div>
-                          </div>
-                        ) : (
-                          <span className="text-amber-200 font-semibold text-xs">
-                            {item.sellPrice}g
-                          </span>
-                        )}
+                          ) : (
+                            <span className="text-amber-200 font-semibold text-xs">
+                              {item.sellPrice}g
+                            </span>
+                          )}
+                          {(() => {
+                            const netProf = Math.round(item.profitPerUnit || 0);
+                            const grossMarginPct =
+                              item.sellPrice > 0
+                                ? Math.round((netProf / item.sellPrice) * 100)
+                                : 0;
+                            if (item.sellPrice <= 0 && item.materialCost <= 0) return null;
+                            return (
+                              <span
+                                title={`Profit per unit = Sell (${item.sellPrice}g) − Craft Cost (${Math.round(
+                                  item.materialCost
+                                )}g) · Gross Margin = Profit ÷ Sell`}
+                                className={`text-[10px] font-medium ${
+                                  netProf > 0
+                                    ? 'text-emerald-400/90'
+                                    : netProf < 0
+                                    ? 'text-rose-400'
+                                    : 'text-zinc-500'
+                                }`}
+                              >
+                                {netProf > 0
+                                  ? `+${netProf.toLocaleString()}g · ${grossMarginPct}%`
+                                  : netProf < 0
+                                  ? `${netProf.toLocaleString()}g · Loss`
+                                  : '0g · Break-even'}
+                              </span>
+                            );
+                          })()}
+                        </div>
                       </div>
 
                       <div className="md:col-span-1 flex items-center justify-end gap-0.5">

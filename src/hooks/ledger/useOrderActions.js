@@ -391,13 +391,16 @@ export function useOrderActions({
       const newSaleRecords = [];
 
       orderLines.forEach((line, idx) => {
+        const catItem = enrichedCatalog.find((c) => c.id === line.itemId);
         const unitSell = Number(line.agreedUnitPrice) || 0;
-        const unitCost = Number(line.unitCost) || 0;
+        const unitCost =
+          Number(line.unitCost) > 0
+            ? Number(line.unitCost)
+            : Number(catItem?.materialCost) || 0;
         const qty = Math.max(1, Number(line.qty) || 1);
         const lineStockDeductions = {};
         const lineMaterialDeductions = {};
 
-        const catItem = enrichedCatalog.find((c) => c.id === line.itemId);
         if (catItem) {
           const availStock = availableFinishedStockMap[catItem.id] || 0;
           const fromStock = Math.min(availStock, qty);

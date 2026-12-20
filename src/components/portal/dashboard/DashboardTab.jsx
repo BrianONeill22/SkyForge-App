@@ -399,16 +399,38 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab, onSel
             <TrendingUp className="w-3.5 h-3.5 text-emerald-400/70" />
           </div>
           <div className="flex items-baseline justify-between gap-2 mt-2">
-            <span className="text-2xl font-semibold tracking-tight text-emerald-400 tabular-nums">
+            <span
+              className={`text-2xl font-semibold tracking-tight tabular-nums ${
+                rangedStats.totalNetProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'
+              }`}
+            >
+              {rangedStats.totalNetProfit >= 0 ? '+' : ''}
               {rangedStats.totalNetProfit.toLocaleString()}g
             </span>
             {rangedStats.totalRevenue > 0 && (
-              <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 tabular-nums">
-                {marginRatio}%
+              <span
+                title={`Gross Margin = Net Profit (${rangedStats.totalNetProfit.toLocaleString()}g) ÷ Gross Revenue (${rangedStats.totalRevenue.toLocaleString()}g)`}
+                className={`text-[11px] font-medium px-1.5 py-0.5 rounded tabular-nums ${
+                  marginRatio >= 0
+                    ? 'bg-emerald-500/10 text-emerald-400'
+                    : 'bg-rose-500/10 text-rose-400'
+                }`}
+              >
+                {marginRatio}% margin
               </span>
             )}
           </div>
-          <div className="text-[11px] text-zinc-500 mt-1">After craft cost</div>
+          <div
+            title="Accrual profit on items sold (Gross Revenue minus recipe Craft Cost of Goods Sold)"
+            className="text-[11px] text-zinc-500 mt-1 tabular-nums"
+          >
+            After{' '}
+            {Math.max(
+              0,
+              Math.round(rangedStats.totalRevenue - rangedStats.totalNetProfit)
+            ).toLocaleString()}
+            g craft cost
+          </div>
         </div>
 
         <div className="p-4 sm:p-5 flex flex-col justify-between">
@@ -419,8 +441,11 @@ export default function DashboardTab({ onGenerateParchment, onNavigateTab, onSel
           <div className="text-2xl font-semibold tracking-tight text-rose-300 mt-2 tabular-nums">
             {rangedStats.totalSpent.toLocaleString()}g
           </div>
-          <div className="text-[11px] mt-1 tabular-nums">
-            <span className="text-zinc-500">Net cash </span>
+          <div
+            title="Cash Flow = Gross Revenue minus Supply Purchases (can be negative while stocking up bulk ore/ingots)"
+            className="text-[11px] mt-1 tabular-nums"
+          >
+            <span className="text-zinc-500">Cash flow </span>
             <span
               className={
                 netCashFlow >= 0

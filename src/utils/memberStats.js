@@ -143,7 +143,11 @@ export function computeMemberStats({
         resolveMemberId(ord, lookup, 'completedByUserId', 'completedByName') || creatorId;
       if (completerId && byUserId[completerId]) {
         byUserId[completerId].ordersCompleted += 1;
-        trackLatestDate(byUserId[completerId], ord?.date);
+        const completedDate =
+          typeof ord?.completedAt === 'string' && ord.completedAt.length >= 10
+            ? ord.completedAt.slice(0, 10)
+            : ord?.date;
+        trackLatestDate(byUserId[completerId], completedDate);
       }
     }
   });

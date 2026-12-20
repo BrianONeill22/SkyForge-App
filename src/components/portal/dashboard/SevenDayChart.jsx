@@ -95,8 +95,13 @@ export default function SevenDayChart({ sales, purchases }) {
               <span className="text-amber-300 font-semibold">
                 Rev: {hoveredDay.revenue.toLocaleString()}g
               </span>
-              <span className="text-emerald-400 font-semibold">
-                Profit: +{hoveredDay.profit.toLocaleString()}g
+              <span
+                className={`font-semibold ${
+                  hoveredDay.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                }`}
+              >
+                Profit: {hoveredDay.profit >= 0 ? '+' : ''}
+                {hoveredDay.profit.toLocaleString()}g
                 {hoveredDay.revenue > 0 ? ` (${hoveredDay.marginPct}%)` : ''}
               </span>
               {hoveredDay.spent > 0 && (
